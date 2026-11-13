@@ -18,7 +18,8 @@ import Knowledge from "./pages/customer/Knowledge";
 import Wishlist from "./pages/customer/Wishlist";
 import Showrooms from "./pages/customer/Showrooms";
 import CustomerReturns from "./pages/customer/CustomerReturns";
-import CinemaRigAdvisor from "./pages/customer/CinemaRigAdvisor";
+import RigBuilder from "./pages/customer/RigBuilder";
+import GearTroubleshooter from "./pages/customer/GearTroubleshooter";
 
 // Warehouse Pages
 import WarehouseDashboard from "./pages/warehouse/WarehouseDashboard";
@@ -109,8 +110,10 @@ export default function App() {
           <Route path="/offline-store" element={<Showrooms />} />
           <Route path="/showrooms" element={<Navigate to="/offline-stores" replace />} />
           <Route path="/showroom" element={<Navigate to="/offline-stores" replace />} />
-          <Route path="/rig-advisor" element={<CinemaRigAdvisor />} />
-          <Route path="/advisor" element={<Navigate to="/rig-advisor" replace />} />
+          <Route path="/rig-builder" element={<RigBuilder />} />
+          <Route path="/rig-advisor" element={<Navigate to="/rig-builder" replace />} />
+          <Route path="/advisor" element={<Navigate to="/rig-builder" replace />} />
+          <Route path="/troubleshoot" element={<GearTroubleshooter />} />
           <Route path="/help" element={<Knowledge />} />
           <Route path="/track" element={<OrderTracking isGuest={true} />} />
           <Route path="/login" element={<Login />} />

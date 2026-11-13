@@ -1,288 +1,379 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   X,
   Cpu,
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  ShieldCheck,
   BookOpen,
   Loader2,
-  FileText
+  ShieldCheck,
+  Stethoscope,
+  Wrench,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
 import Button from "../ui/Button";
+import { CfScaleButtons, ReasoningTrace, formatCf } from "./EsShared";
 
-const DEFAULT_SYMPTOMS = [
-  { code: "FACT_DEAD_PIXEL_LINE", label: "Garis Dead Pixel Vertikal/Horizontal pada Sensor CMOS (Cacat Pabrik)", category: "sensor" },
-  { code: "FACT_MAINBOARD_PORT_FAIL", label: "Port HDMI/SDI Mainboard Tidak Keluar Sinyal Video (Cacat IC BGA)", category: "electronic" },
-  { code: "FACT_GIMBAL_MOTOR_DRIFT", label: "Motor Axis Gimbal Drift Spontan Tanpa Kerusakan Fisik Luar (Cacat Gyro IMU)", category: "hardware" },
-  { code: "FACT_LASER_BURN", label: "Luka Bakar Sensor Berupa Titik/Pelangi Akibat Paparan Laser Konser (Kelalaian)", category: "user_fault" },
-  { code: "FACT_LDI_RED_CORROSION", label: "Indikator LDI Merah / Terdapat Korosi Oksidasi Cairan (Water Damage)", category: "user_fault" },
-  { code: "FACT_OPTICAL_FUNGUS", label: "Jamur Optik Lensa Filamen Akibat Disimpan Tanpa Dry Cabinet (Kelembapan)", category: "user_fault" },
-];
+const VERDICT_STYLE = {
+  APPROVED_WARRANTY_DEFECT: { Icon: CheckCircle2, cls: "text-status-success-text bg-status-success-bg border-status-success-border" },
+  REJECTED_USER_FAULT: { Icon: XCircle, cls: "text-status-danger-text bg-status-danger-bg border-status-danger-border" },
+  PAID_SERVICE_OFFER: { Icon: Wrench, cls: "text-status-warning-text bg-status-warning-bg border-status-warning-border" },
+  MANUAL_INSPECTION_REQUIRED: { Icon: AlertTriangle, cls: "text-status-warning-text bg-status-warning-bg border-status-warning-border" },
+};
+
+function formatDate(iso) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
 
 export default function EsRmaDiagnosticModal({ isOpen, onClose, returnItem, onSuccess }) {
-  const [selectedSymptoms, setSelectedSymptoms] = useState([]);
+  const [facts, setFacts] = useState([]);
+  const [context, setContext] = useState(null);
+  const [loadingSetup, setLoadingSetup] = useState(false);
+  const [observations, setObservations] = useState({});
+  const [serialManual, setSerialManual] = useState(false);
   const [technicianNotes, setTechnicianNotes] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [diagnosticResult, setDiagnosticResult] = useState(null);
+  const [result, setResult] = useState(null);
+  const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
-    if (returnItem && isOpen) {
-      setSelectedSymptoms([]);
-      setTechnicianNotes("");
-      setDiagnosticResult(null);
+    if (!isOpen || !returnItem) return;
+    setObservations({});
+    setSerialManual(false);
+    setTechnicianNotes("");
+    setResult(null);
+    setConfirmed(false);
+    setLoadingSetup(true);
+    Promise.all([
+      api.get("/es/facts", { params: { domain: "rma_diagnostic" } }),
+      api.get(`/es/rma/context/${returnItem.id}`),
+    ])
+      .then(([factsRes, ctxRes]) => {
+        setFacts(factsRes.data?.data || []);
+        setContext(ctxRes.data || null);
+      })
+      .catch((err) => toast.error(err.response?.data?.message || "Gagal memuat data diagnosa."))
+      .finally(() => setLoadingSetup(false));
+  }, [isOpen, returnItem]);
 
-      // Pre-select symptom if customer reason matches
-      const reason = (returnItem.reason || "").toLowerCase();
-      if (reason.includes("sensor") || reason.includes("pixel")) {
-        setSelectedSymptoms(["FACT_DEAD_PIXEL_LINE"]);
-      } else if (reason.includes("gimbal") || reason.includes("motor")) {
-        setSelectedSymptoms(["FACT_GIMBAL_MOTOR_DRIFT"]);
-      } else if (reason.includes("electronic") || reason.includes("hdmi")) {
-        setSelectedSymptoms(["FACT_MAINBOARD_PORT_FAIL"]);
-      }
-    }
-  }, [returnItem, isOpen]);
+  const observationFacts = useMemo(() => facts.filter((f) => !f.is_auto), [facts]);
+  const grouped = useMemo(() => {
+    const g = {};
+    for (const f of observationFacts) (g[f.category] = g[f.category] || []).push(f);
+    return g;
+  }, [observationFacts]);
 
   if (!isOpen || !returnItem) return null;
 
-  function toggleSymptom(code) {
-    setSelectedSymptoms((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
-    );
+  const answered = Object.entries(observations).filter(([, cf]) => cf > 0);
+  const autoInfo = result?.auto_info || context?.auto_info;
+  const serialAuto = autoInfo?.serial?.source === "inventory_log";
+
+  function setObs(code, cf) {
+    setObservations((prev) => ({ ...prev, [code]: cf }));
+    setResult(null);
+    setConfirmed(false);
+  }
+
+  function payload(execute) {
+    const obs = Object.fromEntries(answered);
+    return {
+      return_request_id: returnItem.id,
+      observations: obs,
+      serial_verified_manually: serialManual,
+      technician_notes: technicianNotes,
+      execute_action: execute,
+    };
   }
 
   async function handleAnalyze() {
-    if (selectedSymptoms.length === 0) {
-      toast.error("Pilih minimal 1 parameter gejala hasil inspeksi fisik.");
+    if (answered.length === 0) {
+      toast.error("Isi minimal satu observasi dengan tingkat keyakinan.");
       return;
     }
-
     setAnalyzing(true);
     try {
-      const res = await api.post("/es/diagnose-rma", {
-        return_request_id: returnItem.id,
-        product_id: returnItem.order?.product_id,
-        symptoms: selectedSymptoms,
-        technician_notes: technicianNotes,
-        execute_action: false,
-      });
-      setDiagnosticResult(res.data);
-      toast.success(`Analisis selesai: ${res.data.verdict_label}`);
+      const res = await api.post("/es/diagnose-rma", payload(false));
+      setResult(res.data);
+      setConfirmed(false);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Gagal menjalankan diagnosa pakar.");
+      toast.error(err.response?.data?.message || "Gagal menjalankan diagnosa.");
     } finally {
       setAnalyzing(false);
     }
   }
 
-  async function handleApplyDecision() {
-    if (!diagnosticResult) return;
+  async function handleApply() {
+    if (!result?.can_execute || !confirmed) return;
     setApplying(true);
     try {
-      const res = await api.post("/es/diagnose-rma", {
-        return_request_id: returnItem.id,
-        product_id: returnItem.order?.product_id,
-        symptoms: selectedSymptoms,
-        technician_notes: technicianNotes,
-        execute_action: true,
-      });
-      toast.success(`Keputusan pakar berhasil diterapkan ke tiket retur (Status: ${res.data.verdict})`);
+      const res = await api.post("/es/diagnose-rma", payload(true));
+      toast.success(res.data.execution_message || "Vonis diterapkan ke klaim.");
       onSuccess?.();
       onClose?.();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Gagal menerapkan keputusan retur.");
+      toast.error(err.response?.data?.message || "Gagal menerapkan vonis.");
     } finally {
       setApplying(false);
     }
   }
 
+  const style = result ? VERDICT_STYLE[result.verdict] || VERDICT_STYLE.MANUAL_INSPECTION_REQUIRED : null;
+  const ts = context?.troubleshoot_session;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="rma-modal-title"
     >
-      <div className="relative w-full max-w-2xl rounded-2xl bg-surface border border-line p-6 sm:p-7 shadow-2xl text-ink max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-3xl rounded-2xl bg-surface border border-line p-6 sm:p-7 shadow-xl text-ink max-h-[92vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 p-1.5 rounded-sm text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
-          aria-label="Tutup modal"
+          className="absolute right-4 top-4 p-1.5 rounded-sm text-ink-muted hover:text-ink hover:bg-surface-muted"
+          aria-label="Tutup"
         >
           <X size={18} />
         </button>
 
-        {/* Modal Header */}
         <div className="flex items-center gap-3 border-b border-line pb-4 mb-5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-on shadow-sm">
-            <Cpu size={22} />
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-on">
+            <Cpu size={22} aria-hidden="true" />
           </div>
           <div>
-            <h2 className="font-display text-base font-bold text-ink flex items-center gap-2">
-              <span>Sistem Pakar Diagnosa 10-Point QC (ES)</span>
+            <h2 id="rma-modal-title" className="font-display text-base font-bold text-ink">
+              Diagnosa Kelayakan Garansi
             </h2>
             <p className="text-xs text-ink-secondary">
-              Evaluasi kepastian cacat produksi resmi vs kelalaian pengguna untuk Tiket #{returnItem.id}
+              {returnItem.return_number || `Klaim #${returnItem.id}`} · {returnItem.product_name || "Unit"}
             </p>
           </div>
         </div>
 
-        {/* Info Produk & Klaim Pelanggan */}
-        <div className="rounded-md border border-line bg-surface-muted p-3.5 mb-5 space-y-1 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-ink-muted">Unit Hardware:</span>
-            <span className="font-bold text-ink">
-              {returnItem.order?.product_name || "Cinema Hardware"}
-            </span>
+        {/* Klaim pelanggan */}
+        <div className="rounded-lg border border-line bg-surface-muted p-3.5 mb-4 text-xs space-y-1">
+          <div className="flex justify-between gap-3">
+            <span className="text-ink-muted">Alasan pelanggan</span>
+            <span className="font-semibold">{(returnItem.reason_code || "-").replace(/_/g, " ")}</span>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-ink-muted">Alasan Pelanggan:</span>
-            <span className="font-bold text-accent uppercase">
-              {returnItem.reason?.replace(/_/g, " ")}
-            </span>
-          </div>
-          {returnItem.customer_notes && (
-            <div className="pt-1.5 border-t border-line text-[11px] text-ink-secondary italic">
-              &quot;{returnItem.customer_notes}&quot;
-            </div>
+          {returnItem.description && (
+            <p className="pt-1.5 border-t border-line text-ink-secondary italic">&quot;{returnItem.description}&quot;</p>
           )}
         </div>
 
-        {/* Checklist 10-Point QC Symptoms */}
-        <div className="space-y-3 mb-5">
-          <label className="block text-xs font-bold uppercase tracking-wider text-ink">
-            Checklist Temuan Gejala Fisik (10-Point Sensor &amp; Hardware QC):
-          </label>
-          <div className="grid gap-2 sm:grid-cols-1">
-            {DEFAULT_SYMPTOMS.map((sym) => {
-              const isChecked = selectedSymptoms.includes(sym.code);
-              return (
-                <label
-                  key={sym.code}
-                  className={`flex items-start gap-3 rounded-md border p-3 cursor-pointer transition-all ${
-                    isChecked
-                      ? "border-accent bg-accent/5 text-ink shadow-xs"
-                      : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={() => toggleSymptom(sym.code)}
-                    className="mt-0.5 h-4 w-4 rounded accent-accent shrink-0"
-                  />
-                  <div className="text-xs">
-                    <span className="font-semibold block text-ink">{sym.label}</span>
-                    <span className="text-[10px] font-mono text-ink-muted uppercase">
-                      Code: {sym.code}
-                    </span>
-                  </div>
-                </label>
-              );
-            })}
+        {loadingSetup ? (
+          <div className="py-10 text-center text-xs text-ink-muted">
+            <Loader2 size={20} className="mx-auto mb-2 animate-spin" aria-hidden="true" />
+            Memuat observasi &amp; data garansi...
           </div>
-        </div>
+        ) : (
+          <>
+            {/* Hasil troubleshoot pelanggan */}
+            {ts && (
+              <div className="rounded-lg border border-status-info-border bg-status-info-bg p-3.5 mb-4 text-xs text-status-info-text">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <Stethoscope size={14} aria-hidden="true" />
+                  <span>Hasil Gear Troubleshooter pelanggan ({ts.session_code})</span>
+                </div>
+                {ts.diagnoses.length > 0 ? (
+                  <ul className="mt-1.5 space-y-0.5">
+                    {ts.diagnoses.map((d) => (
+                      <li key={d.code}>
+                        {d.title} — CF <span className="tabular-nums font-bold">{formatCf(d.cf)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1">Troubleshooter tidak menemukan kesimpulan.</p>
+                )}
+                {ts.answers.length > 0 && (
+                  <p className="mt-1.5 opacity-90">
+                    Gejala dilaporkan: {ts.answers.filter((a) => a.cf > 0).map((a) => a.label).join(", ")}
+                  </p>
+                )}
+              </div>
+            )}
 
-        {/* Catatan Tambahan Teknisi */}
-        <div className="mb-5">
-          <label className="block text-xs font-bold text-ink mb-1.5">
-            Catatan Tambahan Teknisi Cleanroom:
-          </label>
-          <input
-            type="text"
-            value={technicianNotes}
-            onChange={(e) => setTechnicianNotes(e.target.value)}
-            placeholder="Contoh: Pemeriksaan mikroskop stereo pada sensor cover glass menunjukkan ketiadaan retak..."
-            className="ot-input text-xs"
-          />
-        </div>
-
-        {/* Action Button 1: Analyze */}
-        <div className="mb-5">
-          <Button
-            type="button"
-            variant="primary"
-            className="w-full justify-center"
-            onClick={handleAnalyze}
-            disabled={analyzing || selectedSymptoms.length === 0}
-            loading={analyzing}
-          >
-            <Cpu size={15} className="mr-1.5" />
-            <span>Jalankan Inferensi Diagnosa Pakar (CF Engine)</span>
-          </Button>
-        </div>
-
-        {/* Hasil Analisis Pakar */}
-        {diagnosticResult && (
-          <div className="rounded-lg border border-line-strong bg-surface p-4 space-y-3 mb-5 shadow-sm">
-            <div className="flex items-center justify-between border-b border-line pb-2.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-                Hasil Keputusan Pakar
-              </span>
-              <span className="text-xs font-bold font-mono bg-surface-muted px-2.5 py-0.5 rounded text-accent">
-                CF: {diagnosticResult.confidence_score}%
-              </span>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              {diagnosticResult.verdict === "APPROVED_WARRANTY_DEFECT" ? (
-                <CheckCircle2 size={20} className="text-status-success shrink-0 mt-0.5" />
-              ) : (
-                <XCircle size={20} className="text-status-danger shrink-0 mt-0.5" />
-              )}
-              <div>
-                <h4
-                  className={`text-xs font-bold uppercase tracking-wide ${
-                    diagnosticResult.verdict === "APPROVED_WARRANTY_DEFECT"
-                      ? "text-status-success"
-                      : "text-status-danger"
-                  }`}
-                >
-                  {diagnosticResult.verdict_label}
-                </h4>
-                <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
-                  {diagnosticResult.expert_advice}
-                </p>
+            {/* Fakta administratif otomatis */}
+            <div className="grid sm:grid-cols-2 gap-3 mb-5 text-xs">
+              <div className="rounded-lg border border-line p-3">
+                <p className="font-bold text-ink mb-1">Masa garansi (otomatis)</p>
+                {autoInfo?.warranty ? (
+                  <p className="text-ink-secondary">
+                    Dibeli {formatDate(autoInfo.warranty.purchased_at)} · {autoInfo.warranty.warranty_months} bulan · berakhir{" "}
+                    {formatDate(autoInfo.warranty.warranty_end)} —{" "}
+                    <strong className={autoInfo.warranty.is_active ? "text-status-success-text" : "text-status-danger-text"}>
+                      {autoInfo.warranty.is_active ? "masih aktif" : "sudah habis"}
+                    </strong>
+                  </p>
+                ) : (
+                  <p className="text-ink-muted">Data order tidak tersedia.</p>
+                )}
+              </div>
+              <div className="rounded-lg border border-line p-3">
+                <p className="font-bold text-ink mb-1">Nomor seri vs invoice</p>
+                {serialAuto ? (
+                  <p className="text-status-success-text">
+                    Cocok dengan log inventaris ({autoInfo.serial.serial_number})
+                  </p>
+                ) : (
+                  <label className="flex items-start gap-2 text-ink-secondary cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={serialManual}
+                      onChange={(e) => {
+                        setSerialManual(e.target.checked);
+                        setResult(null);
+                      }}
+                      className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+                    />
+                    <span>Log serial tidak ditemukan. Saya sudah mencocokkan nomor seri unit dengan invoice secara manual.</span>
+                  </label>
+                )}
               </div>
             </div>
 
-            {/* Rujukan SOP KMS */}
-            {diagnosticResult.kms_sop_reference && (
-              <div className="pt-2 border-t border-line flex items-center gap-2 text-[11px] text-ink-secondary">
-                <BookOpen size={13} className="text-accent shrink-0" />
+            {/* Observasi netral */}
+            <div className="space-y-4 mb-5">
+              <p className="text-xs font-bold text-ink">
+                Observasi teknisi — pilih tingkat keyakinan untuk setiap temuan
+              </p>
+              {Object.entries(grouped).map(([category, list]) => (
+                <fieldset key={category} className="space-y-2">
+                  <legend className="text-[11px] font-semibold text-ink-muted mb-1">{category}</legend>
+                  {list.map((f) => (
+                    <div
+                      key={f.fact_code}
+                      className={`rounded-lg border p-3 ${observations[f.fact_code] > 0 ? "border-accent bg-accent-subtle/40" : "border-line"}`}
+                    >
+                      <p className="text-xs font-semibold text-ink mb-2">{f.question_text}</p>
+                      <CfScaleButtons
+                        tone="dark"
+                        size="sm"
+                        name={f.question_text}
+                        value={observations[f.fact_code]}
+                        onChange={(cf) => setObs(f.fact_code, cf)}
+                      />
+                    </div>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
+
+            <div className="mb-5">
+              <label htmlFor="rma-tech-notes" className="block text-xs font-bold text-ink mb-1.5">
+                Catatan teknisi (opsional)
+              </label>
+              <input
+                id="rma-tech-notes"
+                type="text"
+                value={technicianNotes}
+                onChange={(e) => setTechnicianNotes(e.target.value)}
+                placeholder="Contoh: pemeriksaan mikroskop pada cover glass sensor"
+                className="ot-input text-xs"
+              />
+            </div>
+
+            <Button
+              type="button"
+              className="w-full mb-5"
+              onClick={handleAnalyze}
+              disabled={answered.length === 0}
+              loading={analyzing}
+            >
+              <Cpu size={15} aria-hidden="true" />
+              <span>Jalankan Diagnosa</span>
+            </Button>
+          </>
+        )}
+
+        {result && style && (
+          <div className="space-y-4 mb-5">
+            <div className={`rounded-lg border p-4 ${style.cls}`}>
+              <div className="flex items-start gap-2.5">
+                <style.Icon size={20} className="shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold">{result.verdict_label}</h3>
+                    {result.deciding_cf != null && (
+                      <span className="tabular-nums text-xs font-bold">CF {formatCf(result.deciding_cf)}</span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed opacity-90">{result.expert_advice}</p>
+                  {result.deciding_conclusion?.solution_steps?.length > 0 && (
+                    <ol className="mt-2 list-decimal pl-4 text-xs space-y-0.5">
+                      {result.deciding_conclusion.solution_steps.map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {result.hypotheses?.length > 0 && (
+              <div className="text-xs text-ink-secondary">
+                Hipotesis terbentuk:{" "}
+                {result.hypotheses.map((h) => `${h.label} (${formatCf(h.cf)})`).join(" · ")}
+              </div>
+            )}
+
+            <ReasoningTrace trace={result.trace} tone="dark" title="Jejak penalaran" defaultOpen />
+
+            {result.kms_sop_reference && (
+              <div className="flex items-center gap-2 text-[11px] text-ink-secondary">
+                <BookOpen size={13} className="text-accent shrink-0" aria-hidden="true" />
                 <span>
-                  SOP Terkait: <strong>{diagnosticResult.kms_sop_reference.sop_code}</strong> — {diagnosticResult.kms_sop_reference.title}
+                  SOP terkait: <strong>{result.kms_sop_reference.sop_code}</strong> — {result.kms_sop_reference.title}
                 </span>
               </div>
             )}
 
-            {/* Tombol Terapkan Keputusan ke TPS */}
-            <div className="pt-3 border-t border-line">
-              <Button
-                type="button"
-                variant={diagnosticResult.verdict === "APPROVED_WARRANTY_DEFECT" ? "primary" : "outline"}
-                className="w-full justify-center !text-xs font-bold"
-                onClick={handleApplyDecision}
-                disabled={applying}
-                loading={applying}
-              >
-                <FileText size={14} className="mr-1.5" />
-                <span>
-                  Terapkan Keputusan Pakar &amp; Perbarui Status Tiket (TPS x OAS)
-                </span>
-              </Button>
-            </div>
+            {result.can_execute ? (
+              <div className="rounded-lg border border-line-strong p-4 space-y-3">
+                <label className="flex items-start gap-2 text-xs text-ink cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    onChange={(e) => setConfirmed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+                  />
+                  <span>
+                    Saya sudah memeriksa jejak penalaran dan menyetujui vonis{" "}
+                    <strong>{result.verdict === "APPROVED_WARRANTY_DEFECT" ? "SETUJUI" : "TOLAK"}</strong> untuk klaim ini.
+                  </span>
+                </label>
+                <Button
+                  type="button"
+                  variant={result.verdict === "APPROVED_WARRANTY_DEFECT" ? "primary" : "danger"}
+                  className="w-full"
+                  onClick={handleApply}
+                  disabled={!confirmed}
+                  loading={applying}
+                >
+                  <ShieldCheck size={14} aria-hidden="true" />
+                  <span>Terapkan Vonis ke Klaim</span>
+                </Button>
+              </div>
+            ) : (
+              <p className="text-[11px] text-ink-muted">
+                {returnItem.status && returnItem.status !== "requested"
+                  ? `Klaim berstatus "${returnItem.status}", vonis hanya dicatat di riwayat konsultasi.`
+                  : "Vonis ini tidak mengubah status klaim secara otomatis. Lakukan tindak lanjut manual."}
+              </p>
+            )}
           </div>
         )}
 
         <div className="border-t border-line pt-3 flex justify-end">
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-            Tutup Jendela
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Tutup
           </Button>
         </div>
       </div>

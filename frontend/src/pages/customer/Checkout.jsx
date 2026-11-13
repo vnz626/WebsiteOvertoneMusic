@@ -213,10 +213,10 @@ export default function Checkout() {
             </div>
           </div>
           <Link
-            to="/rig-advisor"
+            to="/rig-builder"
             className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:text-emerald-950 underline shrink-0"
           >
-            Konsultasi Rig Lain
+            Rakit Rig Lain
           </Link>
         </div>
 

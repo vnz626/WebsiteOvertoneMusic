@@ -17,7 +17,6 @@ import {
   Sparkles,
   Cpu,
   ShieldCheck,
-  CheckCircle2,
 } from "lucide-react";
 
 import DashboardLayout from "../../components/layout/DashboardLayout";
@@ -301,7 +300,7 @@ export default function MisDashboard() {
         </div>
 
         {/* ==================================================================== */}
-        {/* SUBSISTEM KE-6: ES (EXPERT SYSTEM) ENTERPRISE INTELLIGENCE          */}
+        {/* SUBSISTEM KE-6: ES (SISTEM PAKAR)                                    */}
         {/* ==================================================================== */}
         <div className="rounded-md border border-line bg-surface p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-4 mb-4">
@@ -310,100 +309,75 @@ export default function MisDashboard() {
                 <Cpu size={20} aria-hidden="true" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="font-display font-bold text-base text-ink tracking-tight">
-                    Subsistem ke-6: ES (Expert System) Enterprise Intelligence
-                  </h2>
-                </div>
+                <h2 className="font-display font-bold text-base text-ink tracking-tight">
+                  Sistem Pakar (ES)
+                </h2>
                 <p className="text-xs text-ink-secondary mt-0.5">
-                  Mesin inferensi pakar sinema &amp; retail gear terintegrasi lintas TPS, OAS, KMS, MIS, dan DSS
+                  Forward chaining + Certainty Factor: Gear Troubleshooter pelanggan &amp; Diagnosa Kelayakan Garansi RMA
                 </p>
               </div>
             </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => navigate("/rig-advisor")}
-              >
-                <Sparkles size={13} className="text-accent" aria-hidden="true" />
-                <span>Simulasi Rig Advisor</span>
-              </Button>
-            </div>
+            <Button type="button" variant="secondary" size="sm" onClick={() => navigate("/troubleshoot")}>
+              <Sparkles size={13} className="text-accent" aria-hidden="true" />
+              <span>Buka Gear Troubleshooter</span>
+            </Button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums mb-4">
-            <div className="rounded-sm border border-line bg-surface-muted p-4">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                Total Sesi Inferensi ES
-              </span>
-              <p className="mt-1 font-display text-2xl font-bold text-ink">
-                {esAnalytics?.total_consultations ?? 10}{" "}
-                <span className="text-xs font-normal text-ink-secondary">Konsultasi</span>
-              </p>
-              <p className="mt-1 text-[11px] text-ink-muted">
-                Tercatat di log riwayat inferensi sistem pakar
-              </p>
-            </div>
+          {esAnalytics ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums mb-4">
+                <div className="rounded-sm border border-line bg-surface-muted p-4">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    Total Sesi Inferensi
+                  </span>
+                  <p className="mt-1 font-display text-2xl font-bold text-ink">
+                    {esAnalytics.total_consultations}{" "}
+                    <span className="text-xs font-normal text-ink-secondary">sesi</span>
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-muted">
+                    {esAnalytics.concluded_consultations} terdiagnosis · {esAnalytics.inconclusive_consultations} tidak tersimpulkan
+                  </p>
+                </div>
 
-            <div className="rounded-sm border border-line bg-surface-muted p-4">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                Rata-rata Certainty Factor (CF)
-              </span>
-              <p className="mt-1 font-display text-2xl font-bold text-status-success">
-                {esAnalytics?.average_confidence
-                  ? `${(esAnalytics.average_confidence * 100).toFixed(1)}%`
-                  : "94.7%"}
-              </p>
-              <p className="mt-1 text-[11px] text-ink-muted">
-                Tingkat keyakinan penalaran pakar gabungan
-              </p>
-            </div>
+                <div className="rounded-sm border border-line bg-surface-muted p-4">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    Rata-rata CF Kesimpulan
+                  </span>
+                  <p className="mt-1 font-display text-2xl font-bold text-ink">
+                    {esAnalytics.average_confidence_pct != null ? `${esAnalytics.average_confidence_pct}%` : "—"}
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-muted">
+                    Hanya dari sesi yang menghasilkan diagnosis
+                  </p>
+                </div>
 
-            <div className="rounded-sm border border-line bg-surface-muted p-4">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                Aturan Pakar Aktif (IF-THEN)
-              </span>
-              <p className="mt-1 font-display text-2xl font-bold text-ink">
-                {esAnalytics?.active_rules_count ?? 18}{" "}
-                <span className="text-xs font-normal text-ink-secondary">Rules</span>
-              </p>
-              <p className="mt-1 text-[11px] text-ink-muted">
-                Tervalidasi &amp; tertaut ke artikel SOP di KMS
-              </p>
-            </div>
-          </div>
+                <div className="rounded-sm border border-line bg-surface-muted p-4">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    Basis Pengetahuan
+                  </span>
+                  <p className="mt-1 font-display text-2xl font-bold text-ink">
+                    {esAnalytics.active_rules_count}{" "}
+                    <span className="text-xs font-normal text-ink-secondary">rule aktif</span>
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-muted">
+                    {esAnalytics.technical_facts_count} fakta · {esAnalytics.conclusions_count} kesimpulan
+                  </p>
+                </div>
+              </div>
 
-          {/* Domain Coverage Badges */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-4 py-2.5 text-xs">
-            <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
-              Cakupan Domain Pakar:
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-xs bg-surface border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
-                <CheckCircle2 size={11} className="text-status-success" aria-hidden="true" />
-                Shoot Recommender ({esAnalytics?.by_domain?.shoot_recommender ?? 3})
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-xs bg-surface border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
-                <CheckCircle2 size={11} className="text-status-success" aria-hidden="true" />
-                Rig Compatibility ({esAnalytics?.by_domain?.rig_compatibility ?? 2})
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-xs bg-surface border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
-                <CheckCircle2 size={11} className="text-status-success" aria-hidden="true" />
-                10-Point RMA QC ({esAnalytics?.by_domain?.rma_diagnostic ?? 3})
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-xs bg-surface border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
-                <CheckCircle2 size={11} className="text-status-success" aria-hidden="true" />
-                Deadstock Strategy ({esAnalytics?.by_domain?.deadstock_strategy ?? 1})
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-xs bg-surface border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
-                <CheckCircle2 size={11} className="text-status-success" aria-hidden="true" />
-                Vendor Risk ({esAnalytics?.by_domain?.vendor_risk ?? 1})
-              </span>
-            </div>
-          </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-4 py-2.5 text-xs">
+                <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
+                  Sesi per domain
+                </span>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink">
+                  <span>Gear Troubleshooter: <strong>{esAnalytics.domain_distribution?.gear_troubleshoot ?? 0}</strong></span>
+                  <span>Diagnosa Garansi RMA: <strong>{esAnalytics.domain_distribution?.rma_diagnostic ?? 0}</strong></span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-ink-muted">Data analitik sistem pakar belum tersedia.</p>
+          )}
         </div>
 
         {/* ==================================================================== */}

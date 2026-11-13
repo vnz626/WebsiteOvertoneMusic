@@ -8,15 +8,27 @@ import { X } from "lucide-react";
  * - Mengembalikan fokus ke elemen pemicu saat ditutup
  * - Scrim terukur tanpa glassmorphism blur
  */
+const SIZE_TO_WIDTH = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
+
+/**
+ * Menerima `isOpen`/`subtitle`/`maxWidth`, dan juga alias lama `open`/`description`/`size`
+ * yang masih dipakai beberapa halaman.
+ */
 export default function Modal({
-  isOpen,
+  isOpen: isOpenProp,
+  open,
   onClose,
   title,
-  subtitle,
+  subtitle: subtitleProp,
+  description,
   children,
   footer,
-  maxWidth = "max-w-lg",
+  maxWidth: maxWidthProp,
+  size,
 }) {
+  const isOpen = Boolean(isOpenProp ?? open);
+  const subtitle = subtitleProp ?? description;
+  const maxWidth = maxWidthProp || SIZE_TO_WIDTH[size] || "max-w-lg";
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
 

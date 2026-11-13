@@ -17,7 +17,7 @@ import {
   MessageSquare,
   BellRing,
   ArrowRight,
-  Cpu,
+  Stethoscope,
 } from "lucide-react";
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
@@ -400,43 +400,38 @@ export default function ProductDetail() {
               </div>
             </section>
 
-            {/* Widget Analisis Pakar Kompatibilitas Rig (ES Subsystem) */}
-            <section className="fp-glass-card p-6 lg:p-7 border-l-4 border-l-[#E8622C]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8622C] text-white shadow-sm">
-                    <Cpu size={18} aria-hidden="true" />
+            {/* Rig Builder & Gear Troubleshooter */}
+            <section className="fp-glass-card p-6 lg:p-7">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-white/80 bg-white/70 p-4">
+                  <div className="flex items-center gap-2 text-[#0F1B2D]">
+                    <Layers size={16} className="text-[#E8622C]" aria-hidden="true" />
+                    <h2 className="font-display font-bold text-sm">Rakit rig dengan gear ini</h2>
                   </div>
-                  <div>
-                    <h2 className="font-display font-bold text-sm text-[#0F1B2D] uppercase tracking-wider flex items-center gap-2">
-                      <span>Analisis Pakar Kompatibilitas Rig (ES)</span>
-                    </h2>
-                    <p className="text-[11px] text-[#64748B]">
-                      Validasi kecocokan flange mount optik, sensor coverage, dan kapasitas torsi gimbal
-                    </p>
+                  <p className="mt-1.5 text-xs text-[#3A4A63] leading-relaxed">
+                    Cek kecocokan mount lensa, coverage sensor, dan beban gimbal sebelum membeli.
+                  </p>
+                  <Link
+                    to="/rig-builder"
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#E8622C] hover:underline"
+                  >
+                    Buka Rig Builder
+                  </Link>
+                </div>
+                <div className="rounded-2xl border border-white/80 bg-white/70 p-4">
+                  <div className="flex items-center gap-2 text-[#0F1B2D]">
+                    <Stethoscope size={16} className="text-[#E8622C]" aria-hidden="true" />
+                    <h2 className="font-display font-bold text-sm">Ada masalah dengan gear ini?</h2>
                   </div>
-                </div>
-                <Link
-                  to="/rig-advisor"
-                  className="rounded-full bg-white/90 border border-white hover:border-[#E8622C] px-3.5 py-1.5 text-xs font-bold text-[#E8622C] transition-all flex items-center gap-1.5 self-start sm:self-auto shadow-xs"
-                >
-                  <Sparkles size={13} />
-                  <span>Uji di Rig Advisor</span>
-                </Link>
-              </div>
-              <div className="rounded-2xl border border-white/80 bg-white/70 p-4 text-xs text-[#3A4A63] leading-relaxed flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="font-semibold text-[#0F1B2D]">
-                    Rekomendasi Integrasi Rig:
+                  <p className="mt-1.5 text-xs text-[#3A4A63] leading-relaxed">
+                    Jawab beberapa pertanyaan dan sistem pakar akan menelusuri penyebab beserta langkah perbaikannya.
                   </p>
-                  <p className="text-[11px]">
-                    Kompatibel dengan ekosistem mount resmi Focalpoint Pro. Memerlukan media berkecepatan tinggi VPG-400 untuk perekaman All-Intra dan daya V-Mount untuk operasional di atas 3 jam.
-                  </p>
-                </div>
-                <div className="shrink-0 flex items-center gap-2">
-                  <span className="rounded-xl bg-emerald-100 text-emerald-800 px-3 py-1.5 font-bold font-mono text-xs">
-                    96.0% CF Verified
-                  </span>
+                  <Link
+                    to="/troubleshoot"
+                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#E8622C] hover:underline"
+                  >
+                    Mulai Troubleshooter
+                  </Link>
                 </div>
               </div>
             </section>

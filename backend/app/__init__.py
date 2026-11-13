@@ -63,6 +63,8 @@ def create_app():
     from .api.manager import manager_bp
     # ES blueprint (Subsistem ke-6: Expert System / Sistem Pakar)
     from .api.es import es_bp
+    # Rig Builder (fitur katalog TPS, bukan ES)
+    from .api.rig_builder import rig_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(products_bp, url_prefix="/api/products")
@@ -90,6 +92,8 @@ def create_app():
     app.register_blueprint(dss_bp, url_prefix="/api/dss")
     # ES module (Subsistem ke-6: Expert System) – prefix /api/es
     app.register_blueprint(es_bp, url_prefix="/api/es")
+    # Rig Builder – prefix /api/rig
+    app.register_blueprint(rig_bp, url_prefix="/api/rig")
 
     _init_mis_scheduler(app)
 

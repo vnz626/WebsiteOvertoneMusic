@@ -25,7 +25,7 @@ import {
 import api from "../../api";
 import { formatRupiah, fileUrl } from "../../utils/format";
 
-export default function CinemaRigAdvisor() {
+export default function RigBuilder() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("recommender"); // 'recommender' | 'checker'
 
@@ -89,7 +89,7 @@ export default function CinemaRigAdvisor() {
     const targetBudget = overrideBudget !== null ? overrideBudget : maxBudget;
     const sig = `${shootingType}|${lightingCondition}|${mobility}|${targetResolution}|${targetBudget}`;
     setLoadingRecommender(true);
-    api.post("/es/recommend-gear", {
+    api.post("/rig/recommend", {
       shooting_type: shootingType,
       lighting_condition: lightingCondition,
       mobility: mobility,
@@ -100,10 +100,10 @@ export default function CinemaRigAdvisor() {
         setRecommendResult(res.data);
         setAppliedBudget(targetBudget);
         setAppliedSignature(sig);
-        toast.success(`Inferensi pakar selesai (CF: ${res.data.confidence_score}%)`);
+        toast.success("Rekomendasi rig diperbarui");
       })
       .catch((err) => {
-        toast.error(err.response?.data?.message || "Gagal menjalankan inferensi pakar.");
+        toast.error(err.response?.data?.message || "Gagal menyusun rekomendasi rig.");
       })
       .finally(() => setLoadingRecommender(false));
   }
@@ -112,7 +112,7 @@ export default function CinemaRigAdvisor() {
   function handleRunChecker(e) {
     if (e) e.preventDefault();
     setLoadingChecker(true);
-    api.post("/es/check-compatibility", {
+    api.post("/rig/compatibility", {
       camera_id: selectedCameraId ? Number(selectedCameraId) : null,
       lens_id: selectedLensId ? Number(selectedLensId) : null,
       gimbal_id: selectedGimbalId ? Number(selectedGimbalId) : null,
@@ -120,8 +120,8 @@ export default function CinemaRigAdvisor() {
     })
       .then((res) => {
         setCompatResult(res.data);
-        if (res.data.verdict === "OPTIMAL_COMPATIBLE") {
-          toast.success("Rig 100% kompatibel dan siap syuting!");
+        if (res.data.verdict === "COMPATIBLE") {
+          toast.success("Rig kompatibel.");
         } else {
           toast("Catatan kompatibilitas terdeteksi.", { icon: "⚠️" });
         }
@@ -140,15 +140,15 @@ export default function CinemaRigAdvisor() {
   return (
     <div className="min-h-screen fp-home-canvas text-[#0F1B2D] pb-24">
       {/* Top Glass Header Bar */}
-      <div className="border-b border-[#0F1B2D]/10 bg-white/70 backdrop-blur-md sticky top-0 z-30">
+      <div className="border-b border-[#0F1B2D]/10 bg-white/70 backdrop-blur-md sticky top-[68px] z-30">
         <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-12">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F1B2D]">
-                Cinema Rig Advisor &amp; Compatibility Engine
+                Rig Builder
               </h1>
               <p className="mt-1 text-xs sm:text-sm text-[#475569] max-w-2xl leading-relaxed">
-                Asisten kecerdasan pakar ritel untuk merekomendasikan setup kamera bioskop, lensa prime, gimbal, pencahayaan, media, dan daya berdasarkan kaidah teknis sinematografi terverifikasi.
+                Rakit setup kamera, lensa, gimbal, lighting, audio, dan monitor dari katalog sesuai anggaran, lalu cek kecocokan mount dan beban gimbal.
               </p>
             </div>
 
@@ -328,7 +328,7 @@ export default function CinemaRigAdvisor() {
                   className="w-full fp-btn-glass-primary !py-3 !rounded-2xl !bg-[#E8622C] hover:!bg-[#d45522] !shadow-lg text-white font-bold flex items-center justify-center gap-2 mt-4"
                 >
                   <Cpu size={16} aria-hidden="true" />
-                  <span>{loadingRecommender ? "Menjalankan Inferensi..." : "Jalankan Inferensi Pakar (ES)"}</span>
+                  <span>{loadingRecommender ? "Menyusun rig..." : "Susun Rekomendasi Rig"}</span>
                 </button>
               </form>
 
@@ -354,28 +354,19 @@ export default function CinemaRigAdvisor() {
               )}
             </div>
 
-            {/* Kolom Kanan: Hasil Inferensi & Rekomendasi Gear */}
+            {/* Kolom Kanan: Rekomendasi Gear */}
             <div className="lg:col-span-8 space-y-6">
               {recommendResult ? (
                 <>
-                  {/* Banner Hasil Kesimpulan & Skor CF */}
+                  {/* Banner Hasil Rekomendasi */}
                   <div className="fp-glass-card !p-6 sm:!p-7 shadow-xl border-l-4 border-l-[#E8622C]">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div>
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-0.5 text-xs font-bold text-emerald-700 flex items-center gap-1.5">
-                            <CheckCircle2 size={13} aria-hidden="true" />
-                            <span>Tingkat Kepastian: {recommendResult.confidence_score}% Certainty Factor</span>
-                          </span>
-                          <span className="text-[11px] font-mono text-[#64748B]">
-                            {recommendResult.session_code}
-                          </span>
-                        </div>
                         <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#0F1B2D]">
                           {recommendResult.scenario_title}
                         </h2>
                         <p className="mt-2 text-xs sm:text-sm text-[#475569] leading-relaxed">
-                          {recommendResult.expert_advice}
+                          {recommendResult.summary}
                         </p>
                       </div>
 
@@ -398,22 +389,6 @@ export default function CinemaRigAdvisor() {
                       </div>
                     </div>
 
-                    {/* Matched Rules Pills */}
-                    {recommendResult.matched_rules?.length > 0 && (
-                      <div className="mt-4 pt-4 border-t border-[#0F1B2D]/10 flex flex-wrap items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                          Aturan Pakar Terpicu:
-                        </span>
-                        {recommendResult.matched_rules.map((r) => (
-                          <span
-                            key={r.rule_code}
-                            className="rounded-full bg-white/80 border border-[#0F1B2D]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#0F1B2D]"
-                          >
-                            {r.rule_code} (CF: {Math.round(r.cf * 100)}%)
-                          </span>
-                        ))}
-                      </div>
-                    )}
                   </div>
 
                   {/* Grid 6 Komponen Rig Rekomendasi */}
@@ -481,7 +456,7 @@ export default function CinemaRigAdvisor() {
                     </div>
                   </div>
 
-                  {/* Rekomendasi Media & Daya Pakar */}
+                  {/* Rekomendasi Media & Daya */}
                   {recommendResult.media_power_advice?.length > 0 && (
                     <div className="fp-glass-card !p-6 shadow-xl">
                       <h3 className="font-display text-sm font-bold text-[#0F1B2D] flex items-center gap-2 mb-3.5">
@@ -538,7 +513,7 @@ export default function CinemaRigAdvisor() {
                     <Cpu size={26} className="text-[#E8622C]" />
                   </div>
                   <h3 className="font-display font-bold text-[#0F1B2D] text-base">
-                    Pilih Parameter &amp; Jalankan Inferensi
+                    Pilih Parameter &amp; Susun Rig
                   </h3>
                   <p className="mt-1 text-xs text-[#64748B] max-w-sm mx-auto">
                     Pilih skenario syuting di sebelah kiri untuk menghasilkan konfigurasi gear bioskop yang optimal.
@@ -649,21 +624,21 @@ export default function CinemaRigAdvisor() {
                   className="w-full fp-btn-glass-primary !py-3 !rounded-2xl !bg-[#0F1B2D] hover:!bg-black !shadow-lg text-white font-bold flex items-center justify-center gap-2 mt-4"
                 >
                   <Layers size={16} aria-hidden="true" />
-                  <span>{loadingChecker ? "Menganalisis Kompatibilitas..." : "Uji Kompatibilitas Fisik & Torsi (ES)"}</span>
+                  <span>{loadingChecker ? "Memeriksa..." : "Cek Kompatibilitas"}</span>
                 </button>
               </form>
             </div>
 
-            {/* Kolom Kanan: Laporan Kompatibilitas Pakar */}
+            {/* Kolom Kanan: Laporan Kompatibilitas */}
             <div className="lg:col-span-7 space-y-6">
               {compatResult ? (
                 <>
                   {/* Status Banner */}
                   <div
                     className={`fp-glass-card !p-6 sm:!p-7 shadow-xl border-l-4 ${
-                      compatResult.verdict === "OPTIMAL_COMPATIBLE"
+                      compatResult.verdict === "COMPATIBLE"
                         ? "border-l-emerald-500"
-                        : compatResult.verdict === "NEEDS_ADAPTER_OR_CAGE"
+                        : compatResult.verdict === "NEEDS_ADJUSTMENT"
                         ? "border-l-amber-500"
                         : "border-l-rose-500"
                     }`}
@@ -673,32 +648,26 @@ export default function CinemaRigAdvisor() {
                         <div className="flex items-center gap-2 mb-1.5">
                           <span
                             className={`rounded-full px-3 py-0.5 text-xs font-bold flex items-center gap-1.5 ${
-                              compatResult.verdict === "OPTIMAL_COMPATIBLE"
+                              compatResult.verdict === "COMPATIBLE"
                                 ? "bg-emerald-500/15 text-emerald-800 border border-emerald-500/30"
-                                : compatResult.verdict === "NEEDS_ADAPTER_OR_CAGE"
+                                : compatResult.verdict === "NEEDS_ADJUSTMENT"
                                 ? "bg-amber-500/15 text-amber-800 border border-amber-500/30"
                                 : "bg-rose-500/15 text-rose-800 border border-rose-500/30"
                             }`}
                           >
-                            {compatResult.verdict === "OPTIMAL_COMPATIBLE" ? (
+                            {compatResult.verdict === "COMPATIBLE" ? (
                               <CheckCircle2 size={14} />
-                            ) : compatResult.verdict === "NEEDS_ADAPTER_OR_CAGE" ? (
+                            ) : compatResult.verdict === "NEEDS_ADJUSTMENT" ? (
                               <AlertTriangle size={14} />
                             ) : (
                               <XCircle size={14} />
                             )}
                             <span>{compatResult.status_label}</span>
                           </span>
-                          <span className="text-[11px] font-mono text-[#64748B]">
-                            CF: {compatResult.confidence_score}%
-                          </span>
                         </div>
                         <h3 className="font-display text-lg sm:text-xl font-bold text-[#0F1B2D]">
                           Laporan Verifikasi Kompatibilitas Rig
                         </h3>
-                        <p className="mt-1 text-xs text-[#475569] leading-relaxed">
-                          {compatResult.expert_advice}
-                        </p>
                       </div>
                     </div>
 
@@ -725,7 +694,7 @@ export default function CinemaRigAdvisor() {
                       <div className="rounded-xl bg-white/70 p-2.5">
                         <span className="text-[10px] text-[#64748B] block">Beban Gimbal</span>
                         <span className="text-xs font-bold text-[#0F1B2D] font-mono">
-                          {compatResult.payload_utilization_pct}% ({compatResult.gimbal_max_payload_kg} kg max)
+                          {compatResult.payload_utilization_pct != null ? `${compatResult.payload_utilization_pct}% (${compatResult.gimbal_max_payload_kg} kg max)` : "Tanpa gimbal"}
                         </span>
                       </div>
                     </div>
@@ -747,14 +716,11 @@ export default function CinemaRigAdvisor() {
                             <span className="text-xs font-bold text-amber-900">
                               {iss.label}
                             </span>
-                            <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-200/60 px-2 py-0.5 rounded">
-                              CF: {Math.round(iss.cf * 100)}%
-                            </span>
                           </div>
                           <p className="text-xs text-amber-800">{iss.detail}</p>
                           <div className="pt-1.5 border-t border-amber-200 text-xs font-semibold text-amber-950 flex items-center gap-1.5">
                             <ShieldCheck size={13} className="text-emerald-700 shrink-0" />
-                            <span>Solusi Pakar: {iss.solution}</span>
+                            <span>Solusi: {iss.solution}</span>
                           </div>
                         </div>
                       ))}

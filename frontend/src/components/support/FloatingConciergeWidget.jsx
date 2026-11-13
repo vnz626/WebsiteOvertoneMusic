@@ -43,6 +43,16 @@ export default function FloatingConciergeWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [view, setView] = useState("chat"); // 'chat' | 'tracker'
 
+  // Halaman lain (mis. Gear Troubleshooter) dapat membuka widget lewat event global
+  useEffect(() => {
+    function handleOpen() {
+      setView("chat");
+      setIsOpen(true);
+    }
+    window.addEventListener("open-concierge", handleOpen);
+    return () => window.removeEventListener("open-concierge", handleOpen);
+  }, []);
+
   const [sessionToken, setSessionToken] = useState(() => {
     let tok = localStorage.getItem("overtone_concierge_session_token");
     if (!tok) {
@@ -537,10 +547,16 @@ export default function FloatingConciergeWidget() {
 
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                       <a
-                        href="/rig-advisor"
+                        href="/troubleshoot"
                         className="shrink-0 rounded-full border border-[#E8622C]/40 bg-[#E8622C]/10 px-3 py-1 text-[11px] font-bold text-[#E8622C] hover:bg-[#E8622C] hover:text-white transition-all shadow-xs"
                       >
-                        🔬 Rig Advisor (ES)
+                        🩺 Troubleshooter
+                      </a>
+                      <a
+                        href="/rig-builder"
+                        className="shrink-0 rounded-full border border-white/80 bg-white/80 px-3 py-1 text-[11px] font-bold text-[#0F1B2D] hover:border-[#E8622C] hover:bg-white transition-all shadow-xs"
+                      >
+                        🧰 Rig Builder
                       </a>
                       {QUICK_TOPICS.map((topic) => (
                         <button

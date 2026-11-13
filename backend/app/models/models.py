@@ -529,6 +529,8 @@ class TPSReturnRequest(db.Model):
     received_note = db.Column(db.Text, nullable=True)
     received_at = db.Column(db.DateTime, nullable=True)
     refund_amount = db.Column(db.Numeric(15, 2), nullable=True)
+    # Kode sesi Gear Troubleshooter (ES) yang dilampirkan pelanggan saat mengajukan klaim
+    es_session_code = db.Column(db.String(60), nullable=True, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -563,6 +565,7 @@ class TPSReturnRequest(db.Model):
             "received_at": self.received_at.isoformat() if self.received_at else None,
             "refund_amount": float(self.refund_amount) if self.refund_amount is not None else (float(self.order.total_price) if self.order else 0),
             "photos": [p.photo_url for p in self.photos.all()],
+            "es_session_code": self.es_session_code,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
@@ -1229,15 +1232,20 @@ class DSSTopsisResult(db.Model):
 # ============================================================================
 
 class ESSymptomFact(db.Model):
-    """Katalog fakta teknis, gejala kerusakan QC, dan parameter sinema."""
+    """
+    Katalog fakta input sistem pakar.
+    Prefix kode: G_ (gejala pelanggan), O_ (observasi teknisi), A_ (administratif, diisi sistem).
+    """
     __tablename__ = "es__symptoms_facts"
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     fact_code = db.Column(db.String(50), unique=True, nullable=False, index=True)
-    domain = db.Column(db.String(50), nullable=False, index=True)  # shoot_recommender, rig_compatibility, rma_diagnostic, deadstock_strategy, vendor_risk, concierge_triage
+    domain = db.Column(db.String(50), nullable=False, index=True)  # gear_troubleshoot, rma_diagnostic
     category = db.Column(db.String(100), nullable=False)
     label = db.Column(db.String(255), nullable=False)
-    weight = db.Column(db.Float, default=0.85, nullable=False)
+    question_text = db.Column(db.String(255), nullable=True)
+    is_entry = db.Column(db.Boolean, default=False, nullable=False)  # keluhan utama (ditanyakan di awal)
+    audience = db.Column(db.String(20), default="customer", nullable=False)  # customer / staff
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     def to_dict(self):
@@ -1247,13 +1255,19 @@ class ESSymptomFact(db.Model):
             "domain": self.domain,
             "category": self.category,
             "label": self.label,
-            "weight": float(self.weight),
+            "question_text": self.question_text or self.label,
+            "is_entry": bool(self.is_entry),
+            "audience": self.audience,
+            "is_auto": self.fact_code.startswith("A_"),
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
 
 class ESRule(db.Model):
-    """Basis Aturan Pakar Forward Chaining (IF-THEN) & Certainty Factor."""
+    """
+    Basis aturan produksi IF-THEN. `conclusion_verdict` berisi kode fakta yang
+    dihasilkan: H_* (hipotesis antara, memicu rule lain) atau D_* (diagnosis akhir).
+    """
     __tablename__ = "es__rules"
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -1262,9 +1276,10 @@ class ESRule(db.Model):
     title = db.Column(db.String(255), nullable=False)
     conditions_json = db.Column(db.JSON, nullable=False)
     conclusion_verdict = db.Column(db.String(255), nullable=False)
-    action_type = db.Column(db.String(50), nullable=False)  # RECOMMEND_GEAR, FLAG_INCOMPATIBLE, APPROVE_RMA_REPLACEMENT, REJECT_RMA_USER_FAULT, SUGGEST_BUNDLE_TRANSFER, PENALIZE_DSS_SCORE
+    action_type = db.Column(db.String(50), nullable=False)  # INFER_HYPOTHESIS, atau action_type kesimpulan D_*
     explanation = db.Column(db.Text, nullable=False)
     certainty_factor = db.Column(db.Float, default=0.90, nullable=False)
+    priority = db.Column(db.Integer, default=0, nullable=False)  # resolusi konflik: tinggi dievaluasi dulu
     kms_article_id = db.Column(db.Integer, db.ForeignKey("kms__articles.id", ondelete="SET NULL"), nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
@@ -1283,11 +1298,45 @@ class ESRule(db.Model):
             "action_type": self.action_type,
             "explanation": self.explanation,
             "certainty_factor": float(self.certainty_factor),
+            "priority": int(self.priority or 0),
             "kms_article_id": self.kms_article_id,
             "kms_article_title": self.kms_article.title if self.kms_article else None,
             "kms_sop_code": getattr(self.kms_article, "sop_code", None) if self.kms_article else None,
             "is_active": self.is_active,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class ESConclusion(db.Model):
+    """Detail kesimpulan/diagnosis akhir (kode D_*) beserta solusi dan rujukan KMS."""
+    __tablename__ = "es__conclusions"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    code = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    domain = db.Column(db.String(50), nullable=False, index=True)
+    title = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    action_type = db.Column(db.String(30), nullable=False)  # SELF_FIX, SETTING_CHANGE, SERVICE, RMA_CANDIDATE, RMA_APPROVE, RMA_REJECT, RMA_MANUAL, PAID_SERVICE
+    solution_steps = db.Column(db.JSON, nullable=True)
+    kms_article_id = db.Column(db.Integer, db.ForeignKey("kms__articles.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    kms_article = db.relationship("KMSArticle", lazy="joined")
+
+    def to_dict(self):
+        art = self.kms_article
+        return {
+            "id": self.id,
+            "code": self.code,
+            "domain": self.domain,
+            "title": self.title,
+            "description": self.description,
+            "action_type": self.action_type,
+            "solution_steps": self.solution_steps or [],
+            "kms_article": (
+                {"id": art.id, "title": art.title, "slug": getattr(art, "slug", None), "excerpt": art.excerpt}
+                if art else None
+            ),
         }
 
 

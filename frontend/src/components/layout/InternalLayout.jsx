@@ -63,7 +63,7 @@ const ROLE_MENUS = {
   manager: [
     { to: "/admin/mis", label: "Dashboard Eksekutif MIS", icon: TrendingUp },
     { to: "/manager/dss", label: "Smart Restock DSS (AHP-TOPSIS)", icon: Cpu },
-    { to: "/rig-advisor", label: "Cinema Rig Advisor (ES)", icon: Sparkles },
+    { to: "/rig-builder", label: "Rig Builder", icon: Sparkles },
     { to: "/manager/clearance", label: "Simulator Clearance Deadstock", icon: Tag },
     { to: "/manager/catalog", label: "Master Katalog & Varian SKU", icon: Boxes },
     { to: "/manager/suppliers", label: "Merek & Supplier Resmi", icon: Building2 },
@@ -107,7 +107,7 @@ const ROLE_MENUS = {
   store_staff: [
     { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard },
     { to: "/store/stock-lookup", label: "Cek Stok Lintas Cabang & Gudang", icon: Search },
-    { to: "/rig-advisor", label: "Cinema Rig Advisor (ES)", icon: Sparkles },
+    { to: "/rig-builder", label: "Rig Builder", icon: Sparkles },
     { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store },
     { to: "/store/support", label: "Konsol Live Chat & Helpdesk", icon: Headphones },
     { to: "/store/returns", label: "Verifikasi Klaim Retur", icon: RotateCcw },
@@ -117,7 +117,7 @@ const ROLE_MENUS = {
   promoter: [
     { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard },
     { to: "/store/stock-lookup", label: "Cek Stok Lintas Cabang & Gudang", icon: Search },
-    { to: "/rig-advisor", label: "Cinema Rig Advisor (ES)", icon: Sparkles },
+    { to: "/rig-builder", label: "Rig Builder", icon: Sparkles },
     { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store },
     { to: "/store/support", label: "Konsol Live Chat & Helpdesk", icon: Headphones },
     { to: "/store/returns", label: "Verifikasi Klaim Retur", icon: RotateCcw },
@@ -127,7 +127,7 @@ const ROLE_MENUS = {
   staff: [
     { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard },
     { to: "/store/stock-lookup", label: "Cek Stok Lintas Cabang & Gudang", icon: Search },
-    { to: "/rig-advisor", label: "Cinema Rig Advisor (ES)", icon: Sparkles },
+    { to: "/rig-builder", label: "Rig Builder", icon: Sparkles },
     { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store },
     { to: "/store/support", label: "Konsol Live Chat & Helpdesk", icon: Headphones },
     { to: "/store/returns", label: "Verifikasi Klaim Retur", icon: RotateCcw },

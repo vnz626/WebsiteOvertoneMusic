@@ -275,7 +275,7 @@ export default function StoreReturns() {
                               }}
                             >
                               <Cpu size={12} className="mr-1" />
-                              Diagnosa ES
+                              Diagnosa Garansi
                             </Button>
                             <Button
                               type="button"
@@ -324,7 +324,7 @@ export default function StoreReturns() {
 
         {/* REVIEW MODAL */}
         <Modal
-          open={!!selectedItem}
+          open={!!selectedItem && !esModalOpen}
           onClose={() => setSelectedItem(null)}
           title={
             reviewAction === "approve"
@@ -394,10 +394,13 @@ export default function StoreReturns() {
           )}
         </Modal>
 
-        {/* Modal Diagnosa Pakar 10-Point QC (ES) */}
+        {/* Modal Diagnosa Kelayakan Garansi (ES) */}
         <EsRmaDiagnosticModal
           isOpen={esModalOpen}
-          onClose={() => setEsModalOpen(false)}
+          onClose={() => {
+            setEsModalOpen(false);
+            setSelectedItem(null);
+          }}
           returnItem={selectedItem}
           onSuccess={fetchQueue}
         />

@@ -18,7 +18,8 @@ const NAV_ITEMS = [
   { to: "/", label: "Beranda", match: (p) => p === "/" },
   { to: "/products", label: "Katalog", match: (p) => p.startsWith("/products") },
   { to: "/offline-stores", label: "Showroom", match: (p) => p.startsWith("/offline-store") },
-  { to: "/rig-advisor", label: "Rig Advisor", match: (p) => p.startsWith("/rig-advisor") },
+  { to: "/rig-builder", label: "Rig Builder", match: (p) => p.startsWith("/rig-builder") },
+  { to: "/troubleshoot", label: "Troubleshooter", match: (p) => p.startsWith("/troubleshoot") },
   { to: "/track", label: "Lacak Pesanan", match: (p) => p.startsWith("/track") },
   { to: "/help", label: "Pusat Bantuan", match: (p) => p.startsWith("/help") },
 ];

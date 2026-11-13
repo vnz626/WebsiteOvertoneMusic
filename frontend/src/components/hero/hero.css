@@ -669,13 +669,27 @@ body {
   }
 }
 
-/* Menu 6 item: rapatkan di layar sedang agar tetap muat satu baris */
-@media (max-width: 1180px) and (min-width: 768px) {
+/* Menu 7 item: rapatkan di layar sedang agar tetap muat satu baris */
+@media (max-width: 1279px) and (min-width: 1024px) {
   .hero__nav-link {
-    padding: 6px 11px;
+    padding: 6px 9px;
     font-size: 12.5px;
   }
   .hero__nav-right .nav-cta {
     display: none;
+  }
+}
+
+/* Di bawah 1024px menu pil tidak muat: gunakan menu burger */
+@media (max-width: 1023px) {
+  .hero__nav {
+    grid-template-columns: 1fr auto;
+  }
+  .hero__nav-menu,
+  .hero__nav-right .nav-login {
+    display: none;
+  }
+  .hero__burger {
+    display: inline-flex;
   }
 }

@@ -262,7 +262,7 @@ export default function WarehouseReturns() {
                             setEsModalOpen(true);
                           }}
                         >
-                          <Cpu size={12} className="mr-1" /> Diagnosa ES
+                          <Cpu size={12} className="mr-1" /> Diagnosa Garansi
                         </Button>
                         {item.status === "approved" ? (
                           <Button
@@ -291,7 +291,7 @@ export default function WarehouseReturns() {
 
       {/* MODAL RECEIVE */}
       <Modal
-        open={Boolean(selectedItem)}
+        open={Boolean(selectedItem) && !esModalOpen}
         onClose={() => setSelectedItem(null)}
         title="Penerimaan Unit Fisik Retur"
         size="md"
@@ -378,10 +378,13 @@ export default function WarehouseReturns() {
         )}
       </Modal>
 
-      {/* Modal Diagnosa Pakar 10-Point QC (ES) */}
+      {/* Modal Diagnosa Kelayakan Garansi (ES) */}
       <EsRmaDiagnosticModal
         isOpen={esModalOpen}
-        onClose={() => setEsModalOpen(false)}
+        onClose={() => {
+            setEsModalOpen(false);
+            setSelectedItem(null);
+          }}
         returnItem={selectedItem}
         onSuccess={fetchQueue}
       />

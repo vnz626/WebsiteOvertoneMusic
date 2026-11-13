@@ -7,7 +7,7 @@
 
 <!-- Realtime Animated Typing Headline -->
 <a href="https://git.io/typing-svg">
-  <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=700&size=19&duration=3200&pause=1100&color=E8622C&center=true&vCenter=true&width=780&lines=Focalpoint.pro+%E2%80%94+Omnichannel+Retail+ERP+Cinema+%26+Broadcast+Gear;6+Enterprise+Subsystems%3A+TPS+%C2%B7+OAS+%C2%B7+KMS+%C2%B7+MIS+%C2%B7+DSS+%C2%B7+ES;Forward+Chaining+%26+Certainty+Factor+Cinema+Rig+Expert+System;Dual-Scope+KMS+%26+Internal+Staff+SOP+Compliance+Matrix;Hybrid+AHP-TOPSIS+Smart+Restock+Decision+Support+System;Showroom+POS+Kasir%2C+Click+%26+Collect+%26+Serial+Number+Tracking;End-to-End+RMA+Warranty+Claims+%26+Deadstock+Clearance+Simulator" alt="Focalpoint.pro Typing Animation" />
+  <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=700&size=19&duration=3200&pause=1100&color=E8622C&center=true&vCenter=true&width=780&lines=Focalpoint.pro+%E2%80%94+Omnichannel+Retail+ERP+Cinema+%26+Broadcast+Gear;6+Enterprise+Subsystems%3A+TPS+%C2%B7+OAS+%C2%B7+KMS+%C2%B7+MIS+%C2%B7+DSS+%C2%B7+ES;Forward+Chaining+%26+Certainty+Factor+Gear+Troubleshooter+%26+RMA+Expert+System;Dual-Scope+KMS+%26+Internal+Staff+SOP+Compliance+Matrix;Hybrid+AHP-TOPSIS+Smart+Restock+Decision+Support+System;Showroom+POS+Kasir%2C+Click+%26+Collect+%26+Serial+Number+Tracking;End-to-End+RMA+Warranty+Claims+%26+Deadstock+Clearance+Simulator" alt="Focalpoint.pro Typing Animation" />
 </a>
 
 <p align="center">
@@ -36,7 +36,7 @@ Sistem ini mengintegrasikan seluruh mata rantai operasional ritel kamera:
 5. **Simulasi Likuidasi Deadstock**: Analisis *aging inventory* berkawal batas margin aman (*Margin Guardrail*).
 6. **Notifikasi Terpadu (WhatsApp & In-App Bell)** dengan antrean *Outbox Asinkron* yang tahan gangguan koneksi.
 7. **Sistem Pendukung Keputusan Pengadaan (Smart Restock DSS)** berbasis algoritma ilmiah *Hybrid AHP-TOPSIS*.
-8. **Sistem Pakar Sinema & Diagnosa QC (Expert System - ES)** berbasis mesin inferensi *Forward Chaining* dan penalaran *Certainty Factor (CF)*.
+8. **Sistem Pakar (Expert System - ES)**: Gear Troubleshooter untuk pelanggan dan Diagnosa Kelayakan Garansi RMA untuk teknisi, berbasis *forward chaining* multi-tahap dan *Certainty Factor (CF)*.
 
 ---
 
@@ -51,7 +51,7 @@ Arsitektur basis data relasional dikelompokkan secara terstruktur ke dalam 6 sub
 | **KMS (Knowledge Management System)** | `kms__brands_suppliers`, `kms__categories`, `kms__articles`, `kms__article_feedback`, `kms__faqs`, `kms__sop_acknowledgements` | **Dual-Scope KMS**: Memisahkan panduan teknis publik (*Filmmaker Knowledge Base*) dengan *Standard Operating Procedures* rahasia internal staf (*SOP Divisi*), persistensi konfirmasi pemahaman, dan **Matriks Kepatuhan Staf (Compliance Matrix)**. |
 | **MIS (Management Information System)** | `mis__daily_metrics`, `mis__executive_reports`, `mis__product_performance`, `mis__sales_summary` | Analitik omset, perbandingan Harga Pokok Penjualan (HPP/COGS), margin laba kotor, serta modul **Deadstock Aging & Clearance Promo Simulator** berkawal batas margin aman (*Margin Guardrail*). |
 | **DSS (Decision Support System)** | `dss__criteria`, `dss__subcriteria_ranges`, `dss__ahp_matrices`, `dss__sessions`, `dss__topsis_results` | Sistem pendukung keputusan prioritas restock cinema hardware menggunakan algoritma **Hybrid AHP (Analytic Hierarchy Process)** untuk pembobotan 5 kriteria multi-dimensi dan **TOPSIS** untuk perangkingan preferensi varian dengan optimasi kuota pagu anggaran PO. |
-| **ES (Expert System / Sistem Pakar)** | `es__symptoms_facts`, `es__rules`, `es__consultations` | Mesin inferensi pakar sinema berbasis **Forward Chaining** dan **Certainty Factor (Shortliffe & Buchanan)** yang mengintegrasikan kapabilitas kepakaran teknis ke 5 subsistem lainnya: rekomendasi paket gear syuting instan, validasi kecocokan fisik/mount/daya rig kamera, diagnosa klaim garansi 10-point RMA & sensor QC, advis strategi taktis deadstock, dan evaluasi risiko mutu vendor pada AHP-TOPSIS restock. |
+| **ES (Expert System / Sistem Pakar)** | `es__symptoms_facts`, `es__rules`, `es__conclusions`, `es__consultations` | Mesin inferensi forward chaining (multi-tahap, working memory, fakta antara) + Certainty Factor: Gear Troubleshooter untuk pelanggan dan Diagnosa Kelayakan Garansi RMA untuk teknisi. |
 
 ---
 
@@ -66,6 +66,7 @@ Arsitektur basis data relasional dikelompokkan secara terstruktur ke dalam 6 sub
   - *Pengiriman Ekspedisi*: Proteksi packing hardcase kayu anti-statis berasuransi dengan nomor resi kurir real-time.
 - **Cetak Dokumen Resmi E-Invoice PDF**: Dilengkapi kop surat resmi, stempel lunas, rincian nomor seri fisik (*Camera Body S/N & Lens S/N*), serta sertifikasi kelulusan *10-Point Sensor Calibration QC*.
 - **Portal Pelacakan Pesanan & Status Stepper (`/track`)**: Akses mandiri pelacakan status pesanan dengan visual stepper 5-tahap bernode bercahaya (dapat diakses tamu tanpa login via Invoice + Email / WhatsApp).
+- **Rig Builder (`/rig-builder`)**: Fitur katalog untuk merakit kamera, lensa, gimbal, lighting, audio, dan monitor sesuai anggaran, lalu memeriksa kecocokan mount, coverage sensor, dan beban gimbal. Berbasis heuristik spesifikasi katalog (bukan sistem pakar).
 - **Portal Klaim Retur & Garansi RMA Mandiri (`/returns`)**: Pelanggan dapat mengajukan klaim garansi hardware sinema (*sensor defect, optical issue, electronic failure, gimbal drift*) disertai unggah foto bukti kerusakan.
 - **Wishlist Cinema Gear (`/wishlist`)**: Menyimpan gear impian dan memantau ketersediaan stok fisik per cabang secara real-time.
 - **Direktori 5 Showroom Resmi (`/offline-stores`)**: Informasi 5 cabang showroom (Jakarta, Tangerang, Bandung, Surabaya, Bali) dengan jam operasional, navigasi Google Maps, dan tautan direct WhatsApp.
@@ -110,15 +111,26 @@ Arsitektur basis data relasional dikelompokkan secara terstruktur ke dalam 6 sub
 - **Perangkingan Preferensi TOPSIS**: Perhitungan solusi ideal positif ($A^+$) dan negatif ($A^-$), jarak Euclidean ($D^+$ & $D^-$), serta koefisien kedekatan ($V_i$).
 - **Optimasi Kuota Pagu Anggaran**: Menyaring rekomendasi produk dalam batas anggaran (*Within Budget* vs *Budget Exceeded*) dan tombol konversi otomatis menjadi Purchase Order resmi.
 
-### 7. Sistem Pakar Sinema & Diagnosa RMA QC (Expert System - ES)
-- **Mesin Inferensi Dual-Metode**: Menggunakan penalaran **Forward Chaining** untuk mencocokkan fakta teknis dengan aturan pakar IF-THEN, dan **Certainty Factor (Shortliffe & Buchanan)** ($CF_{combine} = CF_1 + CF_2 \cdot (1 - CF_1)$) untuk menghitung tingkat keyakinan diagnosis dan rekomendasi.
-- **Cinema Rig Advisor Interaktif (`/rig-advisor`)**:
-  - *Mode 1: Smart Shoot-to-Gear Recommender*: Memberikan rekomendasi paket kamera sinema, lensa prime/zoom, lighting COB, audio 32-bit float, dan media simpan berdasarkan skenario syuting, kondisi cahaya, resolusi rekaman, dan plafon anggaran.
-  - *Mode 2: Rig Compatibility Checker*: Memvalidasi kecocokan fisik *Lens Mount* (E/RF/PL/EF), format sensor (Full-Frame vs Super35 crop & vignette), margin torsi gimbal payload, dan kebutuhan daya V-Mount / USB-C PD.
-- **Diagnosa 10-Point RMA & Sensor QC (`/store/returns` & `/warehouse/returns`)**: Evaluasi sistematis terhadap gejala kerusakan fisik (Dead Pixel, Laser Burn, Liquid Corrosion, Fungus, Gimbal Drift) untuk membedakan cacat produksi prinsipal (*Approved Warranty*) dengan kelalaian pengguna (*Rejected User Fault*).
-- **Advis Taktis Likuidasi Deadstock (`/manager/clearance`)**: Memberikan arahan taktis per SKU mengendap (pembuatan paket bundling rig, mutasi antar cabang, atau likuidasi clearance).
-- **Evaluasi Risiko Mutu Vendor pada Restock DSS (`/manager/dss`)**: Memberikan penalti bobot pada algoritma AHP-TOPSIS untuk prinsipal supplier dengan rasio cacat pabrik tinggi.
-- **Manajemen Basis Aturan Pakar (`/admin/kms?tab=es_rules`)**: Fasilitas kelola aturan produksi IF-THEN, bobot CF, dan penautan ke artikel SOP KMS.
+### 7. Sistem Pakar: Gear Troubleshooter & Diagnosa Kelayakan Garansi (Expert System - ES)
+- **Inference engine forward chaining sungguhan** (`backend/app/services/es_engine.py`): working memory berisi fakta beserta CF; siklus *match → fire → tambah ke WM* diulang sampai fixpoint, setiap rule menyala sekali, dan rule berprioritas lebih tinggi dievaluasi lebih dulu (resolusi konflik).
+- **Tiga lapis fakta**: `G_*`/`O_*`/`A_*` (gejala pelanggan, observasi teknisi, data administratif) → `H_*` (hipotesis antara yang memicu rule lain) → `D_*` (diagnosis akhir dengan solusi di `es__conclusions`).
+- **Certainty Factor (MYCIN)**: premis AND = `min(CF)`, premis OR = `max(CF)`, `CF_hasil = CF_premis × CF_rule`. Dua rule yang menyimpulkan fakta yang **sama** digabung dengan $CF_{lama} + CF_{baru} \cdot (1 - CF_{lama})$; CF antar-kesimpulan berbeda tidak pernah digabung. Fakta aktif jika CF ≥ 0.2. Jika tidak ada diagnosis terbentuk, sistem mengembalikan `INCONCLUSIVE` tanpa angka keyakinan karangan.
+- **Explanation facility**: setiap penembakan rule dicatat sebagai jejak penalaran (premis, CF premis × CF rule, kesimpulan) dan ditampilkan sebagai "Bagaimana sistem menyimpulkan ini?".
+- **Gear Troubleshooter pelanggan (`/troubleshoot`)**: pilih keluhan utama → pertanyaan lanjutan adaptif (maks. 8) dijawab dengan skala keyakinan *Pasti / Hampir pasti / Kemungkinan besar / Mungkin / Tidak* → diagnosis terurut CF dengan langkah solusi, artikel KMS publik, dan tombol aksi (*Masalah teratasi?*, servis di showroom, atau **Ajukan Klaim Garansi** yang melampirkan kode sesi ke `/returns`). Basis pengetahuan awal: 46 gejala, 31 rule, 23 diagnosis, 8 artikel KMS.
+- **Diagnosa Kelayakan Garansi RMA (`/store/returns` & `/warehouse/returns`)**: teknisi mengisi observasi netral (tanpa vonis di label) dengan skala keyakinan; masa garansi dan kecocokan nomor seri diisi otomatis dari data order & log serial TPS. 15 rule menghasilkan vonis *Setujui / Tolak / Servis berbayar / Inspeksi manual*. Hasil Troubleshooter pelanggan ikut ditampilkan, dan vonis hanya diterapkan ke klaim setelah teknisi mengonfirmasi.
+- **Manajemen basis aturan (`/admin/kms?tab=es_rules`)**: super admin menambah rule (premis boleh berupa fakta `H_*` hasil rule lain), mengatur CF (0 < CF ≤ 1) dan prioritas, serta mengaktifkan/menonaktifkan rule. Premis divalidasi terhadap katalog fakta.
+- **Keamanan**: endpoint aturan hanya untuk super admin, diagnosa RMA hanya untuk staf toko/gudang/super admin, analitik untuk super admin & manager; Troubleshooter publik.
+
+```
+Contoh rantai inferensi (Troubleshooter)
+G_MATI_SAAT_REKAM (1.00) & G_BODY_PANAS (0.80) ──TS-01 (0.80)──▶ H_THERMAL (0.64)
+H_THERMAL (0.64) & G_REKAM_4K_HFR (1.00)       ──TS-02 (0.85)──▶ D_OVERHEAT_SETTING (0.54)
+
+Contoh rantai inferensi (RMA)
+O_LDI_BERUBAH (0.80) ──RMA-03──▶ H_KONTAK_CAIRAN (0.72) ──RMA-10──▶ H_KELALAIAN (0.68) ──RMA-13──▶ D_RMA_REJECT (0.65)
+O_GARIS_PIXEL_LURUS  ──RMA-01──▶ H_CACAT_SENSOR ──RMA-11──▶ H_CACAT_PRODUKSI ─┬─ + A_MASA_GARANSI_AKTIF + A_SERIAL_COCOK_INVOICE ──RMA-12──▶ D_RMA_APPROVE
+                                                                              └─ + H_KELALAIAN ──RMA-15 (prioritas 20)──▶ D_RMA_MANUAL
+```
 
 ### 8. Pusat Notifikasi Terpadu & Outbox Multi-Channel (WhatsApp + Email)
 - **Asynchronous Decoupled Outbox (`oas__notification_outbox`)**: Operasional checkout dan perubahan status pesanan tidak pernah terhambat oleh koneksi eksternal.
@@ -174,6 +186,12 @@ pip install -r requirements.txt
 # 3. Jalankan Script Seeder Master (Membangun DB overtone_store & 28+ tabel sinema)
 python init_overtone_db.py
 
+# (Opsional) Database yang sudah berjalan: migrasi basis pengetahuan ES v2 tanpa reset data lain
+python migrate_es_v2.py
+
+# Uji inference engine ES
+python -m unittest tests.test_es_engine -v
+
 # 4. Jalankan server API backend Flask
 python run.py
 ```
@@ -205,12 +223,14 @@ Ticksy V4/
 │   │   ├── api/                       # REST API (admin, auth, clearance, dss, finance, kms, manager, orders, returns, store, warehouse)
 │   │   ├── models/                    # Definisi model ORM 5 subsistem (OAS, KMS, TPS, MIS, DSS)
 │   │   ├── providers/                 # WhatsApp API provider & mock simulator
-│   │   ├── services/                  # Outbox service worker & email/WA templates
+│   │   ├── services/                  # Outbox worker, template email/WA, es_engine (inferensi ES) & es_knowledge_base
 │   │   ├── audit.py                   # Append-only audit logger ke oas__audit_logs
 │   │   ├── notifications.py           # Multi-channel notification engine
 │   │   ├── extensions.py              # SQLAlchemy, JWTManager, Mail
 │   │   └── security.py                # RBAC schema & token validation
 │   ├── init_overtone_db.py            # Master Seeder Script: Database overtone_store & 28+ tabel
+│   ├── migrate_es_v2.py               # Migrasi skema & basis pengetahuan ES v2 untuk DB yang sudah ada
+│   ├── tests/test_es_engine.py        # Uji unit inference engine (chaining, CF, ambang, konflik RMA)
 │   ├── requirements.txt               # Dependensi backend Python
 │   └── run.py                         # Server entry point
 │
@@ -223,13 +243,14 @@ Ticksy V4/
 │   │   │   ├── hero/                  # Hero, HeroContent, HeroNavbar, hero.css
 │   │   │   ├── home/                  # BrandTicker infinite marquee, Editorial
 │   │   │   ├── kms/                   # QuickSopWidget divisi staf
-│   │   │   ├── layout/                # Navbar publik, Footer, InternalLayout (Off-Canvas Drawer)
+│   │   │   ├── es/                    # EsRmaDiagnosticModal, EsShared (skala CF & jejak penalaran)
+│   │   │   ├── layout/                # Footer, InternalLayout (Off-Canvas Drawer)
 │   │   │   ├── support/               # FloatingConciergeWidget (Live Support & KMS Auto-Responder)
 │   │   │   └── ui/                    # Badge, Card, Button, Modal, ConfirmDialog, Toast
 │   │   ├── pages/
 │   │   │   ├── admin/                 # AuditLogs, UserManagement, ProductApproval, KmsManager
 │   │   │   ├── clearance/             # DeadstockClearanceSimulator
-│   │   │   ├── customer/              # Home, Catalog, ProductDetail, Checkout, MyOrders, Showrooms, CustomerReturns
+│   │   │   ├── customer/              # Home, Catalog, ProductDetail, Checkout, MyOrders, Showrooms, CustomerReturns, GearTroubleshooter, RigBuilder
 │   │   │   ├── dss/                   # SmartRestockDSS: Hybrid AHP-TOPSIS
 │   │   │   ├── finance/               # FinanceReports (P&L PDF), FinancePoPayments, FinanceRefunds, FinanceTransactions
 │   │   │   ├── internal/              # InternalSopPortal (SOP reader & acknowledge)

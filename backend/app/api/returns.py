@@ -18,6 +18,7 @@ from ..models.models import (
     OASStaff,
     OASSystemSetting,
     TPSInventoryLog,
+    ESConsultation,
 )
 from ..security import (
     ROLE_STORE_STAFF,
@@ -49,6 +50,69 @@ def _get_return_window_days():
         except ValueError:
             pass
     return 7
+
+
+
+def apply_return_review(return_req, action, review_note, user, audit_action=None):
+    """
+    Terapkan keputusan review (approve/reject) ke klaim retur berstatus `requested`:
+    ubah status, kirim notifikasi, commit, dan catat audit.
+    Dipakai oleh endpoint review toko dan oleh konfirmasi vonis Diagnosa ES.
+    """
+    old_status = return_req.status
+    if action == "approve":
+        return_req.status = "approved"
+        return_req.reviewed_by = user.id
+        return_req.reviewed_at = datetime.utcnow()
+        return_req.review_note = review_note or "Pengajuan disetujui. Silakan kirimkan unit fisik instrumen ke gudang pusat."
+
+        if return_req.customer:
+            notify(
+                recipient=return_req.customer,
+                type="refund",
+                title=f"Retur Disetujui: {return_req.return_number}",
+                body="Pengajuan retur Anda disetujui. Mohon kirimkan instrumen dengan proteksi aman ke alamat gudang pusat Overtone.",
+                link=f"/returns",
+                dedupe_key=f"ret-{return_req.id}-app"
+            )
+
+        notify_role(
+            role="warehouse_staff",
+            type="refund",
+            title=f"Retur Disetujui Siap Masuk: {return_req.return_number}",
+            body=f"Unit dari invoice {return_req.order.invoice_code} telah disetujui toko dan akan dikirim ke gudang.",
+            link="/warehouse/returns",
+            dedupe_key=f"ret-{return_req.id}-wh"
+        )
+        msg = f"Retur {return_req.return_number} berhasil disetujui"
+    else:
+        action = "reject"
+        return_req.status = "rejected"
+        return_req.reviewed_by = user.id
+        return_req.reviewed_at = datetime.utcnow()
+        return_req.review_note = review_note or "Pengajuan retur tidak memenuhi syarat garansi."
+
+        if return_req.customer:
+            notify(
+                recipient=return_req.customer,
+                type="refund",
+                title=f"Retur Ditolak: {return_req.return_number}",
+                body=f"Mohon maaf, pengajuan retur Anda ditolak. Alasan: {return_req.review_note}",
+                link="/returns",
+                dedupe_key=f"ret-{return_req.id}-rej"
+            )
+        msg = f"Retur {return_req.return_number} telah ditolak"
+
+    db.session.commit()
+
+    log_action(
+        action=audit_action or f"REVIEW_RETURN_{action.upper()}",
+        entity_type="return_request",
+        entity_id=str(return_req.id),
+        before={"status": old_status},
+        after={"status": return_req.status, "note": return_req.review_note, "reviewer": user.name}
+    )
+    return msg
 
 
 # ============================================================================
@@ -114,6 +178,15 @@ def create_return_request():
     description = (data.get("description") or "").strip()
     resolution = (data.get("resolution") or "refund").strip()
     photos = data.get("photos") or []
+    es_session_code = (data.get("es_session_code") or "").strip() or None
+    if es_session_code:
+        consult = ESConsultation.query.filter_by(
+            session_code=es_session_code, domain="gear_troubleshoot"
+        ).first()
+        if not consult:
+            return jsonify({"message": "Kode sesi Gear Troubleshooter tidak ditemukan"}), 400
+        if isinstance(user, TPSCustomer) and consult.actor_id not in (None, user.id):
+            return jsonify({"message": "Sesi Troubleshooter bukan milik akun Anda"}), 403
 
     if not description:
         return jsonify({"message": "Deskripsi kendala / alasan retur wajib diisi"}), 400
@@ -127,6 +200,7 @@ def create_return_request():
         resolution=resolution,
         status="requested",
         refund_amount=order.total_price,
+        es_session_code=es_session_code,
         created_at=datetime.utcnow()
     )
     db.session.add(return_req)
@@ -262,63 +336,7 @@ def review_return(return_id):
     action = (data.get("action") or "approve").strip().lower()
     review_note = (data.get("review_note") or "").strip()
 
-    user = current_user()
-    old_status = return_req.status
-
-    if action == "approve":
-        return_req.status = "approved"
-        return_req.reviewed_by = user.id
-        return_req.reviewed_at = datetime.utcnow()
-        return_req.review_note = review_note or "Pengajuan disetujui. Silakan kirimkan unit fisik instrumen ke gudang pusat."
-
-        # Notifikasi ke customer
-        if return_req.customer:
-            notify(
-                recipient=return_req.customer,
-                type="refund",
-                title=f"Retur Disetujui: {return_req.return_number}",
-                body="Pengajuan retur Anda disetujui. Mohon kirimkan instrumen dengan proteksi aman ke alamat gudang pusat Overtone.",
-                link=f"/returns",
-                dedupe_key=f"ret-{return_req.id}-app"
-            )
-
-        # Notifikasi ke tim gudang untuk siap menerima barang
-        notify_role(
-            role="warehouse_staff",
-            type="refund",
-            title=f"Retur Disetujui Siap Masuk: {return_req.return_number}",
-            body=f"Unit dari invoice {return_req.order.invoice_code} telah disetujui toko dan akan dikirim ke gudang.",
-            link="/warehouse/returns",
-            dedupe_key=f"ret-{return_req.id}-wh"
-        )
-        msg = f"Retur {return_req.return_number} berhasil disetujui"
-    else:
-        return_req.status = "rejected"
-        return_req.reviewed_by = user.id
-        return_req.reviewed_at = datetime.utcnow()
-        return_req.review_note = review_note or "Pengajuan retur tidak memenuhi syarat garansi."
-
-        # Notifikasi ke customer
-        if return_req.customer:
-            notify(
-                recipient=return_req.customer,
-                type="refund",
-                title=f"Retur Ditolak: {return_req.return_number}",
-                body=f"Mohon maaf, pengajuan retur Anda ditolak. Alasan: {return_req.review_note}",
-                link="/returns",
-                dedupe_key=f"ret-{return_req.id}-rej"
-            )
-        msg = f"Retur {return_req.return_number} telah ditolak"
-
-    db.session.commit()
-
-    log_action(
-        action=f"REVIEW_RETURN_{action.upper()}",
-        entity_type="return_request",
-        entity_id=str(return_req.id),
-        before={"status": old_status},
-        after={"status": return_req.status, "note": return_req.review_note, "reviewer": user.name}
-    )
+    msg = apply_return_review(return_req, action, review_note, current_user())
 
     return jsonify({
         "message": msg,

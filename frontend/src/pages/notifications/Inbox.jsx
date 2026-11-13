@@ -125,7 +125,7 @@ export default function NotificationsInbox() {
   return (
     <div className="min-h-screen fp-home-canvas text-[#0F1B2D] pb-24">
       {/* Header Banner */}
-      <div className="border-b border-[#0F1B2D]/10 bg-white/60 backdrop-blur-md sticky top-0 z-30">
+      <div className="border-b border-[#0F1B2D]/10 bg-white/60 backdrop-blur-md sticky top-[68px] z-30">
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>

@@ -36,6 +36,7 @@ from .models import (  # noqa: F401
     ESSymptomFact,
     ESRule,
     ESConsultation,
+    ESConclusion,
     # Aliases
     User,
     Customer,

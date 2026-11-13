@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
   RotateCcw,
@@ -9,7 +9,8 @@ import {
   ShieldCheck,
   X,
   ChevronRight,
-  ArrowRight
+  ArrowRight,
+  Stethoscope
 } from "lucide-react";
 import api from "../../api";
 import Badge from "../../components/ui/Badge";
@@ -47,6 +48,46 @@ export default function CustomerReturns() {
 
   // Detail Modal
   const [activeDetail, setActiveDetail] = useState(null);
+
+  // Hasil Gear Troubleshooter yang dilampirkan (?es_session=ES-TS-XXXX)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const esSessionParam = searchParams.get("es_session");
+  const [esSession, setEsSession] = useState(null);
+
+  useEffect(() => {
+    if (!esSessionParam) {
+      setEsSession(null);
+      return;
+    }
+    api
+      .get(`/es/troubleshoot/session/${encodeURIComponent(esSessionParam)}`)
+      .then((res) => {
+        const data = res.data?.data;
+        setEsSession(data || null);
+        if (data) {
+          const top = data.diagnoses?.[0];
+          const gejala = (data.answers || []).filter((a) => a.cf > 0).map((a) => a.label).join(", ");
+          setDescription(
+            `Hasil Gear Troubleshooter (${data.session_code}): ${top ? top.title : "tidak tersimpulkan"}.
+Gejala: ${gejala}.
+
+Detail tambahan: `
+          );
+          handleOpenModal();
+        }
+      })
+      .catch(() => {
+        toast.error("Sesi Troubleshooter tidak ditemukan");
+        setEsSession(null);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esSessionParam]);
+
+  function detachEsSession() {
+    setEsSession(null);
+    searchParams.delete("es_session");
+    setSearchParams(searchParams, { replace: true });
+  }
 
   function fetchReturns() {
     setLoading(true);
@@ -122,12 +163,14 @@ export default function CustomerReturns() {
         description: description.trim(),
         resolution_preference: resolution,
         photos,
+        es_session_code: esSession?.session_code || undefined,
       };
       const res = await api.post("/returns", payload);
       toast.success(res.data?.message || "Pengajuan retur berhasil dikirim!");
       setShowModal(false);
       setDescription("");
       setPhotos([]);
+      if (esSession) detachEsSession();
       fetchReturns();
     } catch (err) {
       toast.error(errorMessage(err, "Gagal mengajukan klaim retur"));
@@ -307,6 +350,30 @@ export default function CustomerReturns() {
           size="lg"
         >
           <form onSubmit={handleSubmitReturn} className="space-y-5">
+            {esSession && (
+              <div className="rounded-2xl border border-[#E8622C]/30 bg-[#E8622C]/[0.06] p-4 text-xs text-[#0F1B2D]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <Stethoscope size={14} className="text-[#E8622C]" aria-hidden="true" />
+                    <span>Hasil diagnosa Troubleshooter terlampir</span>
+                  </div>
+                  <button type="button" onClick={detachEsSession} className="text-[11px] font-semibold text-[#3A4A63] hover:underline">
+                    Lepas
+                  </button>
+                </div>
+                <p className="mt-1 text-[#3A4A63]">Kode sesi {esSession.session_code}. Teknisi akan melihat hasil ini saat memeriksa unit.</p>
+                {esSession.diagnoses?.length > 0 && (
+                  <ul className="mt-1.5 space-y-0.5">
+                    {esSession.diagnoses.map((d) => (
+                      <li key={d.code}>
+                        {d.title} <span className="tabular-nums text-[#3A4A63]">(CF {Number(d.cf).toFixed(2)})</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             {/* Pilih Pesanan */}
             <div>
               <label htmlFor="return-order-select" className="block text-xs font-semibold text-[#0F1B2D] uppercase tracking-wider mb-1.5">
@@ -490,6 +557,9 @@ export default function CustomerReturns() {
                 <p><strong className="text-[#0F1B2D]">Produk:</strong> {activeDetail.product_name} {activeDetail.variant_name ? `(${activeDetail.variant_name})` : ""}</p>
                 <p><strong className="text-[#0F1B2D]">Alasan:</strong> {activeDetail.reason_label || activeDetail.reason_code}</p>
                 <p><strong className="text-[#0F1B2D]">Resolusi yang Diminta:</strong> {activeDetail.resolution_preference === "refund" ? "Pengembalian Dana (Refund)" : "Ganti Unit Baru"}</p>
+                {activeDetail.es_session_code && (
+                  <p><strong className="text-[#0F1B2D]">Sesi Troubleshooter:</strong> {activeDetail.es_session_code}</p>
+                )}
                 <p><strong className="text-[#0F1B2D]">Deskripsi Kendala:</strong></p>
                 <p className="text-[#3A4A63] bg-white/80 p-2.5 rounded-xl border border-white mt-1 leading-relaxed">
                   {activeDetail.description}
