@@ -187,10 +187,6 @@ export default function Checkout() {
       </div>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="fp-section-pill mb-2">
-          <span className="fp-section-pill-dot" aria-hidden="true" />
-          <span>Konfirmasi Pembelian</span>
-        </div>
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F1B2D] tracking-tight">
           Checkout Pembelian Cinema Gear
         </h1>

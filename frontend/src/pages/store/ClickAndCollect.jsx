@@ -79,7 +79,7 @@ export default function StoreClickAndCollect() {
   return (
     <div className="flex min-h-screen flex-col md:flex-row bg-canvas text-ink font-sans">
       <Sidebar />
-      <main className="flex-1 p-6 md:p-10">
+      <div className="flex-1">
         <div className="mx-auto max-w-7xl space-y-6">
           {/* Header */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-line pb-5">
@@ -322,7 +322,7 @@ export default function StoreClickAndCollect() {
             </div>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

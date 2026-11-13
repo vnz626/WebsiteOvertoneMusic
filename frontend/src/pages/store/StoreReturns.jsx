@@ -89,7 +89,7 @@ export default function StoreReturns() {
   });
 
   return (
-    <div className="min-h-screen bg-canvas p-6 md:p-10 font-sans text-ink">
+    <div className="font-sans text-ink">
       <div className="mx-auto max-w-7xl space-y-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-line pb-5">
@@ -101,7 +101,6 @@ export default function StoreReturns() {
               <h1 className="font-display text-2xl md:text-3xl font-bold text-ink tracking-tight">
                 Antrean Retur &amp; Klaim Garansi Toko
               </h1>
-              <Badge variant="neutral">Divisi Store &amp; Showroom</Badge>
             </div>
             <p className="mt-1 text-xs sm:text-sm text-ink-secondary max-w-3xl">
               Tinjau pengajuan retur fisik dan klaim garansi dari pelanggan (TPS-OAS). Petugas toko berhak menyetujui unit untuk dikirim ke gudang atau menolak klaim yang tidak sah.

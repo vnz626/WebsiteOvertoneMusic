@@ -165,9 +165,6 @@ export default function UserManagement() {
         {/* Header Title */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-line pb-5">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent block mb-1">
-              Role-Based Access Control (RBAC)
-            </span>
             <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl tracking-tight flex items-center gap-2.5">
               <Shield className="text-accent" size={24} aria-hidden="true" /> Manajemen Akun &amp; Hak Akses
             </h1>
@@ -409,7 +406,7 @@ export default function UserManagement() {
                 value={rKey}
                 checked={newRole === rKey}
                 onChange={(e) => setNewRole(e.target.value)}
-                className="h-4 w-4 accent-[#B83A14]"
+                className="h-4 w-4 accent-[#E8622C]"
               />
               <div>
                 <p className="text-xs font-semibold text-ink">{rLabel}</p>

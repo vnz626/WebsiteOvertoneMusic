@@ -305,7 +305,7 @@ export default function ShowroomPOS() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas p-4 sm:p-6 lg:p-8 text-ink font-sans">
+    <div className="text-ink font-sans">
       {/* Header Bar */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
         <div className="flex items-center gap-3">
@@ -425,7 +425,6 @@ export default function ShowroomPOS() {
                     Curated Indie Filmmaker Production Kits (Paket Rig)
                   </h2>
                 </div>
-                <Badge variant="amber">Potong Multi-Stok Sekaligus</Badge>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

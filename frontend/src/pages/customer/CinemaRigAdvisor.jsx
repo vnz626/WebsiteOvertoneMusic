@@ -37,8 +37,13 @@ export default function CinemaRigAdvisor() {
   const [mobility, setMobility] = useState("handheld_gimbal");
   const [targetResolution, setTargetResolution] = useState("4k_120p");
   const [maxBudget, setMaxBudget] = useState(150000000);
+  const [appliedBudget, setAppliedBudget] = useState(150000000);
+  const [appliedSignature, setAppliedSignature] = useState("");
   const [loadingRecommender, setLoadingRecommender] = useState(false);
   const [recommendResult, setRecommendResult] = useState(null);
+
+  const currentSignature = `${shootingType}|${lightingCondition}|${mobility}|${targetResolution}|${maxBudget}`;
+  const hasPendingChanges = Boolean(recommendResult && appliedSignature && appliedSignature !== currentSignature);
 
   // ==========================================
   // STATE MODE 2: COMPATIBILITY CHECKER
@@ -79,18 +84,22 @@ export default function CinemaRigAdvisor() {
   }, []);
 
   // Run Recommender
-  function handleRunRecommender(e) {
-    if (e) e.preventDefault();
+  function handleRunRecommender(e, overrideBudget = null) {
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    const targetBudget = overrideBudget !== null ? overrideBudget : maxBudget;
+    const sig = `${shootingType}|${lightingCondition}|${mobility}|${targetResolution}|${targetBudget}`;
     setLoadingRecommender(true);
     api.post("/es/recommend-gear", {
       shooting_type: shootingType,
       lighting_condition: lightingCondition,
       mobility: mobility,
       target_resolution: targetResolution,
-      max_budget: maxBudget,
+      max_budget: targetBudget,
     })
       .then((res) => {
         setRecommendResult(res.data);
+        setAppliedBudget(targetBudget);
+        setAppliedSignature(sig);
         toast.success(`Inferensi pakar selesai (CF: ${res.data.confidence_score}%)`);
       })
       .catch((err) => {
@@ -135,10 +144,6 @@ export default function CinemaRigAdvisor() {
         <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-12">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <div className="fp-section-pill mb-2">
-                <Cpu size={12} className="text-[#E8622C]" aria-hidden="true" />
-                <span>Subsistem ke-6: Expert System · Forward Chaining &amp; CF Engine</span>
-              </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F1B2D]">
                 Cinema Rig Advisor &amp; Compatibility Engine
               </h1>
@@ -276,19 +281,46 @@ export default function CinemaRigAdvisor() {
                   </div>
                   <input
                     type="range"
-                    min={40000000}
+                    min={50000000}
                     max={300000000}
-                    step={10000000}
+                    step={5000000}
                     value={maxBudget}
                     onChange={(e) => setMaxBudget(Number(e.target.value))}
                     className="w-full accent-[#E8622C] cursor-pointer"
                   />
                   <div className="flex justify-between text-[10px] text-[#64748B] font-mono">
-                    <span>Rp 40 Jt</span>
-                    <span>Rp 150 Jt</span>
+                    <span>Rp 50 Jt</span>
+                    <span>Rp 175 Jt</span>
                     <span>Rp 300 Jt+</span>
                   </div>
+
+                  {/* Quick Preset Pills */}
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {[60000000, 90000000, 150000000, 250000000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setMaxBudget(preset);
+                          handleRunRecommender(null, preset);
+                        }}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-all border ${
+                          maxBudget === preset
+                            ? "bg-[#E8622C]/15 border-[#E8622C]/40 text-[#E8622C]"
+                            : "bg-white/70 border-[#0F1B2D]/10 text-[#475569] hover:border-[#0F1B2D]/30"
+                        }`}
+                      >
+                        Rp {preset / 1000000} Jt
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                {hasPendingChanges && (
+                  <p className="text-[11px] font-semibold text-amber-700 bg-amber-50/90 border border-amber-200 rounded-xl px-3 py-2">
+                    Parameter diubah — tekan tombol di bawah untuk memperbarui rekomendasi rig.
+                  </p>
+                )}
 
                 <button
                   type="submit"
@@ -355,12 +387,12 @@ export default function CinemaRigAdvisor() {
                           {formatRupiah(recommendResult.total_kit_price)}
                         </span>
                         {recommendResult.is_within_budget ? (
-                          <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-full">
-                            ✓ Sesuai Pagu Anggaran
+                          <span className="inline-block mt-1 text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2.5 py-0.5 rounded-full">
+                            ✓ Sesuai Pagu (Maks {formatRupiah(appliedBudget)})
                           </span>
                         ) : (
-                          <span className="inline-block mt-1 text-[10px] font-bold text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded-full">
-                            Melebihi Anggaran Standar
+                          <span className="inline-block mt-1 text-[10px] font-bold text-amber-700 bg-amber-100/70 px-2.5 py-0.5 rounded-full">
+                            Melebihi Pagu ({formatRupiah(appliedBudget)})
                           </span>
                         )}
                       </div>

@@ -1,45 +1,54 @@
 :root {
-  /* === PALET WARNA: WARM STUDIO PAPER (LIGHT MODE) === */
-  --bg-canvas: #F7F4EE;
-  --bg-surface: #FCFBF8;
-  --bg-muted: #EFECE4;
-  --bg-subtle: #E4DFD3;
+  /* === PALET WARNA: FOCALPOINT PRO "WINDOW TO THE SET" (LIGHT) ===
+     Diselaraskan dengan halaman utama: tinta navy, kanvas biru langit pucat,
+     permukaan putih bersih, aksen oranye sinema. */
+  --bg-canvas: #F2F5FA;
+  --bg-surface: #FFFFFF;
+  --bg-muted: #F1F4F9;
+  --bg-subtle: #E5EBF3;
 
-  --text-primary: #181614;
-  --text-secondary: #44403C;
-  --text-muted: #645E57;
+  --text-primary: #0F1B2D;
+  --text-secondary: #3A4A63;
+  --text-muted: #56657C;
 
-  --color-primary: #181614;
-  --color-on-primary: #FCFBF8;
+  --color-primary: #0F1B2D;
+  --color-on-primary: #FFFFFF;
 
-  --color-accent: #B83A14;
-  --color-accent-hover: #9A2E0E;
-  --color-on-accent: #FCFBF8;
-  --color-accent-subtle: #FBECE7;
+  /* Oranye brand (#E8622C) digelapkan sedikit agar teks kecil tetap >= 4.5:1 di atas putih */
+  --color-accent: #C94F1D;
+  --color-accent-hover: #E8622C;
+  --color-on-accent: #FFFFFF;
+  --color-accent-subtle: #FDEEE7;
 
-  --border-subtle: #DDD7CA;
-  --border-strong: #9E9587;
+  --border-subtle: #DDE4EE;
+  --border-strong: #A9B6C7;
+
+  /* Latar kanvas bercahaya lembut seperti halaman utama */
+  --canvas-glow:
+    radial-gradient(circle at 10% 0%, rgba(156, 196, 232, 0.30) 0%, transparent 40%),
+    radial-gradient(circle at 92% 8%, rgba(232, 98, 44, 0.07) 0%, transparent 36%),
+    linear-gradient(180deg, #EAF1F9 0%, #F2F5FA 380px);
 
   /* === STATUS SEMANTIK (WCAG AA >= 4.5:1) === */
-  --status-success-bg: #EBF5EE;
+  --status-success-bg: #EAF7EF;
   --status-success-text: #14532D;
-  --status-success-border: #86EFAC;
+  --status-success-border: #A7E3BC;
 
   --status-warning-bg: #FEF5E7;
   --status-warning-text: #7C2D12;
-  --status-warning-border: #FDBA74;
+  --status-warning-border: #FCD29F;
 
-  --status-danger-bg: #FDECEC;
+  --status-danger-bg: #FDECEE;
   --status-danger-text: #881337;
-  --status-danger-border: #FDA4AF;
+  --status-danger-border: #F9B4C0;
 
-  --status-info-bg: #EEF2F6;
+  --status-info-bg: #EAF2FB;
   --status-info-text: #1E3A5F;
-  --status-info-border: #93C5FD;
+  --status-info-border: #A9CBEF;
 
-  /* === TIPOGRAFI (FOCALPOINT PRO: INTER TIGHT + PLUS JAKARTA SANS) === */
-  --font-display: "Inter Tight", "Plus Jakarta Sans", "Outfit", "Noto Sans JP", "Noto Sans KR", "Noto Sans Arabic", sans-serif;
-  --font-sans: "Plus Jakarta Sans", "DM Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans Arabic", sans-serif;
+  /* === TIPOGRAFI: Plus Jakarta Sans untuk semua teks, Inter Tight sebagai satu-satunya font aksen (judul) === */
+  --font-display: "Inter Tight", "Plus Jakarta Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans Arabic", sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans JP", "Noto Sans KR", "Noto Sans Arabic", sans-serif;
 
   /* === SKALA UKURAN TIPOGRAFI === */
   --text-xs: 0.75rem;
@@ -61,42 +70,47 @@
   --space-12: 3rem;
   --space-16: 4rem;
 
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
 
-  --shadow-sm: 0 1px 2px 0 rgba(24, 22, 20, 0.06);
-  --shadow-md: 0 4px 12px -2px rgba(24, 22, 20, 0.10);
-  --shadow-lg: 0 12px 28px -4px rgba(24, 22, 20, 0.16);
+  --shadow-sm: 0 1px 2px rgba(15, 27, 45, 0.04), 0 4px 14px -6px rgba(15, 27, 45, 0.06);
+  --shadow-md: 0 12px 32px -8px rgba(15, 27, 45, 0.10), 0 2px 6px rgba(15, 27, 45, 0.04);
+  --shadow-lg: 0 20px 44px -10px rgba(15, 27, 45, 0.16);
 
   /* === MOTION TOKENS === */
   --duration-fast: 120ms;
   --duration-normal: 220ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  /* === PALET WARNA: ANALOG CONSOLE DARK === */
-  --bg-canvas: #121110;
-  --bg-surface: #1A1816;
-  --bg-muted: #24211E;
-  --bg-subtle: #2E2A27;
+  /* === PALET WARNA: "VIDEO VILLAGE" DARK (selaras seksi gelap halaman utama) === */
+  --bg-canvas: #0B1018;
+  --bg-surface: #111927;
+  --bg-muted: #172133;
+  --bg-subtle: #1E2A3F;
 
-  --text-primary: #F5F2EB;
-  --text-secondary: #D6D1C7;
-  --text-muted: #A69F93;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
 
-  --color-primary: #F5F2EB;
-  --color-on-primary: #121110;
+  --color-primary: #F8FAFC;
+  --color-on-primary: #0B1018;
 
-  --color-accent: #E05328;
-  --color-accent-hover: #F0643A;
-  --color-on-accent: #121110;
-  --color-accent-subtle: #331B14;
+  --color-accent: #F07A4A;
+  --color-accent-hover: #F48F64;
+  --color-on-accent: #0B1018;
+  --color-accent-subtle: #2A1A14;
 
-  --border-subtle: #2E2A27;
-  --border-strong: #575048;
+  --border-subtle: #1E2A3F;
+  --border-strong: #3A4A63;
+
+  --canvas-glow:
+    radial-gradient(circle at 12% 0%, rgba(232, 98, 44, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 88% 10%, rgba(156, 196, 232, 0.10) 0%, transparent 45%),
+    linear-gradient(180deg, #0B1018 0%, #0B1018 100%);
 
   --status-success-bg: #0D2818;
   --status-success-text: #86EFAC;

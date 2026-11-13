@@ -63,7 +63,7 @@ export default function MisTicketChart({ data = [], loading = false }) {
   return (
     <ResponsiveContainer width="100%" height={256}>
       <BarChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }} barSize={18}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DDD7CA" />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DDE4EE" />
         <XAxis
           dataKey="date"
           tickFormatter={(v) => {
@@ -74,11 +74,11 @@ export default function MisTicketChart({ data = [], loading = false }) {
             }
             return String(v).slice(0, 14);
           }}
-          tick={{ fontSize: 11, fill: "#645E57" }}
+          tick={{ fontSize: 11, fill: "#64748B" }}
           interval="preserveStartEnd"
         />
         <YAxis
-          tick={{ fontSize: 11, fill: "#645E57" }}
+          tick={{ fontSize: 11, fill: "#64748B" }}
           width={40}
         />
         <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(184, 58, 20, 0.06)" }} />
@@ -88,7 +88,7 @@ export default function MisTicketChart({ data = [], loading = false }) {
               key={i}
               fill={
                 entry.tickets_sold === max
-                  ? "#B83A14"
+                  ? "#E8622C"
                   : `rgba(24, 22, 20, ${Math.max(0.35, entry.tickets_sold / max)})`
               }
             />

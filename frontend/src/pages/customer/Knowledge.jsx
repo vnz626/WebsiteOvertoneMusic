@@ -31,10 +31,6 @@ export default function Knowledge() {
 
         {/* Header Frosted Glass Box */}
         <div className="fp-glass-card !p-8 sm:!p-10 mb-10">
-          <div className="fp-section-pill mb-2">
-            <HelpCircle size={12} className="text-[#E8622C]" aria-hidden="true" />
-            <span>Pusat Bantuan &amp; Basis Pengetahuan (KMS)</span>
-          </div>
           <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0F1B2D] mt-1.5">
             Pusat Panduan &amp; FAQ Focalpoint Pro
           </h1>

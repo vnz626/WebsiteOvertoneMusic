@@ -129,10 +129,6 @@ export default function NotificationsInbox() {
         <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
-              <div className="fp-section-pill mb-2">
-                <Sparkles size={11} className="text-[#E8622C]" aria-hidden="true" />
-                <span>Notification Center</span>
-              </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F1B2D]">
                 Pusat Pemberitahuan Sistem
               </h1>

@@ -12,8 +12,22 @@ import {
 } from "lucide-react";
 import { useAuth, homeForRole } from "../../auth/AuthContext";
 import ProfileModal from "../profile/ProfileModal";
+import "./hero.css";
 
-export default function HeroNavbar() {
+const NAV_ITEMS = [
+  { to: "/", label: "Beranda", match: (p) => p === "/" },
+  { to: "/products", label: "Katalog", match: (p) => p.startsWith("/products") },
+  { to: "/offline-stores", label: "Showroom", match: (p) => p.startsWith("/offline-store") },
+  { to: "/rig-advisor", label: "Rig Advisor", match: (p) => p.startsWith("/rig-advisor") },
+  { to: "/track", label: "Lacak Pesanan", match: (p) => p.startsWith("/track") },
+  { to: "/help", label: "Pusat Bantuan", match: (p) => p.startsWith("/help") },
+];
+
+/**
+ * Navbar pil kaca Focalpoint Pro.
+ * `solid` dipakai di halaman selain beranda: bar gelap selalu tampil (tanpa hero di belakangnya).
+ */
+export default function HeroNavbar({ solid = false }) {
   const { isAuthenticated, user, role, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -52,17 +66,6 @@ export default function HeroNavbar() {
     };
   }, []);
 
-  function handleCategoryClick(e) {
-    setMobileOpen(false);
-    if (location.pathname === "/") {
-      const el = document.getElementById("categories-section");
-      if (el) {
-        e.preventDefault();
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }
-  }
-
   function handleLogout() {
     setUserMenuOpen(false);
     setMobileOpen(false);
@@ -86,7 +89,7 @@ export default function HeroNavbar() {
   return (
     <>
       <header
-        className={`hero__nav ${scrolled ? "hero__nav--scrolled" : ""}`}
+        className={`hero__nav ${scrolled || solid ? "hero__nav--scrolled" : ""}`}
         role="banner"
       >
         {/* Column 1 (Left): Focalpoint Pro Full-Text Wordmark */}
@@ -99,64 +102,27 @@ export default function HeroNavbar() {
             <span className="font-display text-[21px] sm:text-[22px] font-bold tracking-[-0.035em] text-white leading-none">
               Focalpoint<span className="text-[#E8622C] font-extrabold">.pro</span>
             </span>
-            <span className="text-[8.5px] font-bold uppercase tracking-[0.18em] text-white/70 mt-1 leading-none">
-              CINEMA · BROADCAST · PRO
-            </span>
           </Link>
         </div>
 
-        {/* Column 2 (Center): Glass Pill Menu (Beranda · Produk · Kategori · Kontak) */}
+        {/* Column 2 (Center): Glass Pill Menu */}
         <nav
           className="hero__nav-menu glass"
           aria-label="Navigasi utama Focalpoint Pro"
         >
-          <Link
-            to="/"
-            className={`hero__nav-link ${
-              location.pathname === "/" && !location.hash
-                ? "hero__nav-link--active"
-                : ""
-            }`}
-          >
-            Beranda
-          </Link>
-          <Link
-            to="/products"
-            className={`hero__nav-link ${
-              location.pathname.startsWith("/products")
-                ? "hero__nav-link--active"
-                : ""
-            }`}
-          >
-            Produk
-          </Link>
-          <Link
-            to="/rig-advisor"
-            className={`hero__nav-link ${
-              location.pathname.startsWith("/rig-advisor")
-                ? "hero__nav-link--active"
-                : ""
-            }`}
-          >
-            Rig Advisor (ES)
-          </Link>
-          <a
-            href="#categories-section"
-            onClick={handleCategoryClick}
-            className="hero__nav-link"
-          >
-            Kategori
-          </a>
-          <Link
-            to="/offline-stores"
-            className={`hero__nav-link ${
-              location.pathname.startsWith("/offline-store")
-                ? "hero__nav-link--active"
-                : ""
-            }`}
-          >
-            Kontak
-          </Link>
+          {NAV_ITEMS.map((item) => {
+            const active = item.match(location.pathname);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={active ? "page" : undefined}
+                className={`hero__nav-link ${active ? "hero__nav-link--active" : ""}`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Column 3 (Right): Masuk / User Menu + "Lihat Katalog" Button + Mobile Hamburger */}
@@ -305,55 +271,16 @@ export default function HeroNavbar() {
           className="hero__mobile-panel"
           aria-label="Navigasi seluler Focalpoint Pro"
         >
-          <Link
-            to="/"
-            onClick={() => setMobileOpen(false)}
-            className="hero__mobile-link"
-          >
-            Beranda
-          </Link>
-          <Link
-            to="/products"
-            onClick={() => setMobileOpen(false)}
-            className="hero__mobile-link"
-          >
-            Produk &amp; Katalog
-          </Link>
-          <Link
-            to="/rig-advisor"
-            onClick={() => setMobileOpen(false)}
-            className="hero__mobile-link text-[#E8622C] font-bold"
-          >
-            Rig Advisor (Sistem Pakar ES)
-          </Link>
-          <a
-            href="#categories-section"
-            onClick={handleCategoryClick}
-            className="hero__mobile-link"
-          >
-            Kategori Gear
-          </a>
-          <Link
-            to="/offline-stores"
-            onClick={() => setMobileOpen(false)}
-            className="hero__mobile-link"
-          >
-            Kontak &amp; Showroom
-          </Link>
-          <Link
-            to="/track"
-            onClick={() => setMobileOpen(false)}
-            className="hero__mobile-link"
-          >
-            Lacak Pesanan
-          </Link>
-          <Link
-            to="/help"
-            onClick={() => setMobileOpen(false)}
-            className="hero__mobile-link"
-          >
-            Panduan &amp; KMS
-          </Link>
+          {NAV_ITEMS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={() => setMobileOpen(false)}
+              className="hero__mobile-link"
+            >
+              {item.label}
+            </Link>
+          ))}
           {isAuthenticated ? (
             <>
               <Link

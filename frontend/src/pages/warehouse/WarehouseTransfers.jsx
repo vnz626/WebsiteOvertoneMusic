@@ -94,13 +94,9 @@ export default function WarehouseTransfers() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12">
+    <div className="space-y-6 pb-6">
       {/* Header */}
       <div className="border-b border-line pb-5">
-        <div className="mb-2 flex items-center gap-2">
-          <Badge variant="accent">Logistik &amp; Distribusi Gudang Pusat</Badge>
-          <Badge variant="neutral">Inter-Branch Stock Transfer</Badge>
-        </div>
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Eksekusi Transfer Stok Antar Gudang &amp; Offline Store
         </h1>

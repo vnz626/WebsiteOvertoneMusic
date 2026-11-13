@@ -161,10 +161,6 @@ export default function CustomerReturns() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-[#0F1B2D]/10 pb-6">
           <div>
-            <div className="fp-section-pill mb-2">
-              <span className="fp-section-pill-dot" aria-hidden="true" />
-              <span>Garansi 7 Hari &amp; Servis Distributor</span>
-            </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F1B2D] tracking-tight">
               Pusat Klaim Retur &amp; Garansi
             </h1>

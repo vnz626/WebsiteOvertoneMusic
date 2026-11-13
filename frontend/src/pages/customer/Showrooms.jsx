@@ -122,10 +122,6 @@ export default function Showrooms() {
       <section className="fp-glass-bar py-10 lg:py-14">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12">
           <div className="max-w-3xl">
-            <div className="fp-section-pill mb-3">
-              <MapPin size={13} className="text-[#E8622C]" aria-hidden="true" />
-              <span>Jaringan Showroom Resmi (5 Cabang)</span>
-            </div>
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#0F1B2D]">
               Focalpoint.pro Experience Showrooms
             </h1>

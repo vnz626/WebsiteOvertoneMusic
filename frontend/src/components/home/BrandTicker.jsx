@@ -36,10 +36,6 @@ export default function BrandTicker() {
     >
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12 mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="fp-section-pill mb-2">
-            <span className="fp-section-pill-dot" aria-hidden="true" />
-            <span>Mitra Distribusi Resmi Focalpoint Pro</span>
-          </div>
           <h2 className="font-display text-base sm:text-lg font-bold text-[#0F1B2D] tracking-tight">
             Katalog Merek Cinema Camera &amp; Broadcast Gear Terverifikasi
           </h2>

@@ -43,9 +43,6 @@ export default function InternalLogin() {
             <span className="font-display text-2xl font-bold tracking-tight text-ink leading-none">
               FOCALPOINT<span className="text-accent font-extrabold">.PRO</span>
             </span>
-            <span className="text-[10px] font-bold tracking-[0.26em] uppercase text-accent mt-1">
-              INTERNAL OAS PORTAL
-            </span>
           </div>
           <h1 className="mt-2 text-lg font-display font-bold text-ink">Portal Staf Operasional Internal</h1>
           <p className="mt-1 text-xs text-ink-secondary">

@@ -1,5 +1,5 @@
 import { Route, Routes, Navigate, useLocation } from "react-router-dom";
-import Navbar from "./components/layout/Navbar";
+import HeroNavbar from "./components/hero/HeroNavbar";
 import Footer from "./components/layout/Footer";
 import InternalLayout from "./components/layout/InternalLayout";
 import ProtectedRoute from "./auth/ProtectedRoute";
@@ -90,7 +90,12 @@ export default function App() {
 
   return (
     <div className={`flex min-h-screen flex-col antialiased font-sans ${isInternalRoute ? "bg-canvas text-ink" : "fp-home-canvas text-[#0F1B2D]"}`}>
-      {!isInternalRoute && !isHomeRoute && <Navbar />}
+      {!isInternalRoute && !isHomeRoute && (
+        <>
+          <HeroNavbar solid />
+          <div className="h-[68px] shrink-0" aria-hidden="true" />
+        </>
+      )}
       <main id="main-content" className="flex-1">
         <Routes>
           {/* Publik Retail Musik Overtone */}

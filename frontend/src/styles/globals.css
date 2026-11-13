@@ -181,6 +181,40 @@
   50% { opacity: 0.55; }
 }
 
+/* ==========================================================================
+   RUANG KERJA INTERNAL — diselaraskan dengan bahasa visual halaman utama
+   ========================================================================== */
+.internal-shell {
+  background-color: var(--bg-canvas);
+  background-image: var(--canvas-glow);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+.internal-topbar {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(15, 27, 45, 0.08);
+  box-shadow: 0 10px 30px -14px rgba(15, 27, 45, 0.10);
+}
+.dark .internal-topbar {
+  background: rgba(17, 25, 39, 0.78);
+  border-bottom-color: var(--border-subtle);
+}
+
+/* Halaman di dalam shell tidak perlu kanvas/padding sendiri */
+.internal-main .min-h-screen { min-height: 0; }
+.internal-main .bg-canvas { background-color: transparent; }
+
+/* Tombol aksi utama berbentuk pil seperti CTA halaman utama */
+.internal-main button.bg-accent,
+.internal-main a.bg-accent,
+.internal-main button.bg-ink,
+.internal-main a.bg-ink {
+  border-radius: 999px;
+}
+
 .home-surface {
   background-color: var(--bg-canvas);
 }
@@ -451,4 +485,16 @@
     flex-wrap: wrap;
     width: 100%;
   }
+}
+
+/* Halaman pelanggan yang juga dirender di dalam shell internal (mis. Inbox) */
+.internal-main .fp-home-canvas {
+  background: transparent;
+  padding-bottom: 0;
+}
+.internal-main .fp-home-canvas > .sticky {
+  position: static;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }

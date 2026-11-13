@@ -5,9 +5,9 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { formatRupiah } from "../../../utils/format";
 
 const STATUS_CONFIG = {
-  hot: { label: "Fast Moving", color: "#B83A14" },
-  normal: { label: "Normal", color: "#181614" },
-  slow: { label: "Slow Stock", color: "#645E57" },
+  hot: { label: "Fast Moving", color: "#E8622C" },
+  normal: { label: "Normal", color: "#0F1B2D" },
+  slow: { label: "Slow Stock", color: "#64748B" },
 };
 
 const CustomTooltip = ({ active, payload }) => {

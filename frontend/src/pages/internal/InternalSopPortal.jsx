@@ -131,10 +131,6 @@ export default function InternalSopPortal() {
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-line pb-5">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
-              Knowledge Management System (KMS)
-            </span>
-            <Badge status="info">{getRoleLabel(userRole)}</Badge>
           </div>
           <h1 className="font-display text-2xl md:text-3xl font-bold text-ink tracking-tight">
             SOP &amp; Panduan Kerja Operasional

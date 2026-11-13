@@ -213,7 +213,7 @@ export default function StoreSupportHelpdesk() {
       : resolvedList;
 
   return (
-    <div className="min-h-screen bg-canvas p-5 md:p-8 font-sans text-ink">
+    <div className="font-sans text-ink">
       <div className="mx-auto max-w-7xl space-y-5">
         {/* Top Header */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-line pb-4">

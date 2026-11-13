@@ -253,10 +253,6 @@ export default function Catalog() {
       <div className="fp-glass-bar py-7 mb-8">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12">
           <div className="flex items-center gap-2 mb-3">
-            <div className="fp-section-pill">
-              <span className="fp-section-pill-dot" aria-hidden="true" />
-              <span>Katalog Resmi Focalpoint Pro</span>
-            </div>
             {selectedCategory !== "all" && (
               <span className="rounded-full bg-[#0F1B2D]/[0.06] border border-[#0F1B2D]/10 px-3 py-1 text-[11px] font-bold text-[#E8622C]">
                 {selectedCategory}
@@ -591,9 +587,6 @@ export default function Catalog() {
                       Paket Rig Lengkap Pilihan Focalpoint Pro
                     </h2>
                   </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-3 py-1 bg-[#E8622C]/20 text-[#E8622C] border border-[#E8622C]/40 rounded-full self-start md:self-auto">
-                    Alokasi Rig Terbatas
-                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

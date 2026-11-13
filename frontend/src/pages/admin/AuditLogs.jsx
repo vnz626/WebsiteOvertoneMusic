@@ -135,9 +135,6 @@ export default function AuditLogs() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 border-b border-line pb-5">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent flex items-center gap-1.5 mb-1">
-            <ShieldAlert size={13} aria-hidden="true" /> Security &amp; Compliance Hub
-          </span>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
             Audit Trail &amp; Log Aktivitas Sistem
           </h1>

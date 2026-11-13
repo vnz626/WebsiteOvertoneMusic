@@ -50,14 +50,10 @@ export default function FinanceReports() {
   const marginPct = totalRev > 0 ? ((grossProfit / totalRev) * 100).toFixed(1) : 0;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12 print:p-0">
+    <div className="space-y-6 pb-6 print:p-0">
       {/* Action Bar (Hidden on Print) */}
       <div className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-end md:justify-between print:hidden">
         <div>
-          <div className="mb-2 flex items-center gap-2">
-            <Badge variant="accent">Financial Controller</Badge>
-            <Badge variant="neutral">Profit &amp; Loss Statement</Badge>
-          </div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Laporan Keuangan &amp; Laba Rugi (P&amp;L)
           </h1>
@@ -174,7 +170,6 @@ export default function FinanceReports() {
                 supplier resmi.
               </p>
             </div>
-            <Badge variant="neutral">Periode: Berjalan</Badge>
           </div>
 
           <div className="overflow-x-auto">

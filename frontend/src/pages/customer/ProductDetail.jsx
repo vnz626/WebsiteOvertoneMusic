@@ -410,9 +410,6 @@ export default function ProductDetail() {
                   <div>
                     <h2 className="font-display font-bold text-sm text-[#0F1B2D] uppercase tracking-wider flex items-center gap-2">
                       <span>Analisis Pakar Kompatibilitas Rig (ES)</span>
-                      <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
-                        Forward Chaining Active
-                      </span>
                     </h2>
                     <p className="text-[11px] text-[#64748B]">
                       Validasi kecocokan flange mount optik, sensor coverage, dan kapasitas torsi gimbal
@@ -809,10 +806,6 @@ export default function ProductDetail() {
           className="mt-16 border-t border-[#0F1B2D]/10 pt-12"
         >
           <div className="mb-8">
-            <div className="fp-section-pill mb-3">
-              <Star className="w-3.5 h-3.5 text-[#E8622C] fill-current" aria-hidden="true" />
-              <span>Ulasan Pembelian Terverifikasi</span>
-            </div>
             <h2
               id="reviews-heading"
               className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F1B2D]"

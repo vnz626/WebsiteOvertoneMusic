@@ -50,20 +50,20 @@ function CumulativeChart({ data = [], loading = false }) {
       <AreaChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="gradCum" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#B83A14" stopOpacity={0.25} />
-            <stop offset="95%" stopColor="#B83A14" stopOpacity={0} />
+            <stop offset="5%" stopColor="#E8622C" stopOpacity={0.25} />
+            <stop offset="95%" stopColor="#E8622C" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#DDD7CA" />
+        <CartesianGrid strokeDasharray="3 3" stroke="#DDE4EE" />
         <XAxis
           dataKey="date"
           tickFormatter={(v) =>
             new Date(v).toLocaleDateString("id-ID", { day: "numeric", month: "short" })
           }
-          tick={{ fontSize: 11, fill: "#645E57" }}
+          tick={{ fontSize: 11, fill: "#64748B" }}
           interval="preserveStartEnd"
         />
-        <YAxis tick={{ fontSize: 11, fill: "#645E57" }} width={44} />
+        <YAxis tick={{ fontSize: 11, fill: "#64748B" }} width={44} />
         <Tooltip
           content={({ active, payload, label }) => {
             if (!active || !payload?.length) return null;
@@ -86,7 +86,7 @@ function CumulativeChart({ data = [], loading = false }) {
           type="monotone"
           dataKey="cumulative_tickets_sold"
           name="Unit Kumulatif"
-          stroke="#B83A14"
+          stroke="#E8622C"
           strokeWidth={2}
           fill="url(#gradCum)"
           dot={false}

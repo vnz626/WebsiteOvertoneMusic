@@ -143,10 +143,6 @@ export default function OrderTracking({ isGuest = false }) {
       <div className="fp-glass-bar py-8 sm:py-10 mb-8">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
           <div className="flex items-center gap-2 mb-2">
-            <div className="fp-section-pill">
-              <Truck size={13} className="text-[#E8622C]" aria-hidden="true" />
-              <span>Live Omnichannel Order Stepper</span>
-            </div>
           </div>
           <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0F1B2D]">
             Lacak Status &amp; Timeline Pesanan

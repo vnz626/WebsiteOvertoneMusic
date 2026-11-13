@@ -45,7 +45,6 @@ const ROLE_MENUS = {
     { to: "/admin/users?tab=customers", label: "Direktori Pelanggan (TPS)", icon: User },
     { to: "/admin/kms", label: "KMS & Artikel (Dual-Scope)", icon: BookOpen },
     { to: "/admin/kms?tab=es_rules", label: "Basis Aturan Pakar (ES)", icon: Cpu },
-    { to: "/rig-advisor", label: "Cinema Rig Advisor (ES)", icon: Sparkles },
     { to: "/admin/sop", label: "Portal SOP Staf", icon: Sparkles },
     { to: "/admin/audit-logs", label: "Audit Log & Keamanan", icon: ShieldAlert },
     { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
@@ -57,7 +56,6 @@ const ROLE_MENUS = {
     { to: "/admin/users?tab=customers", label: "Direktori Pelanggan (TPS)", icon: User },
     { to: "/admin/kms", label: "KMS & Artikel (Dual-Scope)", icon: BookOpen },
     { to: "/admin/kms?tab=es_rules", label: "Basis Aturan Pakar (ES)", icon: Cpu },
-    { to: "/rig-advisor", label: "Cinema Rig Advisor (ES)", icon: Sparkles },
     { to: "/admin/sop", label: "Portal SOP Staf", icon: Sparkles },
     { to: "/admin/audit-logs", label: "Audit Log & Keamanan", icon: ShieldAlert },
     { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
@@ -331,9 +329,9 @@ export default function InternalLayout({ children }) {
   const displayName = user?.name || user?.username || "Staf Focalpoint.pro";
 
   return (
-    <div className="min-h-screen bg-canvas text-ink font-sans antialiased flex flex-col">
+    <div className="internal-shell min-h-screen text-ink font-sans antialiased flex flex-col">
       {/* 1. Frosted Glass Top Bar */}
-      <header className="sticky top-0 z-40 h-14 w-full border-b border-line/80 bg-surface/90 backdrop-blur-md shadow-xs">
+      <header className="internal-topbar sticky top-0 z-40 h-14 w-full">
         <div className="flex h-full w-full items-center justify-between px-4 sm:px-6">
           {isAttendanceGateRequired ? (
             <>
@@ -341,11 +339,6 @@ export default function InternalLayout({ children }) {
                 <Link to="/" className="font-display font-extrabold text-sm tracking-tight text-ink hover:text-accent transition-colors">
                   FOCALPOINT<span className="text-accent">.PRO</span>
                 </Link>
-                <span className="text-line-strong" aria-hidden="true">|</span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 border border-accent/25 px-2.5 py-0.5 text-[10px] font-bold text-accent uppercase tracking-wider">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
-                  Gerbang Presensi Staf
-                </span>
               </div>
 
               <div className="flex items-center gap-4">
@@ -382,10 +375,6 @@ export default function InternalLayout({ children }) {
                   <Link to="/" className="flex items-center gap-1.5 group">
                     <span className="font-display text-sm font-extrabold tracking-tight text-ink group-hover:text-accent transition-colors">
                       FOCALPOINT<span className="text-accent">.PRO</span>
-                    </span>
-                    <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-accent/10 border border-accent/25 px-2 py-0.5 text-[9px] font-bold text-accent uppercase tracking-widest">
-                      <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
-                      Console
                     </span>
                   </Link>
                   <span className="text-line-strong hidden md:inline" aria-hidden="true">/</span>
@@ -446,9 +435,6 @@ export default function InternalLayout({ children }) {
                       {staffRole.replace(/_/g, " ")}
                     </p>
                   </div>
-                  <span className="inline-flex items-center rounded-full bg-accent/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent border border-accent/25">
-                    {staffRole.replace(/_/g, " ")}
-                  </span>
                 </div>
               </div>
             </>
@@ -483,9 +469,6 @@ export default function InternalLayout({ children }) {
           <div className="flex flex-col text-right">
             <span className="font-display text-[13px] font-extrabold tracking-tight text-ink">
               FOCALPOINT<span className="text-accent">.PRO</span>
-            </span>
-            <span className="text-[8px] font-bold tracking-[0.2em] uppercase text-accent">
-              CINEMA ENTERPRISE CONSOLE
             </span>
           </div>
         </div>
@@ -549,7 +532,6 @@ export default function InternalLayout({ children }) {
           <div>
             <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-ink-muted mb-2 flex items-center justify-between">
               <span>Modul Operasional</span>
-              <span className="font-mono text-[9px] text-accent">6 SUBSYSTEMS</span>
             </p>
             <nav className="space-y-1">
               {menuItems.map((item) => {
@@ -619,7 +601,7 @@ export default function InternalLayout({ children }) {
       {/* 3. Modal Absensi / Shift Mode Staf */}
       {isShiftModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#181614]/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1B2D]/70 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="shift-modal-title"
@@ -783,7 +765,7 @@ export default function InternalLayout({ children }) {
       )}
 
       {/* Area Konten Utama */}
-      <div className="flex-1 w-full">
+      <main className="internal-main flex-1 w-full">
         {isAttendanceGateRequired ? (
           <StaffAttendanceGate
             user={user}
@@ -798,9 +780,11 @@ export default function InternalLayout({ children }) {
             }}
           />
         ) : (
-          children ?? <Outlet />
+          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 md:py-8 lg:px-10">
+            {children ?? <Outlet />}
+          </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

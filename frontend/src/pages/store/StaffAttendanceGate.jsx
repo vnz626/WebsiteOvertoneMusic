@@ -85,12 +85,6 @@ export default function StaffAttendanceGate({ user, onShiftStarted, branches = [
         {/* Header Status & Waktu Aktual */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-line gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xs bg-status-warning-bg border border-status-warning-border text-status-warning-text text-[10px] font-bold uppercase tracking-wider">
-                <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
-                <span>Shift Belum Aktif (Wajib Clock-In)</span>
-              </span>
-            </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-ink mt-2">
               Selamat Bertugas, {staffName}
             </h1>

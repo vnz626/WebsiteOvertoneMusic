@@ -87,13 +87,10 @@ export default function StaffShiftRecap() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12">
+    <div className="space-y-6 pb-6">
       {/* Header Editorial */}
       <div className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-end md:justify-between">
         <div>
-          <div className="mb-2 flex items-center gap-2">
-            <Badge variant="accent">Manajemen Operasional &amp; Pengawasan Shift</Badge>
-          </div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink md:text-3xl">
             Rekap Shift &amp; Absensi Staf
           </h1>

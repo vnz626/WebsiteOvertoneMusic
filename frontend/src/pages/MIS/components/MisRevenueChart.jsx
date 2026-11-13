@@ -103,19 +103,19 @@ export default function MisRevenueChart({
           <AreaChart data={chartData} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="gradGross" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#B83A14" stopOpacity={0.22} />
-                <stop offset="95%" stopColor="#B83A14" stopOpacity={0} />
+                <stop offset="5%" stopColor="#E8622C" stopOpacity={0.22} />
+                <stop offset="95%" stopColor="#E8622C" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="gradPlatform" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#181614" stopOpacity={0.18} />
-                <stop offset="95%" stopColor="#181614" stopOpacity={0} />
+                <stop offset="5%" stopColor="#0F1B2D" stopOpacity={0.18} />
+                <stop offset="95%" stopColor="#0F1B2D" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DDD7CA" />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DDE4EE" />
             <XAxis
               dataKey="label"
               tickFormatter={(v) => shortLabel(v, pType)}
-              tick={{ fontSize: 11, fill: "#645E57" }}
+              tick={{ fontSize: 11, fill: "#64748B" }}
             />
             <YAxis
               tickFormatter={(v) => {
@@ -124,7 +124,7 @@ export default function MisRevenueChart({
                 if (v >= 1_000) return `${(v / 1_000).toFixed(0)}k`;
                 return v;
               }}
-              tick={{ fontSize: 11, fill: "#645E57" }}
+              tick={{ fontSize: 11, fill: "#64748B" }}
               width={52}
             />
             <Tooltip content={<CustomTooltip period_type={pType} />} />
@@ -132,7 +132,7 @@ export default function MisRevenueChart({
               type="monotone"
               dataKey="gross"
               name="Total Omset"
-              stroke="#B83A14"
+              stroke="#E8622C"
               strokeWidth={2.2}
               fill="url(#gradGross)"
               dot={false}
@@ -142,7 +142,7 @@ export default function MisRevenueChart({
               type="monotone"
               dataKey="platform"
               name="Margin Bersih"
-              stroke="#181614"
+              stroke="#0F1B2D"
               strokeWidth={1.8}
               fill="url(#gradPlatform)"
               dot={false}

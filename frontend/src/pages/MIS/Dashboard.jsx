@@ -207,7 +207,6 @@ export default function MisDashboard() {
               <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 Katalog &amp; Musisi
               </span>
-              <Badge status="active">Aktif</Badge>
             </div>
             <div className="font-display text-2xl font-bold tracking-tight text-ink">
               {loading ? "..." : `${summary?.total_products || 21} SKU`}
@@ -315,7 +314,6 @@ export default function MisDashboard() {
                   <h2 className="font-display font-bold text-base text-ink tracking-tight">
                     Subsistem ke-6: ES (Expert System) Enterprise Intelligence
                   </h2>
-                  <Badge variant="accent">Forward Chaining &amp; CF</Badge>
                 </div>
                 <p className="text-xs text-ink-secondary mt-0.5">
                   Mesin inferensi pakar sinema &amp; retail gear terintegrasi lintas TPS, OAS, KMS, MIS, dan DSS

@@ -61,9 +61,6 @@ export default function Footer() {
               <span className="font-display text-2xl font-bold tracking-[-0.035em] text-white leading-none">
                 Focalpoint<span className="text-[#E8622C] font-extrabold">.pro</span>
               </span>
-              <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/65 mt-1.5 leading-none">
-                CINEMA · BROADCAST · PRO
-              </span>
             </Link>
             <p className="mt-4 max-w-sm text-xs sm:text-sm leading-relaxed text-white/75 editorial-measure">
               Distributor resmi kamera sinema Sony Cinema Line, RED Digital

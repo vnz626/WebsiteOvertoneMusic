@@ -393,13 +393,11 @@ export default function SmartRestockDSS() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12">
+    <div className="space-y-6 pb-6">
       {/* HEADER UTAMA */}
       <div className="flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Badge variant="accent">Decision Support System (DSS)</Badge>
-            <Badge variant="neutral">Hybrid AHP — TOPSIS</Badge>
             {ahpMetrics && (
               <Badge variant={ahpMetrics.is_consistent ? "success" : "danger"}>
                 CR: {ahpMetrics.consistency_ratio?.toFixed(4)}{" "}
@@ -722,7 +720,6 @@ export default function SmartRestockDSS() {
             <div className="border-b border-line bg-surface-muted/40 px-4 py-3.5 sm:px-5">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <Badge variant="neutral">Tabel 1</Badge>
                   <h2 className="font-display text-sm font-bold text-ink sm:text-base">
                     Matriks Perangkingan TOPSIS Seluruh Alternatif Instrumen ({filteredResults.length} SKU)
                   </h2>
@@ -1064,7 +1061,6 @@ export default function SmartRestockDSS() {
             <div className="flex flex-col gap-3 border-b border-line bg-surface-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="accent">Tabel 2 • Hasil Perangkingan Terpilih</Badge>
                   <Badge variant="success">{selectedSummary.count} SKU Masuk Daftar PO</Badge>
                 </div>
                 <h2 className="mt-1.5 font-display text-base font-bold text-ink sm:text-lg">

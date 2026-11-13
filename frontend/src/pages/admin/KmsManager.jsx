@@ -133,7 +133,7 @@ export default function AdminKmsManager() {
     setLoadingRules(true);
     api
       .get("/es/rules")
-      .then((r) => setEsRules(r.data.rules || []))
+      .then((r) => setEsRules(r.data?.data || r.data?.rules || []))
       .catch((e) => toast.error(errorMessage(e, "Gagal memuat aturan pakar ES")))
       .finally(() => setLoadingRules(false));
   }, []);
@@ -234,9 +234,6 @@ export default function AdminKmsManager() {
       {/* Top Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-line pb-5">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent block mb-1">
-            Dual-Scope Knowledge Architecture
-          </span>
           <h1 className="font-display text-2xl md:text-3xl font-bold text-ink tracking-tight flex items-center gap-2.5">
             <BookOpen size={24} className="text-accent" aria-hidden="true" /> Knowledge Management System (KMS) &amp; SOP
           </h1>
@@ -770,7 +767,6 @@ export default function AdminKmsManager() {
                   <h2 className="font-display text-base font-bold text-ink tracking-tight">
                     Basis Pengetahuan &amp; Aturan Inferensi Pakar (ES Rules)
                   </h2>
-                  <Badge variant="accent">Forward Chaining</Badge>
                 </div>
                 <p className="text-xs text-ink-secondary mt-1">
                   Aturan produksi IF-THEN berbasis kepastian (Certainty Factor Shortliffe) yang memandu rekomendasi gear, validasi rig, diagnosa RMA QC, strategi deadstock, dan risiko vendor.
@@ -1074,7 +1070,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
                 value="internal"
                 checked={audienceType === "internal"}
                 onChange={() => setAudienceType("internal")}
-                className="mt-0.5 h-4 w-4 accent-[#B83A14]"
+                className="mt-0.5 h-4 w-4 accent-[#E8622C]"
               />
               <div>
                 <div className="font-bold text-xs text-ink flex items-center gap-1">
@@ -1099,7 +1095,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
                 value="customer"
                 checked={audienceType === "customer"}
                 onChange={() => setAudienceType("customer")}
-                className="mt-0.5 h-4 w-4 accent-[#B83A14]"
+                className="mt-0.5 h-4 w-4 accent-[#E8622C]"
               />
               <div>
                 <div className="font-bold text-xs text-ink flex items-center gap-1">

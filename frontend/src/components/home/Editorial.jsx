@@ -15,10 +15,6 @@ export default function Editorial() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
           {/* Kolom Kiri (5 Kolom): Frosted Glass Manifesto Card */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 fp-glass-card p-7 sm:p-9 space-y-5">
-            <div className="fp-section-pill">
-              <span className="fp-section-pill-dot" aria-hidden="true" />
-              <span>Standar Kalibrasi Sensor &amp; QC Cinema</span>
-            </div>
 
             <h2
               id="editorial-heading"

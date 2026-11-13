@@ -114,14 +114,10 @@ export default function ManagerSuppliers() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12">
+    <div className="space-y-6 pb-6">
       {/* Header */}
       <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <Badge variant="accent">Otoritas Manager</Badge>
-            <Badge variant="neutral">Principal &amp; Brand Registry</Badge>
-          </div>
           <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Administrasi Brand &amp; Vendor Supplier Resmi
           </h1>

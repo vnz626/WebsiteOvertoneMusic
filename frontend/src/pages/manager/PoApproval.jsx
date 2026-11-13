@@ -112,13 +112,10 @@ export default function PoApproval() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-12">
+    <div className="space-y-6 pb-6">
       {/* HEADER */}
       <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-accent">
-            Procurement Approval Gate
-          </span>
           <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Otorisasi &amp; Persetujuan Purchase Order (PO)
           </h1>

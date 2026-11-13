@@ -56,12 +56,9 @@ export default function ManagerShifts() {
   const branches = Array.from(new Set(shifts.map((s) => s.branch_name).filter(Boolean)));
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto font-sans bg-canvas text-ink min-h-screen space-y-6">
+    <div className="font-sans text-ink space-y-6">
       {/* Header */}
       <div className="pb-5 border-b border-line">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-accent">
-          <Clock className="w-4 h-4" aria-hidden="true" /> Manager Operations Oversight
-        </div>
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink mt-1">
           Pantauan Absensi &amp; Shift Mode Staf
         </h1>

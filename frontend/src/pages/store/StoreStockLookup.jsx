@@ -116,7 +116,7 @@ export default function StoreStockLookup() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas p-4 sm:p-6 lg:p-8 text-ink font-sans">
+    <div className="text-ink font-sans">
       {/* Header */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
         <div className="flex items-center gap-3">
@@ -128,9 +128,6 @@ export default function StoreStockLookup() {
               <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink">
                 Cek Ketersediaan Stok Lintas Showroom &amp; Gudang
               </h1>
-              <Badge variant="neutral">
-                <Lock size={10} className="mr-1 inline" aria-hidden="true" /> READ-ONLY STAFF
-              </Badge>
             </div>
             <p className="text-xs text-ink-secondary mt-0.5">
               Matriks ketersediaan stok fisik real-time di Gudang Pusat dan 5 Cabang Showroom Focalpoint.pro

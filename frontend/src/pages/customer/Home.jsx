@@ -232,10 +232,6 @@ export default function Home() {
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
-              <div className="fp-section-pill mb-3">
-                <span className="fp-section-pill-dot" aria-hidden="true" />
-                <span>Katalog Kurasi Utama</span>
-              </div>
               <h2
                 id="featured-heading"
                 className="font-display text-3xl sm:text-4xl font-bold text-[#0F1B2D] tracking-tight"
@@ -277,14 +273,6 @@ export default function Home() {
           <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12 relative z-10">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10">
               <div>
-                <div className="fp-section-pill-dark mb-3">
-                  <Sparkles
-                    size={13}
-                    className="text-[#E8622C]"
-                    aria-hidden="true"
-                  />
-                  <span>Curated Indie Filmmaker Production Kits</span>
-                </div>
                 <h2
                   id="bundles-heading"
                   className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight"
@@ -400,10 +388,6 @@ export default function Home() {
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
-              <div className="fp-section-pill mb-3">
-                <span className="fp-section-pill-dot" aria-hidden="true" />
-                <span>Indeks Departemen</span>
-              </div>
               <h2
                 id="categories-heading"
                 className="font-display text-3xl sm:text-4xl font-bold text-[#0F1B2D] tracking-tight"

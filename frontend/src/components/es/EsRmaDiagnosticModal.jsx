@@ -125,9 +125,6 @@ export default function EsRmaDiagnosticModal({ isOpen, onClose, returnItem, onSu
           <div>
             <h2 className="font-display text-base font-bold text-ink flex items-center gap-2">
               <span>Sistem Pakar Diagnosa 10-Point QC (ES)</span>
-              <span className="rounded-full bg-status-info-bg border border-status-info-border px-2 py-0.5 text-[9px] font-bold text-status-info-text uppercase">
-                Forward Chaining + CF
-              </span>
             </h2>
             <p className="text-xs text-ink-secondary">
               Evaluasi kepastian cacat produksi resmi vs kelalaian pengguna untuk Tiket #{returnItem.id}

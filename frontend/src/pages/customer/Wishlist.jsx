@@ -21,10 +21,6 @@ export default function Wishlist() {
       <div className="mx-auto max-w-[1440px]">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#0F1B2D]/10 pb-6 mb-8">
           <div>
-            <div className="fp-section-pill mb-2">
-              <Heart size={12} className="text-[#E8622C] fill-current" aria-hidden="true" />
-              <span>Koleksi Cinema Gear Tersimpan</span>
-            </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F1B2D]">
               Wishlist Cinema &amp; Broadcast Gear
             </h1>

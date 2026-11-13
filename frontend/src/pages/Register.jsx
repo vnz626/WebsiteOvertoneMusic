@@ -38,9 +38,6 @@ export default function Register() {
             <span className="font-display text-3xl font-bold tracking-tight text-[#0F1B2D] leading-none">
               Focalpoint<span className="text-[#E8622C]">.pro</span>
             </span>
-            <span className="text-[10px] font-bold tracking-[0.22em] uppercase text-[#64748B] mt-1.5">
-              CINEMA · BROADCAST · PRO
-            </span>
           </Link>
           <h1 className="mt-2 text-lg font-display font-bold text-[#0F1B2D]">
             Daftar Akun Pelanggan

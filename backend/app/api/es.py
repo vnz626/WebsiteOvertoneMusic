@@ -7,6 +7,8 @@ dan Certainty Factor (CF) yang terintegrasi ke dalam TPS, OAS, KMS, MIS, dan DSS
 """
 
 from datetime import datetime
+import math
+import re
 import uuid
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_, and_, func
@@ -102,6 +104,439 @@ def match_conditions(conditions_json, user_facts_set):
 
 
 # ============================================================================
+# HELPER PARSING SPESIFIKASI & OPTIMIZER ANGGARAN PAKAR
+# ============================================================================
+
+def _extract_mounts(product):
+    """Mengekstrak himpunan optical flange mount yang didukung produk dari spesifikasi & nama."""
+    if not product:
+        return set()
+    specs = str(product.specifications or "")
+    name = str(product.name or "")
+    mounts = set()
+
+    mount_seg = ""
+    m_mount = re.search(r"Mount\s+([^;]+)", specs, flags=re.IGNORECASE)
+    if m_mount:
+        mount_seg = m_mount.group(1)
+
+    if mount_seg:
+        if re.search(r"\bSony\s*E\b|\bE\b", mount_seg):
+            mounts.add("Sony E")
+        if re.search(r"\bCanon\s*RF\b|\bRF\b", mount_seg):
+            mounts.add("Canon RF")
+        if re.search(r"\bCanon\s*EF\b|\bEF\b", mount_seg):
+            mounts.add("Canon EF")
+        if re.search(r"\bNikon\s*Z\b|\bZ\b", mount_seg):
+            mounts.add("Nikon Z")
+        if re.search(r"\bL\b|\bL-Mount\b", mount_seg):
+            mounts.add("L-Mount")
+        if re.search(r"\bPL\b", mount_seg):
+            mounts.add("PL")
+        if "Fujifilm X" in mount_seg:
+            mounts.add("Fujifilm X")
+        if "Micro Four Thirds" in mount_seg:
+            mounts.add("MFT")
+
+    if not mounts:
+        if "FE " in name or "Sony" in name:
+            mounts.add("Sony E")
+        elif "RF " in name or "EOS R" in name or "EOS C70" in name:
+            mounts.add("Canon RF")
+        elif "EF " in name or "Pocket Cinema Camera 6K" in name or "EOS C300" in name:
+            mounts.add("Canon EF")
+        elif "NIKKOR Z" in name or "Nikon Z" in name:
+            mounts.add("Nikon Z")
+        elif "Lumix S5" in name or "Lumix BS1H" in name:
+            mounts.add("L-Mount")
+
+    return mounts
+
+
+def _estimate_product_weight_grams(product, role="camera"):
+    """Mengestimasi bobot komponen sinema dalam gram dari spesifikasi produk."""
+    if not product:
+        return 0
+    specs = str(product.specifications or "")
+    name = str(product.name or "")
+    m = re.search(r"Berat\s+(?:sekitar\s+)?(\d+(?:[.,]\d+)?)\s*(kg|g)\b", specs, flags=re.IGNORECASE)
+    if m:
+        val = float(m.group(1).replace(",", "."))
+        return int(val * 1000) if m.group(2).lower() == "kg" else int(val)
+    if role == "lens":
+        return 1150 if ("Cine" in name or "CP.3" in name) else 780
+    if role == "monitor":
+        return 420
+    if any(k in name for k in ("C300", "C70", "R3", "Z9", "RED")):
+        return 1350
+    if any(k in name for k in ("FX3", "R5 C", "BS1H", "Pocket Cinema")):
+        return 900
+    return 720
+
+
+def _parse_gimbal_payload_grams(gimbal):
+    """Membaca kapasitas payload maksimum gimbal dalam gram."""
+    if not gimbal:
+        return 3000
+    specs = str(gimbal.specifications or "")
+    name = str(gimbal.name or "")
+    m = re.search(r"Payload\s+(\d+(?:[.,]\d+)?)\s*kg", specs, flags=re.IGNORECASE)
+    if m:
+        return int(float(m.group(1).replace(",", ".")) * 1000)
+    if "Crane 3S" in name:
+        return 6500
+    if "RS 4 Pro" in name:
+        return 4500
+    if "RS 3 Mini" in name:
+        return 2000
+    return 3000
+
+
+def _get_effective_variant(product):
+    """Mengambil varian aktif (prioritas stok tersedia) beserta harga efektif terendahnya."""
+    variants = [v for v in product.variants if v.is_active]
+    if not variants:
+        variants = list(product.variants)
+    if not variants:
+        return None, 0.0
+
+    def eff_price(v):
+        if getattr(v, "is_clearance_active", False) and v.clearance_price:
+            return float(v.clearance_price)
+        return float(v.price or 0)
+
+    in_stock = [v for v in variants if (v.stock or 0) > 0]
+    pool = in_stock if in_stock else variants
+    chosen = min(pool, key=lambda v: eff_price(v))
+    return chosen, eff_price(chosen)
+
+
+def _classify_product_role(product):
+    """Mengelompokkan instrument_type katalog ke dalam 6 peran rig sinema."""
+    itype = (product.instrument_type or "").lower()
+    if "camera" in itype:
+        return "camera"
+    if "lens" in itype:
+        return "lens"
+    if "gimbal" in itype or "stabilizer" in itype:
+        return "gimbal"
+    if "light" in itype:
+        return "light"
+    if "microphone" in itype or "audio" in itype:
+        return "audio"
+    if "monitor" in itype:
+        return "monitor"
+    return None
+
+
+def _score_product_for_scenario(product, price, role, scenario, user_facts, in_stock):
+    """Menghitung skor kesesuaian pakar sebuah produk terhadap skenario & fakta teknis."""
+    name = str(product.name or "")
+    specs = str(product.specifications or "").lower()
+    tier_weight = 7.0 if role in ("camera", "lens") else 3.0
+    score = math.log1p(price / 1_000_000.0) * tier_weight
+    if in_stock:
+        score += 6.0
+
+    if role == "camera":
+        boost_map = {
+            "wedding": [
+                ("FX3", 42), ("A7S III", 38), ("R6 Mark II", 30), ("FX30", 26),
+                ("A7 IV", 26), ("Lumix S5 II", 24), ("C70", 20), ("R5", 20),
+            ],
+            "commercial": [
+                ("C70", 50), ("R5 C", 48), ("C300", 48), ("Z8", 42), ("FX3", 40),
+                ("Pocket Cinema Camera 6K", 30), ("Lumix BS1H", 28), ("Z9", 34),
+                ("Lumix S5 II", 22), ("FX30", 12),
+            ],
+            "documentary": [
+                ("FX3", 42), ("A7S III", 38), ("FX30", 30), ("Lumix S5 II", 30),
+                ("A7 IV", 25), ("R6 Mark II", 24),
+            ],
+            "broadcast": [
+                ("Lumix BS1H", 40), ("C70", 38), ("R5 C", 36), ("Pocket Cinema Camera 6K", 34),
+                ("Lumix S5 II", 30), ("FX3", 28), ("FX30", 20), ("R6 Mark II", 24), ("A7 IV", 22),
+            ],
+            "studio": [
+                ("R5 C", 45), ("Z8", 44), ("FX3", 38), ("A7R V", 36), ("C70", 34),
+                ("R5", 30), ("Lumix BS1H", 28), ("Lumix S5 II", 22), ("FX30", 14),
+            ],
+        }.get(scenario, [])
+        for kw, pts in boost_map:
+            if kw.lower() in name.lower():
+                score += pts
+                break
+        if "FACT_LIGHT_LOW" in user_facts:
+            if any(k in specs or k in name.lower() for k in ("dual base iso", "a7s", "fx3", "full-frame")):
+                score += 12
+        if "FACT_RES_6K_RAW" in user_facts:
+            if any(k in specs for k in ("6k", "8k", "raw")):
+                score += 16
+            elif any(k in name for k in ("FX3", "A7S III", "FX30")):
+                score += 8
+        if "FACT_RES_4K_120" in user_facts and ("120p" in specs or "4k 120" in specs):
+            score += 12
+
+    elif role == "lens":
+        if scenario in ("wedding", "documentary", "broadcast"):
+            if "24-70" in name or "28-75" in name:
+                score += 32
+            elif "16-35" in name:
+                score += 22
+            elif any(k in name for k in ("35mm", "50mm")) and "Cine" not in name and "CP.3" not in name:
+                score += 22
+            elif any(k in name for k in ("85mm", "70-200")):
+                score += 8
+            elif "Cine" in name or "CP.3" in name:
+                score += 10
+            if "GM II" in name or "DG DN Art" in name or "RF 24-70" in name:
+                score += 10
+        elif scenario == "commercial":
+            if "Cine" in name or "CP.3" in name:
+                score += 28
+            elif "24-70" in name or "50mm" in name:
+                score += 25
+            else:
+                score += 12
+        else:
+            if "24-70" in name or "50mm" in name:
+                score += 24
+        if "FACT_LIGHT_LOW" in user_facts:
+            if any(ap in specs for ap in ("f/1.2", "f/1.4", "t1.5", "t1.9")):
+                score += 10
+            elif "f/2.8" in specs:
+                score += 6
+
+    elif role == "gimbal":
+        gimbal_pts = [
+            ("RS 4 Pro", 28), ("Crane 3S", 27 if scenario == "commercial" else 22),
+            ("RS 4", 22), ("Air 2S", 18), ("Weebill 3S", 16), ("AirCross 3", 15),
+            ("RS 3 Mini", 13), ("Weebill S", 12),
+        ]
+        for kw, pts in gimbal_pts:
+            if kw in name:
+                score += pts
+                break
+
+    elif role == "light":
+        m_watt = re.search(r"(\d+)\s*w", specs)
+        watt = int(m_watt.group(1)) if m_watt else 60
+        if scenario in ("studio", "commercial") or "FACT_LIGHT_CONTROL" in user_facts:
+            score += min(watt / 16.0, 34.0)
+        else:
+            compact_pts = [
+                ("LS 300x", 26), ("Amaran 200x", 24), ("Amaran 100x", 22),
+                ("Forza 60B", 20), ("SL200W", 18), ("Forza 300B", 20), ("SL60W", 13),
+            ]
+            matched_c = False
+            for kw, pts in compact_pts:
+                if kw in name:
+                    score += pts
+                    matched_c = True
+                    break
+            if not matched_c:
+                score += min(watt / 25.0, 16.0)
+        if "bi-color" in specs or "2700-6500" in specs:
+            score += 4
+
+    elif role == "audio":
+        if scenario == "broadcast":
+            audio_pts = [
+                ("MKH 416", 32), ("Shure MV7", 30), ("Wireless PRO", 28),
+                ("Zoom H6", 24), ("EW 100", 24), ("VideoMic NTG", 18), ("Tascam", 14),
+            ]
+        else:
+            audio_pts = [
+                ("Wireless PRO", 32), ("DJI Mic 2", 26), ("Wireless GO II", 24),
+                ("EW 100", 24), ("Lark Max", 22), ("VideoMic NTG", 20),
+                ("Lark M2", 16), ("Blink 500", 14),
+            ]
+        for kw, pts in audio_pts:
+            if kw in name:
+                score += pts
+                break
+
+    elif role == "monitor":
+        if "FACT_RES_6K_RAW" in user_facts or scenario == "commercial":
+            mon_pts = [
+                ("Ninja Ultra", 34), ("Ninja V+", 30), ("Shogun", 30),
+                ("Video Assist 7", 26), ("SmallHD Indie", 26), ("Video Assist 5", 24),
+                ("Ultra 7", 26), ("LUT7", 14), ("F6 Plus", 10),
+            ]
+        else:
+            mon_pts = [
+                ("Ninja Ultra", 28), ("Ninja V+", 26), ("Shinobi 7", 24),
+                ("SmallHD Indie", 24), ("Portkeys", 22), ("Mars M1", 22),
+                ("LUT7", 18), ("F6 Plus", 12),
+            ]
+        for kw, pts in mon_pts:
+            if kw in name:
+                score += pts
+                break
+
+    return score
+
+
+def _pareto_ladder(scored_items):
+    """Menyaring kandidat menjadi tangga (price naik -> score naik) bebas item suboptimal."""
+    ordered = sorted(scored_items, key=lambda x: (x["price"], -x["score"]))
+    ladder = []
+    best_score = -1e9
+    for item in ordered:
+        if item["score"] > best_score:
+            ladder.append(item)
+            best_score = item["score"]
+    return ladder
+
+
+def _optimize_rig_for_budget(max_budget, scenario, user_facts):
+    """
+    Memilih kombinasi komponen rig sinema (Kamera, Lensa mount-kompatibel,
+    Gimbal payload-aman, Lighting, Audio, Monitor) dengan nilai pakar tertinggi
+    yang total harganya selalu mematuhi batas max_budget.
+    """
+    all_prods = TPSProduct.query.filter_by(status="published").all()
+    pools = {"camera": [], "lens": [], "gimbal": [], "light": [], "audio": [], "monitor": []}
+
+    for p in all_prods:
+        role = _classify_product_role(p)
+        if not role:
+            continue
+        v, price = _get_effective_variant(p)
+        if not v or price <= 0:
+            continue
+        in_stock = (v.stock or 0) > 0
+        sc = _score_product_for_scenario(p, price, role, scenario, user_facts, in_stock)
+        pools[role].append({
+            "product": p,
+            "variant": v,
+            "price": price,
+            "score": sc,
+            "mounts": _extract_mounts(p) if role in ("camera", "lens") else set(),
+            "weight_g": _estimate_product_weight_grams(p, role),
+            "payload_g": _parse_gimbal_payload_grams(p) if role == "gimbal" else 0,
+        })
+
+    light_ladder = _pareto_ladder(pools["light"])
+    audio_ladder = _pareto_ladder(pools["audio"])
+    monitor_ladder = _pareto_ladder(pools["monitor"])
+    acc_ladders_base = {
+        "light": light_ladder,
+        "audio": audio_ladder,
+        "monitor": monitor_ladder,
+    }
+
+    if "FACT_MOB_GIMBAL" in user_facts or scenario == "wedding":
+        role_priority = ["audio", "gimbal", "light", "monitor"]
+    elif scenario in ("studio", "commercial") or "FACT_LIGHT_CONTROL" in user_facts:
+        role_priority = ["light", "audio", "monitor", "gimbal"]
+    else:
+        role_priority = ["audio", "light", "monitor", "gimbal"]
+
+    compatible_pairs = []
+    for cam in pools["camera"]:
+        for lens in pools["lens"]:
+            if cam["mounts"] & lens["mounts"]:
+                compatible_pairs.append((cam, lens))
+
+    best_rig = None
+    best_rig_score = -1e9
+
+    for cam, lens in compatible_pairs:
+        core_cost = cam["price"] + lens["price"]
+        if core_cost > max_budget:
+            continue
+
+        req_payload_g = (cam["weight_g"] + lens["weight_g"] + 350) * 1.15
+        safe_gimbals = [g for g in pools["gimbal"] if g["payload_g"] >= req_payload_g]
+        if not safe_gimbals:
+            safe_gimbals = [max(pools["gimbal"], key=lambda g: g["payload_g"])] if pools["gimbal"] else []
+        gimbal_ladder = _pareto_ladder(safe_gimbals)
+
+        ladders = {**acc_ladders_base, "gimbal": gimbal_ladder}
+        active_roles = [r for r in role_priority if ladders[r]]
+
+        # Kurangi peran aksesoris prioritas terendah hanya jika pagu sangat ketat (< 52 Jt)
+        indices = {r: 0 for r in active_roles}
+        while active_roles and (core_cost + sum(ladders[r][0]["price"] for r in active_roles)) > max_budget:
+            removed = active_roles.pop()
+            indices.pop(removed, None)
+
+        leftover = max_budget - (core_cost + sum(ladders[r][indices[r]]["price"] for r in active_roles))
+
+        # Tingkatkan aksesoris secara merata dan bertahap selama sisa anggaran mencukupi
+        while leftover > 0:
+            best_step = None
+            best_gain = -1.0
+            for r in active_roles:
+                idx = indices[r]
+                if idx + 1 >= len(ladders[r]):
+                    continue
+                cur_item = ladders[r][idx]
+                nxt_item = ladders[r][idx + 1]
+                diff_price = nxt_item["price"] - cur_item["price"]
+                if diff_price <= 0 or diff_price > leftover:
+                    continue
+                # Hindari monitor jauh lebih mahal daripada kamera pada pagu menengah
+                if r == "monitor" and nxt_item["price"] > cam["price"] * 0.45 and max_budget < 180_000_000:
+                    continue
+                gain_ratio = (nxt_item["score"] - cur_item["score"]) / max(diff_price / 1_000_000.0, 0.25)
+                if gain_ratio > best_gain:
+                    best_gain = gain_ratio
+                    best_step = (r, diff_price)
+
+            if not best_step:
+                break
+            r_up, spent = best_step
+            indices[r_up] += 1
+            leftover -= spent
+
+        chosen_acc = {r: ladders[r][indices[r]] for r in active_roles}
+        total_price = core_cost + sum(item["price"] for item in chosen_acc.values())
+
+        # Evaluasi skor total rig (keseimbangan kamera + lensa + kelengkapan aksesoris + efisiensi pagu)
+        budget_util_bonus = (total_price / max_budget) * 18.0 if max_budget > 0 else 0.0
+        balance_penalty = 14.0 if lens["price"] > cam["price"] * 1.15 else 0.0
+        rig_score = (
+            cam["score"]
+            + lens["score"]
+            + sum(item["score"] for item in chosen_acc.values())
+            + (18.0 * len(chosen_acc))
+            + budget_util_bonus
+            - balance_penalty
+        )
+
+        if rig_score > best_rig_score:
+            best_rig_score = rig_score
+            best_rig = {
+                "camera": cam,
+                "lens": lens,
+                "gimbal": chosen_acc.get("gimbal"),
+                "light": chosen_acc.get("light"),
+                "audio": chosen_acc.get("audio"),
+                "monitor": chosen_acc.get("monitor"),
+                "total_price": total_price,
+                "within_budget": True,
+            }
+
+    # Fallback jika pagu berada di bawah kombinasi kamera+lensa termurah sekalipun
+    if best_rig is None and compatible_pairs:
+        cheapest_cam, cheapest_lens = min(compatible_pairs, key=lambda pair: pair[0]["price"] + pair[1]["price"])
+        best_rig = {
+            "camera": cheapest_cam,
+            "lens": cheapest_lens,
+            "gimbal": None,
+            "light": None,
+            "audio": None,
+            "monitor": None,
+            "total_price": cheapest_cam["price"] + cheapest_lens["price"],
+            "within_budget": False,
+        }
+
+    return best_rig
+
+
+# ============================================================================
 # 1. CATALOG FAKTA & PARAMETER TEKNIS (GET /api/es/facts)
 # ============================================================================
 
@@ -193,81 +628,40 @@ def recommend_gear():
 
     confidence_score = combine_cf(cf_values) if cf_values else 0.85
 
-    # Ambil produk riil dari katalog TPS berdasarkan skenario
-    # Skenario 1: Wedding & Event 4K (Sony FX3 / A7S III + 24-70 GM II + RS 4 Pro)
-    # Skenario 2: Commercial 6K Narrative (Canon C70 / RED Komodo + Sigma Cine + LS 600d + Ninja)
-    # Skenario 3: Low-Light Documentary (FX3 + 50mm f/1.2 + Nanlite + Rode Wireless PRO)
-    # Skenario 4: Multi-Cam Broadcast / Podcast (Pocket 6K + Shure / Rode + Godox)
-    # Skenario 5: 3-Point Studio Lighting (Aputure 300x II + Amaran + Nanlite)
+    # Tentukan skenario & deskripsi dasar
     if "FACT_SHOOT_COMMERCIAL" in user_facts:
-        target_cam_names = ["Canon EOS C70", "Sony FX6", "Blackmagic Pocket Cinema Camera 6K Pro", "Nikon Z8"]
-        target_lens_names = ["Sigma Cine FF High Speed 50mm", "Sony FE 24-70mm f/2.8 GM II", "Canon RF 24-70mm"]
-        target_gimbal_names = ["Zhiyun Crane 3S", "DJI RS 4 Pro"]
-        target_light_names = ["Aputure LS 600d Pro", "Aputure LS 300x II"]
-        target_audio_names = ["Sennheiser MKH 416", "Rode Wireless PRO"]
-        target_monitor_names = ["Atomos Ninja Ultra", "Portkeys BM5 III"]
+        scenario_key = "commercial"
         scenario_title = "Commercial 6K Narrative Cinema Rig"
-        scenario_desc = "Konfigurasi teruji bioskop dengan dynamic range 16+ stops, optical resolving power 8K, dan sistem pencahayaan daylight 600W berkekuatan tinggi."
+        scenario_desc = "Konfigurasi teruji bioskop dengan dynamic range luas, optik presisi tinggi, dan tata cahaya terarah yang dioptimalkan sesuai pagu anggaran."
     elif "FACT_SHOOT_DOCUMENTARY" in user_facts:
-        target_cam_names = ["Sony FX3", "Sony FX30", "Panasonic Lumix S5 IIX"]
-        target_lens_names = ["Sony FE 50mm f/1.2 GM", "Sony FE 24-70mm f/2.8 GM II", "Sigma 24-70mm"]
-        target_gimbal_names = ["DJI RS 4 Pro", "DJI RS 4"]
-        target_light_names = ["Nanlite Forza 60B II", "Aputure Amaran 200d"]
-        target_audio_names = ["Rode Wireless PRO", "Rode VideoMic NTG"]
-        target_monitor_names = ["Atomos Shinobi II", "Feelworld LUT7"]
+        scenario_key = "documentary"
         scenario_title = "Guerrilla Low-Light Documentary Rig"
-        scenario_desc = "Optimal untuk pengambilan gambar malam hari berkat dual native ISO 12800 dan perekaman audio 32-bit float bebas clipping distorsi suara."
+        scenario_desc = "Optimal untuk pengambilan gambar lapangan dan kondisi minim cahaya dengan perekaman audio 32-bit float bebas clipping."
     elif "FACT_SHOOT_BROADCAST" in user_facts:
-        target_cam_names = ["Blackmagic Pocket Cinema Camera 6K Pro", "Canon EOS C70", "Panasonic Lumix GH6"]
-        target_lens_names = ["Canon RF 24-105mm", "Panasonic Lumix 12-35mm", "Sony FE 24-105mm"]
-        target_gimbal_names = ["DJI RS 4 Pro"]
-        target_light_names = ["Godox SL60W", "Aputure Amaran 100x"]
-        target_audio_names = ["Sennheiser MKH 416", "Rode Wireless GO II"]
-        target_monitor_names = ["Atomos Ninja Ultra", "Feelworld LUT7"]
+        scenario_key = "broadcast"
         scenario_title = "Multi-Cam Live Podcast & Broadcast Suite"
-        scenario_desc = "Setup streaming tanpa batas waktu rekam dengan sinyal video HDMI/SDI clean feed dan isolasi audio directional broadcast."
+        scenario_desc = "Setup produksi siaran berdurasi panjang dengan sinyal video bersih dan isolasi audio directional broadcast."
     elif "FACT_SHOOT_STUDIO" in user_facts:
-        target_cam_names = ["Sony FX3", "Nikon Z8", "Canon EOS R5 C"]
-        target_lens_names = ["Sony FE 24-70mm f/2.8 GM II", "Sigma Cine FF High Speed 50mm"]
-        target_gimbal_names = ["DJI RS 4 Pro"]
-        target_light_names = ["Aputure LS 300x II", "Aputure Amaran 200d", "Godox SL60W"]
-        target_audio_names = ["Rode Wireless PRO", "Sennheiser MKH 416"]
-        target_monitor_names = ["Atomos Ninja Ultra"]
+        scenario_key = "studio"
         scenario_title = "Controlled 3-Point Studio Lighting Rig"
-        scenario_desc = "Pemisahan subjek optimal dengan key light bi-color 300W, fill light diffused, dan akurasi color spectrum CRI/TLCI 96+."
-    else:  # Wedding / General Run & Gun
-        target_cam_names = ["Sony FX3", "Sony FX30", "Canon EOS C70", "Sony A7S III"]
-        target_lens_names = ["Sony FE 24-70mm f/2.8 GM II", "Canon RF 24-70mm f/2.8 L", "Sigma 24-70mm f/2.8 Art"]
-        target_gimbal_names = ["DJI RS 4 Pro", "DJI RS 4"]
-        target_light_names = ["Aputure LS 300x II", "Nanlite Forza 60B II"]
-        target_audio_names = ["Rode Wireless PRO", "Rode Wireless GO II"]
-        target_monitor_names = ["Atomos Ninja Ultra", "Atomos Shinobi II"]
+        scenario_desc = "Pemisahan subjek optimal dengan pencahayaan key/fill terkontrol CRI/TLCI 96+ dan konsistensi warna studio."
+    else:
+        scenario_key = "wedding"
         scenario_title = "Wedding & Event Run-and-Gun Cinema Rig"
-        scenario_desc = "Respons autofokus real-time eye-tracking tercepat, stabilisasi gimbal 4.5kg, pendinginan internal anti-overheat, dan bobot ergonomis seharian."
+        scenario_desc = "Respons autofokus cepat, kompatibilitas lensa native mount, stabilisasi gimbal seimbang, dan audio nirkabel andal sepanjang acara."
 
-    def find_first_product(name_list):
-        for n in name_list:
-            p = TPSProduct.query.filter(TPSProduct.name.ilike(f"%{n}%")).first()
-            if p:
-                return p
-        return TPSProduct.query.first()
-
-    camera_prod = find_first_product(target_cam_names)
-    lens_prod = find_first_product(target_lens_names)
-    gimbal_prod = find_first_product(target_gimbal_names)
-    light_prod = find_first_product(target_light_names)
-    audio_prod = find_first_product(target_audio_names)
-    monitor_prod = find_first_product(target_monitor_names)
+    # Jalankan optimizer rig pakar yang selalu mematuhi max_budget
+    opt_rig = _optimize_rig_for_budget(max_budget, scenario_key, user_facts)
 
     # Format produk rekomendasi
-    def format_item(p, role_label):
-        if not p:
+    def format_entry(entry, role_label):
+        if not entry:
             return None
-        v = p.variants[0] if p.variants else None
-        price = float(v.price) if v else float(p.min_price or 0)
+        p = entry["product"]
+        v = entry["variant"]
+        price = entry["price"]
         stock_count = v.stock if v else 0
 
-        # Cek stok cabang tertentu jika diminta
         branch_stock_info = []
         if v:
             if selected_branch_id:
@@ -292,17 +686,24 @@ def recommend_gear():
             "branch_stocks": branch_stock_info,
         }
 
-    kit_items = [
-        format_item(camera_prod, "Camera Body (Core Sensor)"),
-        format_item(lens_prod, "Prime / Cinema Zoom Lens"),
-        format_item(gimbal_prod, "Camera Stabilizer & Gimbal"),
-        format_item(light_prod, "Key / Fill Studio Lighting"),
-        format_item(audio_prod, "Wireless / Shotgun Microphone"),
-        format_item(monitor_prod, "Field Monitor & ProRes Recorder"),
-    ]
-    kit_items = [item for item in kit_items if item is not None]
+    camera_prod = opt_rig["camera"]["product"] if opt_rig and opt_rig.get("camera") else None
+    kit_items = []
+    if opt_rig:
+        role_labels = [
+            ("camera", "Camera Body (Core Sensor)"),
+            ("lens", "Prime / Cinema Zoom Lens"),
+            ("gimbal", "Camera Stabilizer & Gimbal"),
+            ("light", "Key / Fill Studio Lighting"),
+            ("audio", "Wireless / Shotgun Microphone"),
+            ("monitor", "Field Monitor & ProRes Recorder"),
+        ]
+        for key, label in role_labels:
+            formatted = format_entry(opt_rig.get(key), label)
+            if formatted:
+                kit_items.append(formatted)
 
     total_kit_price = sum(item["price"] for item in kit_items)
+    within_budget = (total_kit_price <= max_budget)
 
     # Rekomendasi Media & Daya Pakar (CFexpress / V-Mount)
     media_power_advice = []
@@ -318,29 +719,35 @@ def recommend_gear():
         "technical_reason": "Menjamin waktu operasional rig kontinu 3-4 jam untuk menghidupi kamera sinema, monitor high-bright, dan audio receiver sekaligus."
     })
 
-    # KMS Article rujukan jika ada
+    # Rujukan KMS publik untuk filmmaker (Dual-Scope isolation: jangan bocorkan SOP internal)
     kms_ref = None
-    if primary_rule and primary_rule.kms_article:
+    ref_art = primary_rule.kms_article if (primary_rule and primary_rule.kms_article and primary_rule.kms_article.audience_type == "customer") else None
+    if not ref_art:
+        ref_art = KMSArticle.query.filter_by(audience_type="customer").first() or (primary_rule.kms_article if primary_rule else None)
+    if ref_art:
         kms_ref = {
-            "id": primary_rule.kms_article.id,
-            "title": primary_rule.kms_article.title,
-            "sop_code": primary_rule.kms_article.sop_code,
-            "excerpt": primary_rule.kms_article.excerpt,
+            "id": ref_art.id,
+            "title": ref_art.title,
+            "sop_code": getattr(ref_art, "sop_code", None),
+            "excerpt": ref_art.excerpt,
         }
-    else:
-        # Fallback ke artikel KMS umum
-        first_art = KMSArticle.query.first()
-        if first_art:
-            kms_ref = {
-                "id": first_art.id,
-                "title": first_art.title,
-                "sop_code": getattr(first_art, "sop_code", None),
-                "excerpt": first_art.excerpt,
-            }
 
     session_code = f"ES-REC-{uuid.uuid4().hex[:10].upper()}"
     final_verdict = primary_rule.conclusion_verdict if primary_rule else "RECOMMEND_OPTIMAL_CINEMA_KIT"
-    expert_advice = primary_rule.explanation if primary_rule else scenario_desc
+    base_advice = primary_rule.explanation if primary_rule else scenario_desc
+    if within_budget:
+        remaining_budget = max_budget - total_kit_price
+        budget_msg = (
+            f" Seluruh {len(kit_items)} komponen terpilih telah dioptimasi agar mount 100% kompatibel "
+            f"dan total estimasi Rp {total_kit_price:,.0f} tetap berada di bawah pagu maksimal Anda "
+            f"(sisa anggaran Rp {remaining_budget:,.0f}).".replace(",", ".")
+        )
+    else:
+        budget_msg = (
+            f" Pagu Rp {max_budget:,.0f} berada di bawah kombinasi minimal kamera + lensa sinema katalog; "
+            f"sistem menampilkan konfigurasi inti paling ekonomis yang kompatibel.".replace(",", ".")
+        )
+    expert_advice = f"{base_advice}{budget_msg}"
 
     # Simpan konsultasi ke database
     consultation = ESConsultation(
@@ -413,53 +820,28 @@ def check_compatibility():
     compatibility_successes = []
     cf_penalties = []
 
-    # 1. Validasi Mount Lensa vs Kamera
-    cam_mount = "Sony E"
-    lens_mount = "Sony E"
+    # 1. Validasi Mount Lensa vs Kamera menggunakan parser spesifikasi terpadu
     cam_name = camera.name if camera else "Kamera Sinema"
     lens_name = lens.name if lens else "Lensa Sinema"
+    cam_mounts = _extract_mounts(camera) if camera else {"Sony E"}
+    lens_mounts = _extract_mounts(lens) if lens else {"Sony E"}
+    shared_mounts = cam_mounts & lens_mounts
+    cam_mount = ", ".join(sorted(cam_mounts)) if cam_mounts else "Universal"
+    lens_mount = ", ".join(sorted(lens_mounts)) if lens_mounts else "Universal"
 
-    if camera:
-        if "FX" in camera.name or "Sony" in camera.name or "A7" in camera.name:
-            cam_mount = "Sony E-Mount"
-        elif "Canon" in camera.name or "C70" in camera.name or "R5" in camera.name:
-            cam_mount = "Canon RF-Mount"
-        elif "Nikon" in camera.name or "Z8" in camera.name:
-            cam_mount = "Nikon Z-Mount"
-        elif "Blackmagic" in camera.name or "Pocket" in camera.name:
-            cam_mount = "Canon EF-Mount"
-        elif "RED" in camera.name or "Komodo" in camera.name:
-            cam_mount = "Canon RF-Mount"
-        elif "L-Mount" in camera.name or "Lumix" in camera.name:
-            cam_mount = "Leica L-Mount"
-
-    if lens:
-        if "Sony" in lens.name or "FE " in lens.name:
-            lens_mount = "Sony E-Mount"
-        elif "Canon" in lens.name or "RF " in lens.name:
-            lens_mount = "Canon RF-Mount"
-        elif "EF " in lens.name:
-            lens_mount = "Canon EF-Mount"
-        elif "Z-Mount" in lens.name or "Nikkor" in lens.name:
-            lens_mount = "Nikon Z-Mount"
-        elif "PL Mount" in lens.name or "Arri" in lens.name or "CP.3" in lens.name:
-            lens_mount = "Arri PL-Mount"
-        elif "Sigma Cine" in lens.name:
-            lens_mount = "Sony E-Mount" if "Sony" in cam_mount else "Canon EF-Mount"
-
-    mount_match = (cam_mount == lens_mount)
+    mount_match = bool(shared_mounts)
     if camera and lens:
         if mount_match:
+            matched_mount_label = ", ".join(sorted(shared_mounts))
             compatibility_successes.append({
                 "type": "MOUNT_MATCH",
                 "label": "Native Optical Mount Flange Presisi",
-                "detail": f"Kedua komponen menggunakan {cam_mount}. Tidak memerlukan adapter optik.",
+                "detail": f"Kedua komponen mendukung mount {matched_mount_label}. Tidak memerlukan adapter optik.",
                 "cf": 0.98
             })
         else:
             facts_detected.add("FACT_MOUNT_MISMATCH")
             cf_penalties.append(0.95)
-            # Saran Adapter
             adapter_suggestion = "Adapter Elektronik (Metabones / Sigma MC-11 / Canon Drop-in Filter EF-EOS R)"
             compatibility_issues.append({
                 "type": "MOUNT_MISMATCH",
@@ -471,12 +853,14 @@ def check_compatibility():
             })
 
     # 2. Validasi Sensor Coverage (Full-Frame vs Super35)
+    cam_specs_l = str(camera.specifications or "").lower() if camera else ""
+    lens_specs_l = str(lens.specifications or "").lower() if lens else ""
     is_cam_ff = True
-    if camera and ("FX30" in camera.name or "C70" in camera.name or "Pocket 6K" in camera.name or "GH6" in camera.name):
-        is_cam_ff = False  # Super 35 / APS-C / MFT
+    if camera and any(k in cam_specs_l or k in cam_name for k in ("fx30", "c70", "c300", "pocket cinema", "gh6", "aps-c", "super 35", "mft")):
+        is_cam_ff = False
 
     is_lens_s35 = False
-    if lens and ("S35" in lens.name or "Super 35" in lens.name or "E PZ" in lens.name or "APS-C" in lens.name):
+    if lens and any(k in lens_specs_l or k in lens_name.lower() for k in ("s35", "super 35", "e pz", "aps-c")):
         is_lens_s35 = True
 
     if camera and lens:
@@ -500,27 +884,12 @@ def check_compatibility():
             })
 
     # 3. Validasi Bobot Rig vs Kapasitas Gimbal
-    est_cam_weight = 0.89  # kg (FX3 approx)
-    if camera and ("FX6" in camera.name or "C70" in camera.name):
-        est_cam_weight = 1.3
-    elif camera and "RED" in camera.name:
-        est_cam_weight = 1.6
-
-    est_lens_weight = 0.85  # kg
-    if lens and ("Sigma Cine" in lens.name or "CP.3" in lens.name):
-        est_lens_weight = 1.2
-
-    est_monitor_weight = 0.45 if monitor else 0.0
+    est_cam_weight = _estimate_product_weight_grams(camera, "camera") / 1000.0 if camera else 0.85
+    est_lens_weight = _estimate_product_weight_grams(lens, "lens") / 1000.0 if lens else 0.78
+    est_monitor_weight = 0.42 if monitor else 0.0
     total_rig_weight = est_cam_weight + est_lens_weight + est_monitor_weight
 
-    gimbal_max_payload = 4.5  # kg (DJI RS 4 Pro default)
-    if gimbal:
-        if "Crane 3S" in gimbal.name:
-            gimbal_max_payload = 6.5
-        elif "RS 4" in gimbal.name and "Pro" not in gimbal.name:
-            gimbal_max_payload = 3.0
-        elif "RS 3 Mini" in gimbal.name:
-            gimbal_max_payload = 2.0
+    gimbal_max_payload = _parse_gimbal_payload_grams(gimbal) / 1000.0 if gimbal else 4.5
 
     payload_utilization = (total_rig_weight / gimbal_max_payload) * 100.0 if gimbal_max_payload else 50.0
 
