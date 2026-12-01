@@ -15,6 +15,7 @@ ROLE_MANAGER = "manager"
 ROLE_FINANCE = "finance"
 ROLE_WAREHOUSE_STAFF = "warehouse_staff"
 ROLE_STORE_STAFF = "store_staff"
+ROLE_EXECUTIVE = "executive"  # Owner/Direktur: pengguna EIS (endpoint & UI EIS dipakai mulai Tahap 2)
 ROLE_USER = "user"
 
 # Alias kompatibilitas
@@ -29,6 +30,7 @@ ALL_ROLES = (
     ROLE_FINANCE,
     ROLE_WAREHOUSE_STAFF,
     ROLE_STORE_STAFF,
+    ROLE_EXECUTIVE,
     ROLE_USER,
 )
 INTERNAL_ROLES = (
@@ -37,6 +39,7 @@ INTERNAL_ROLES = (
     ROLE_FINANCE,
     ROLE_WAREHOUSE_STAFF,
     ROLE_STORE_STAFF,
+    ROLE_EXECUTIVE,
 )
 BUYER_ROLES = (ROLE_USER, ROLE_STORE_STAFF, ROLE_SUPER_ADMIN)
 

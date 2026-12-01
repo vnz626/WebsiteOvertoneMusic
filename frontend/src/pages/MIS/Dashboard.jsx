@@ -95,7 +95,7 @@ export default function MisDashboard() {
   return (
     <DashboardLayout
       title="MIS Executive Dashboard"
-      subtitle="Analitik Kinerja Penjualan Ritel Instrumen Musik, Omset, dan Omnichannel Offline Store"
+      subtitle="Analitik kinerja penjualan, omset, dan kanal omnichannel untuk manajer."
     >
       <div className="space-y-6">
         {/* Header Controls: Time Period Switcher & Sync */}

@@ -12,6 +12,7 @@ import Modal from "../../components/ui/Modal";
 import EmptyState from "../../components/ui/EmptyState";
 import { SkeletonGrid } from "../../components/ui/Skeleton";
 import { errorMessage, formatDate } from "../../utils/format";
+import { useSearchParams } from "react-router-dom";
 import { useConfirm } from "../../components/ui/ConfirmDialog";
 
 const STAFF_ROLE_LABELS = {
@@ -24,7 +25,10 @@ const STAFF_ROLE_LABELS = {
 
 export default function UserManagement() {
   const confirm = useConfirm();
-  const [activeTab, setActiveTab] = useState("staff"); // 'staff' | 'customers'
+  // Tab aktif mengikuti URL (?tab=customers) agar menu "Direktori Pelanggan" membuka tab yang benar
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") === "customers" ? "customers" : "staff";
+  const setActiveTab = (tab) => setSearchParams(tab === "customers" ? { tab: "customers" } : {});
   const [staffList, setStaffList] = useState([]);
   const [customerList, setCustomerList] = useState([]);
   const [loading, setLoading] = useState(true);

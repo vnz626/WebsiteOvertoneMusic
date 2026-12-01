@@ -109,6 +109,7 @@ export default function InternalLogin() {
               { label: "Finance Controller", username: "finance", email: "finance@overtone.id" },
               { label: "Warehouse Lead", username: "warehouse", email: "warehouse@overtone.id" },
               { label: "Operational Staff", username: "store", email: "store@overtone.id" },
+              { label: "Owner / Executive (EIS)", username: "owner", email: "owner@overtone.id" },
             ].map((d) => (
               <button
                 key={d.label}

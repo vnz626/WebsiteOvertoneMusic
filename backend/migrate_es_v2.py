@@ -52,7 +52,7 @@ def migrate():
 
         print("[2/3] Membuat tabel baru yang belum ada (es__conclusions)...")
         from app.models.models import ESConclusion  # noqa: F401  (registrasi model)
-        db.create_all()
+        db.create_all(bind_key=None)
 
         print("[3/3] Mengganti basis pengetahuan ES...")
         from app.services.es_knowledge_base import seed_es_knowledge_base

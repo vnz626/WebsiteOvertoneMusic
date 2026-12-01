@@ -82,6 +82,16 @@ def render_whatsapp_template(template_key: str, payload: dict) -> str:
             f"Ref ID: {payload.get('refund_ref', '-')}\n"
             f"Dana akan kembali ke metode pembayaran asal sesuai estimasi bank/gateway Anda."
         )
+    elif template_key == "eis_alert":
+        return (
+            f"⚠️ Peringatan EIS ({payload.get('severity', '-')})\n\n"
+            f"{payload.get('message', '-')}\n\n"
+            f"Cakupan: {payload.get('scope_label', '-')}\n"
+            f"Periode: {payload.get('period', '-')}\n"
+            f"Kode: {payload.get('alert_code', '-')}\n\n"
+            f"Tindak lanjuti di: {payload.get('link', 'http://localhost:5173/executive/alerts')}\n\n"
+            f"Focalpoint.pro · Executive Information System"
+        )
     else:
         return f"Update pesanan {invoice}: {payload.get('message', 'Status pesanan Anda telah diperbarui.')}"
 

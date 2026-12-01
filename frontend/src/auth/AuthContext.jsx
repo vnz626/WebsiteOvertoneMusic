@@ -95,7 +95,8 @@ export function useAuth() {
 /** Halaman default tiap role setelah login. */
 export function homeForRole(role) {
   if (role === "super_admin" || role === "admin") return "/admin/dashboard";
-  if (role === "manager" || role === "owner" || role === "management") return "/admin/mis";
+  if (role === "manager") return "/admin/mis";
+  if (role === "executive") return "/executive";
   if (role === "finance") return "/finance/dashboard";
   if (role === "warehouse_staff" || role === "warehouse") return "/warehouse";
   if (role === "store_staff" || role === "promoter" || role === "staff") return "/store/catalog";

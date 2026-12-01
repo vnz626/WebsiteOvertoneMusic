@@ -18,6 +18,8 @@ DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
 DB_HOST = os.environ.get("DB_HOST", "localhost")
 DB_PORT = os.environ.get("DB_PORT", "3306")
 DB_NAME = os.environ.get("DB_NAME", "overtone_store")
+# Database kedua: data mart analitik untuk EIS (Executive Information System)
+EIS_DB_NAME = os.environ.get("EIS_DB_NAME", "focalpoint_eis")
 
 
 class Config:
@@ -26,6 +28,14 @@ class Config:
         "DATABASE_URL",
         f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}",
     )
+    # Multi-database: model dengan __bind_key__ = "eis" tersimpan di focalpoint_eis,
+    # model lain tetap di overtone_store (default).
+    SQLALCHEMY_BINDS = {
+        "eis": os.environ.get(
+            "EIS_DATABASE_URL",
+            f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{EIS_DB_NAME}",
+        ),
+    }
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,

@@ -201,7 +201,7 @@ export default function RigBuilder() {
                     <span>Parameter Kebutuhan Syuting</span>
                   </h2>
                   <p className="text-[11px] text-[#64748B] mt-0.5">
-                    Basis fakta untuk penarikan kesimpulan forward chaining
+                    Dipakai untuk menyusun kombinasi gear sesuai anggaran
                   </p>
                 </div>
               </div>

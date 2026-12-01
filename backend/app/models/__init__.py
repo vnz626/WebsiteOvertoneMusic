@@ -66,3 +66,20 @@ from .models import (  # noqa: F401
     ExpertRule,
     ExpertConsultation,
 )
+
+# EIS (database kedua: focalpoint_eis)
+from .eis_models import (  # noqa: F401,E402
+    EisDimDate,
+    EisDimBranch,
+    EisDimProduct,
+    EisDimKpi,
+    EisFactSalesDaily,
+    EisFactInventorySnapshot,
+    EisFactReturnsDaily,
+    EisFactPurchaseSnapshot,
+    EisKpiTarget,
+    EisKpiActual,
+    EisAlertRule,
+    EisAlert,
+    EisEtlRun,
+)

@@ -147,6 +147,7 @@ export default function Login() {
               { label: "Finance", email: "finance@overtone.id" },
               { label: "Warehouse", email: "warehouse@overtone.id" },
               { label: "Store", email: "store@overtone.id" },
+              { label: "Owner", email: "owner@overtone.id" },
             ].map((d) => (
               <button
                 key={d.label}

@@ -17,7 +17,7 @@ from ..extensions import db
 # ============================================================================
 
 class OASStaff(db.Model):
-    """Akun pegawai internal toko cinema gear (super_admin, manager, finance, warehouse_staff, store_staff)."""
+    """Akun pegawai internal toko cinema gear (super_admin, manager, finance, warehouse_staff, store_staff, executive)."""
     __tablename__ = "oas__staff"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -26,7 +26,7 @@ class OASStaff(db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(
-        db.Enum("super_admin", "manager", "finance", "warehouse_staff", "store_staff", name="oas_staff_role_enum"),
+        db.Enum("super_admin", "manager", "finance", "warehouse_staff", "store_staff", "executive", name="oas_staff_role_enum"),
         nullable=False,
     )
     phone = db.Column(db.String(30), nullable=True)

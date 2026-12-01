@@ -470,8 +470,8 @@ def init_database():
 
     app = create_app()
     with app.app_context():
-        # Bangun skema ORM
-        db.create_all()
+        # Bangun skema ORM (hanya database utama; database EIS dibuat oleh init_eis_db.py)
+        db.create_all(bind_key=None)
 
         # Eksekusi pembuatan tabel migrasi tambahan (Returns, Tracking, Acknowledgment, Shifts, Transfers, Bundles)
         print("  -> Menjalankan skema migrasi tabel tambahan...")
@@ -790,7 +790,7 @@ def init_database():
         print("\n[4/5] Mengisi data master & demo Overtone Pro Cinema Store...")
 
         # A. Akun Staf Internal OAS (@overtone.id)
-        print("  -> Menambahkan 6 Akun Staf Internal OAS (@overtone.id)...")
+        print("  -> Menambahkan 7 Akun Staf Internal OAS (@overtone.id)...")
         pwd_hash = generate_password_hash("password123")
         staff_list = [
             OASStaff(
@@ -840,6 +840,14 @@ def init_database():
                 password_hash=pwd_hash,
                 role="store_staff",
                 phone="08111000501",
+            ),
+            OASStaff(
+                name="Owner Focalpoint Pro",
+                username="owner",
+                email="owner@overtone.id",
+                password_hash=pwd_hash,
+                role="executive",  # pengguna EIS (Executive Information System)
+                phone="08111000600",
             ),
         ]
         db.session.add_all(staff_list)

@@ -65,6 +65,8 @@ def create_app():
     from .api.es import es_bp
     # Rig Builder (fitur katalog TPS, bukan ES)
     from .api.rig_builder import rig_bp
+    # EIS (Subsistem ke-7: Executive Information System)
+    from .api.eis import eis_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(products_bp, url_prefix="/api/products")
@@ -94,8 +96,11 @@ def create_app():
     app.register_blueprint(es_bp, url_prefix="/api/es")
     # Rig Builder – prefix /api/rig
     app.register_blueprint(rig_bp, url_prefix="/api/rig")
+    # EIS – prefix /api/eis (role executive & super_admin)
+    app.register_blueprint(eis_bp, url_prefix="/api/eis")
 
     _init_mis_scheduler(app)
+    _init_eis_scheduler(app)
 
     # File yang di-upload (bukti bayar, poster) disajikan lewat /uploads/<nama-file>,
     # sengaja tanpa prefix /api supaya bisa langsung dipakai di <img src>.
@@ -149,7 +154,7 @@ def _register_cli(app):
     @app.cli.command("init-db")
     def init_db():
         """Buat semua tabel: `flask --app run.py init-db`"""
-        db.create_all()
+        db.create_all(bind_key=None)  # hanya DB utama; tabel EIS dibuat oleh init_eis_db.py
         print("Tabel berhasil dibuat (termasuk tabel MIS).")
 
     @app.cli.command("seed")
@@ -172,12 +177,72 @@ def _register_cli(app):
         init_database()
 
 
+def _is_reloader_parent(app):
+    """
+    True bila proses ini hanyalah induk reloader Werkzeug (debug). Proses anak (WERKZEUG_RUN_MAIN=true)
+    yang menjalankan aplikasi, jadi scheduler hanya boleh dimulai di sana, supaya job tidak berjalan dua kali.
+    `python run.py` memanggil create_app() sebelum app.run(debug=True), sehingga app.debug belum diset;
+    karena itu deteksi juga memakai nama skrip yang dijalankan.
+    """
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        return False
+    if app.debug:
+        return True
+    import sys
+    return os.path.basename(sys.argv[0] if sys.argv else "") == "run.py"
+
+
+def _init_eis_scheduler(app):
+    """ETL EIS harian pukul 01:00 WIB: ETL incremental -> hitung KPI -> scan alert -> kirim notifikasi."""
+    if os.environ.get("EIS_SCHEDULER_ENABLED", "true").lower() == "false":
+        log.info("[EIS] Scheduler dinonaktifkan lewat EIS_SCHEDULER_ENABLED=false.")
+        return
+    if _is_reloader_parent(app):
+        return
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from apscheduler.triggers.cron import CronTrigger
+    except ImportError:
+        log.warning("APScheduler tidak ditemukan – scheduler EIS dinonaktifkan.")
+        return
+
+    def _eis_daily_job():
+        with app.app_context():
+            try:
+                from datetime import date
+                from .services import eis_alerts, eis_etl, eis_kpi, eis_notify
+
+                current = date.today().replace(day=1)
+                eis_etl.incremental(days_back=1, triggered_by="scheduler")
+                # bulan lalu ikut dihitung: penting pada tanggal 1 saat bulan baru saja ditutup
+                eis_kpi.compute_kpis("monthly", eis_kpi.shift_period("monthly", current, -1), triggered_by="scheduler")
+                eis_kpi.compute_kpis("monthly", current, triggered_by="scheduler")
+                new_alerts = eis_alerts.scan(triggered_by="scheduler")
+                sent = eis_notify.dispatch_pending()
+                log.info("[EIS] Job harian selesai: %s alert baru, %s notifikasi terkirim.", len(new_alerts), sent)
+            except Exception:  # pylint: disable=broad-except
+                log.exception("[EIS] Job harian gagal")
+
+    scheduler = BackgroundScheduler(daemon=True)
+    scheduler.add_job(
+        _eis_daily_job,
+        CronTrigger(hour=1, minute=0, timezone="Asia/Jakarta"),
+        id="eis_daily",
+        replace_existing=True,
+    )
+    scheduler.start()
+    app.extensions["eis_scheduler"] = scheduler
+    log.warning("[EIS] Scheduler aktif (pid %s) - job harian 01:00 WIB.", os.getpid())
+
+
 def _init_mis_scheduler(app):
     """Jadwalkan sinkronisasi MIS setiap hari pukul 00:30 (tengah malam).
 
     Menggunakan APScheduler. Jika paket tidak tersedia, fitur ini dilewati
     dengan pesan peringatan agar tidak mengganggu server utama.
     """
+    if _is_reloader_parent(app):
+        return
     try:
         from apscheduler.schedulers.background import BackgroundScheduler
         from apscheduler.triggers.cron import CronTrigger

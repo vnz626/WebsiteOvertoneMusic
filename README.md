@@ -7,7 +7,7 @@
 
 <!-- Realtime Animated Typing Headline -->
 <a href="https://git.io/typing-svg">
-  <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=700&size=19&duration=3200&pause=1100&color=E8622C&center=true&vCenter=true&width=780&lines=Focalpoint.pro+%E2%80%94+Omnichannel+Retail+ERP+Cinema+%26+Broadcast+Gear;6+Enterprise+Subsystems%3A+TPS+%C2%B7+OAS+%C2%B7+KMS+%C2%B7+MIS+%C2%B7+DSS+%C2%B7+ES;Forward+Chaining+%26+Certainty+Factor+Gear+Troubleshooter+%26+RMA+Expert+System;Dual-Scope+KMS+%26+Internal+Staff+SOP+Compliance+Matrix;Hybrid+AHP-TOPSIS+Smart+Restock+Decision+Support+System;Showroom+POS+Kasir%2C+Click+%26+Collect+%26+Serial+Number+Tracking;End-to-End+RMA+Warranty+Claims+%26+Deadstock+Clearance+Simulator" alt="Focalpoint.pro Typing Animation" />
+  <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=700&size=19&duration=3200&pause=1100&color=E8622C&center=true&vCenter=true&width=780&lines=Focalpoint.pro+%E2%80%94+Omnichannel+Retail+ERP+Cinema+%26+Broadcast+Gear;7+Enterprise+Subsystems%3A+TPS+%C2%B7+OAS+%C2%B7+KMS+%C2%B7+MIS+%C2%B7+DSS+%C2%B7+ES+%C2%B7+EIS;Forward+Chaining+%26+Certainty+Factor+Gear+Troubleshooter+%26+RMA+Expert+System;Dual-Scope+KMS+%26+Internal+Staff+SOP+Compliance+Matrix;Hybrid+AHP-TOPSIS+Smart+Restock+Decision+Support+System;Showroom+POS+Kasir%2C+Click+%26+Collect+%26+Serial+Number+Tracking;End-to-End+RMA+Warranty+Claims+%26+Deadstock+Clearance+Simulator" alt="Focalpoint.pro Typing Animation" />
 </a>
 
 <p align="center">
@@ -37,12 +37,13 @@ Sistem ini mengintegrasikan seluruh mata rantai operasional ritel kamera:
 6. **Notifikasi Terpadu (WhatsApp & In-App Bell)** dengan antrean *Outbox Asinkron* yang tahan gangguan koneksi.
 7. **Sistem Pendukung Keputusan Pengadaan (Smart Restock DSS)** berbasis algoritma ilmiah *Hybrid AHP-TOPSIS*.
 8. **Sistem Pakar (Expert System - ES)**: Gear Troubleshooter untuk pelanggan dan Diagnosa Kelayakan Garansi RMA untuk teknisi, berbasis *forward chaining* multi-tahap dan *Certainty Factor (CF)*.
+9. **Executive Information System (EIS)**: scorecard KPI vs target, drill-down, dan peringatan dini untuk pimpinan, di database data mart terpisah.
 
 ---
 
-## 🏛️ Arsitektur 6 Subsistem Enterprise
+## 🏛️ Arsitektur 7 Subsistem Enterprise
 
-Arsitektur basis data relasional dikelompokkan secara terstruktur ke dalam 6 subsistem enterprise:
+Arsitektur basis data relasional dikelompokkan secara terstruktur ke dalam 7 subsistem enterprise:
 
 | Subsistem | Tabel Database Fisik | Ruang Lingkup & Tanggung Jawab Operasional |
 |:---|:---|:---|
@@ -52,6 +53,37 @@ Arsitektur basis data relasional dikelompokkan secara terstruktur ke dalam 6 sub
 | **MIS (Management Information System)** | `mis__daily_metrics`, `mis__executive_reports`, `mis__product_performance`, `mis__sales_summary` | Analitik omset, perbandingan Harga Pokok Penjualan (HPP/COGS), margin laba kotor, serta modul **Deadstock Aging & Clearance Promo Simulator** berkawal batas margin aman (*Margin Guardrail*). |
 | **DSS (Decision Support System)** | `dss__criteria`, `dss__subcriteria_ranges`, `dss__ahp_matrices`, `dss__sessions`, `dss__topsis_results` | Sistem pendukung keputusan prioritas restock cinema hardware menggunakan algoritma **Hybrid AHP (Analytic Hierarchy Process)** untuk pembobotan 5 kriteria multi-dimensi dan **TOPSIS** untuk perangkingan preferensi varian dengan optimasi kuota pagu anggaran PO. |
 | **ES (Expert System / Sistem Pakar)** | `es__symptoms_facts`, `es__rules`, `es__conclusions`, `es__consultations` | Mesin inferensi forward chaining (multi-tahap, working memory, fakta antara) + Certainty Factor: Gear Troubleshooter untuk pelanggan dan Diagnosa Kelayakan Garansi RMA untuk teknisi. |
+| **EIS (Executive Information System)** | database **`focalpoint_eis`**: `eis_dim_*` (date, branch, product, kpi), `eis_fact_*` (sales, inventory, returns, purchase), `eis_kpi_targets`, `eis_kpi_actuals`, `eis_alert_rules`, `eis_alerts`, `eis_etl_runs` | Informasi pimpinan: scorecard KPI vs target, drill-down bertingkat, dan peringatan dini (*exception reporting*) untuk Owner/Direktur. |
+
+### 🗄️ Dua Database: OLTP + Data Mart EIS
+
+Database utama `overtone_store` dipakai untuk transaksi harian (OLTP). EIS memakai database kedua **`focalpoint_eis`** (data mart, *star schema*: 4 dimensi, 4 fakta, 2 tabel KPI, 2 tabel peringatan, 1 log ETL) yang diisi lewat proses ETL.
+
+```
+┌──────────────────────┐   ETL (sync)    ┌──────────────────────────────┐
+│ overtone_store (OLTP)│ ──────────────▶ │ focalpoint_eis (Data Mart)   │
+│ tps__orders          │  extract        │ eis_dim_*   (dimensi)        │
+│ tps__product_variants│  transform      │ eis_fact_*  (fakta agregat)  │
+│ tps__store_branches  │  load           │ eis_kpi_*   (target & hasil) │
+│ tps__return_requests │                 │ eis_alert*  (exception)      │
+│ tps__purchase_orders │                 │ eis_etl_runs (log ETL)       │
+└──────────────────────┘                 └──────────────────────────────┘
+        ▲ ditulis oleh TPS/OAS/...                 ▲ hanya dibaca EIS
+```
+
+- Tidak ada foreign key lintas database; relasi disimpan sebagai `source_*_id`.
+- EIS hanya **membaca** `overtone_store`. Selain `focalpoint_eis`, ia hanya menulis notifikasi, outbox WhatsApp, dan audit log.
+- Job otomatis **01:00 WIB**: ETL incremental → hitung KPI → pindai peringatan → kirim notifikasi (matikan dengan `EIS_SCHEDULER_ENABLED=false`).
+
+### ⚖️ MIS vs EIS
+
+| Aspek | MIS | EIS |
+|---|---|---|
+| Pengguna | Manajer operasional | Owner / direktur |
+| Pertanyaan | "Apa yang terjadi?" (laporan periodik) | "Apakah target tercapai? Di mana masalahnya?" |
+| Data | Database operasional + tabel ringkasan MIS | Data mart terpisah (star schema) hasil ETL |
+| Ciri | Laporan rinci, tabel | Scorecard vs target, drill-down, exception reporting |
+| Interaksi | Membaca laporan | Menetapkan target, menindaklanjuti peringatan |
 
 ---
 
@@ -137,6 +169,14 @@ O_GARIS_PIXEL_LURUS  ──RMA-01──▶ H_CACAT_SENSOR ──RMA-11──▶ 
 - **Worker Mandiri**: Dilengkapi logika retry otomatis hingga 3 kali dan logging error lengkap.
 - **Lencana Lonceng Interaktif (`NotificationBell.jsx`)**: Polling otomatis notifikasi internal staf dan filmmaker dengan pemilahan kategori visual.
 
+### 9. Executive Information System (EIS) — `/executive`
+- **Ringkasan Eksekutif**: scorecard KPI vs target (hijau/kuning/merah dengan teks), prorata untuk periode berjalan, perubahan vs periode pembanding, tren 12 bulan, dan panel *Butuh Perhatian*.
+- **Drill-down** (`/executive/drilldown`): perusahaan → cabang (termasuk kanal ONLINE) → kategori → brand → SKU untuk omset, laba, margin, order, unit, AOV, rasio retur, dan deadstock. State tersimpan di URL.
+- **Peringatan** (`/executive/alerts`): *exception reporting* berbasis aturan (ambang, tingkat, jeda ulang, kanal lonceng/WhatsApp), tandai diketahui/selesai dengan jejak audit.
+- **Target KPI** (`/executive/targets`): target bulanan perusahaan dan omset per cabang; menyimpan target langsung menghitung ulang status. Periode yang sudah ditutup (lebih lama dari bulan lalu) terkunci.
+- Data histori demo ditandai jelas dengan label **"Termasuk data simulasi"**.
+- Sidebar ruang kerja internal dikelompokkan per subsistem: **TPS · OAS · KMS · MIS · DSS · ES · EIS**.
+
 ---
 
 ## 👥 Akun Demo untuk Pengujian Sistem
@@ -150,6 +190,7 @@ Database seeder master (`backend/init_overtone_db.py`) telah menyediakan akun de
 | **Finance Controller** | `finance@overtone.id` (atau `finance`) | `password123` | `/finance/dashboard`, `/finance/clearance`, `/finance/po`, `/finance/refunds`, `/finance/transactions` |
 | **Warehouse Lead** | `warehouse@overtone.id` (atau `warehouse`) | `password123` | `/warehouse/inventory`, `/warehouse/dss`, `/warehouse/po`, `/warehouse/orders`, `/warehouse/returns` |
 | **Store Showroom Staff** | `store@overtone.id` (atau `store`) | `password123` | `/store/pos`, `/store/support`, `/store/returns`, `/store/pickups`, `/store/attendance` |
+| **Owner / Executive (EIS)** | `owner@overtone.id` (atau `owner`) | `password123` | `/executive`, `/executive/drilldown`, `/executive/alerts`, `/executive/targets` |
 | **Filmmaker / Customer** | `customer@overtone.id` (atau `customer`) | `password123` | `/`, `/catalog`, `/products/:id`, `/checkout`, `/orders`, `/track` |
 | **Tamu (Guest Track)** | *(Tanpa Login)* | *(Tanpa Login)* | `/track` (Pelacakan pesanan publik via Invoice + Email / No. WhatsApp) |
 
@@ -188,6 +229,14 @@ python init_overtone_db.py
 
 # (Opsional) Database yang sudah berjalan: migrasi basis pengetahuan ES v2 tanpa reset data lain
 python migrate_es_v2.py
+
+# Database kedua untuk EIS (focalpoint_eis). Tidak menghapus apa pun di overtone_store.
+# Pertama kali (dengan histori simulasi 12 bulan untuk demo):
+python init_eis_db.py --demo-history
+# Ulang dari nol, hanya database EIS:
+python init_eis_db.py --reset --demo-history
+# Verifikasi query drill-down/scorecard/alert & rekonsiliasi:
+python verify_eis_db.py
 
 # Uji inference engine ES
 python -m unittest tests.test_es_engine -v
@@ -229,6 +278,8 @@ Ticksy V4/
 │   │   ├── extensions.py              # SQLAlchemy, JWTManager, Mail
 │   │   └── security.py                # RBAC schema & token validation
 │   ├── init_overtone_db.py            # Master Seeder Script: Database overtone_store & 28+ tabel
+│   ├── init_eis_db.py                 # Inisialisasi data mart focalpoint_eis (ETL, KPI, target, alert)
+│   ├── verify_eis_db.py               # Verifikasi query V1–V10 & rekonsiliasi EIS
 │   ├── migrate_es_v2.py               # Migrasi skema & basis pengetahuan ES v2 untuk DB yang sudah ada
 │   ├── tests/test_es_engine.py        # Uji unit inference engine (chaining, CF, ambang, konflik RMA)
 │   ├── requirements.txt               # Dependensi backend Python

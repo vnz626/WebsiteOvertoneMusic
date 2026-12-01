@@ -1,35 +1,8 @@
 import { useState, useEffect } from "react";
-import { Link, NavLink, useLocation, useNavigate, Outlet } from "react-router-dom";
-import {
-  Menu,
-  X,
-  Store,
-  LogOut,
-  User,
-  TrendingUp,
-  Cpu,
-  Tag,
-  FileCheck,
-  CalendarCheck,
-  BarChart3,
-  Wallet,
-  RotateCcw,
-  CreditCard,
-  Boxes,
-  FileText,
-  Truck,
-  PackageCheck,
-  Headphones,
-  Users,
-  BookOpen,
-  Sparkles,
-  ShieldAlert,
-  Bell,
-  Search,
-  Building2,
-  Layers,
-  ArrowRightLeft,
-} from "lucide-react";
+import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
+import { Menu, X, Store, LogOut, ArrowRightLeft } from "lucide-react";
+import { getMenuForRole, getNavItemForPath, getSubsystemForPath, normalizeRole } from "./internalNav";
+import InternalNavGroups from "./InternalNavGroups";
 import { useAuth } from "../../auth/AuthContext";
 import NotificationBell from "./NotificationBell";
 import StaffAttendanceGate from "../../pages/store/StaffAttendanceGate";
@@ -37,142 +10,19 @@ import api from "../../api";
 import toast from "react-hot-toast";
 import { useConfirm } from "../ui/ConfirmDialog";
 
-const ROLE_MENUS = {
-  super_admin: [
-    { to: "/admin/dashboard", label: "Ringkasan Sistem", icon: BarChart3 },
-    { to: "/manager/shifts", label: "Rekap Shift & Absensi Staf", icon: CalendarCheck },
-    { to: "/admin/users", label: "Manajemen Staf (OAS)", icon: Users },
-    { to: "/admin/users?tab=customers", label: "Direktori Pelanggan (TPS)", icon: User },
-    { to: "/admin/kms", label: "KMS & Artikel (Dual-Scope)", icon: BookOpen },
-    { to: "/admin/kms?tab=es_rules", label: "Basis Aturan Pakar (ES)", icon: Cpu },
-    { to: "/admin/sop", label: "Portal SOP Staf", icon: Sparkles },
-    { to: "/admin/audit-logs", label: "Audit Log & Keamanan", icon: ShieldAlert },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-  admin: [
-    { to: "/admin/dashboard", label: "Ringkasan Sistem", icon: BarChart3 },
-    { to: "/manager/shifts", label: "Rekap Shift & Absensi Staf", icon: CalendarCheck },
-    { to: "/admin/users", label: "Manajemen Staf (OAS)", icon: Users },
-    { to: "/admin/users?tab=customers", label: "Direktori Pelanggan (TPS)", icon: User },
-    { to: "/admin/kms", label: "KMS & Artikel (Dual-Scope)", icon: BookOpen },
-    { to: "/admin/kms?tab=es_rules", label: "Basis Aturan Pakar (ES)", icon: Cpu },
-    { to: "/admin/sop", label: "Portal SOP Staf", icon: Sparkles },
-    { to: "/admin/audit-logs", label: "Audit Log & Keamanan", icon: ShieldAlert },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-  manager: [
-    { to: "/admin/mis", label: "Dashboard Eksekutif MIS", icon: TrendingUp },
-    { to: "/manager/dss", label: "Smart Restock DSS (AHP-TOPSIS)", icon: Cpu },
-    { to: "/rig-builder", label: "Rig Builder", icon: Sparkles },
-    { to: "/manager/clearance", label: "Simulator Clearance Deadstock", icon: Tag },
-    { to: "/manager/catalog", label: "Master Katalog & Varian SKU", icon: Boxes },
-    { to: "/manager/suppliers", label: "Merek & Supplier Resmi", icon: Building2 },
-    { to: "/manager/bundles", label: "Paket Bundling & Starter Rig", icon: Layers },
-    { to: "/manager/po", label: "Persetujuan Purchase Order", icon: FileCheck },
-    { to: "/manager/shifts", label: "Rekap Shift & Absensi Staf", icon: CalendarCheck },
-    { to: "/manager/sop", label: "SOP & Panduan Kerja", icon: BookOpen },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-  finance: [
-    { to: "/finance/dashboard", label: "Laporan Laba Rugi (P&L)", icon: BarChart3 },
-    { to: "/finance/clearance", label: "Simulator Clearance Deadstock", icon: Tag },
-    { to: "/finance/po", label: "Pembayaran PO Supplier", icon: Wallet },
-    { to: "/finance/refunds", label: "Pencairan Dana Retur", icon: RotateCcw },
-    { to: "/finance/transactions", label: "Buku Besar Audit Transaksi", icon: CreditCard },
-    { to: "/finance/sop", label: "SOP & Panduan Kerja", icon: BookOpen },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-  warehouse_staff: [
-    { to: "/warehouse/inventory", label: "Kartu Stok & Inventaris", icon: Boxes },
-    { to: "/warehouse/transfers", label: "Transfer Stok ke Offline Store", icon: Truck },
-    { to: "/warehouse/returns", label: "Penerimaan Fisik Retur", icon: RotateCcw },
-    { to: "/warehouse/dss", label: "Smart Restock DSS", icon: Cpu },
-    { to: "/warehouse/po", label: "Pengajuan PO Supplier", icon: FileText },
-    { to: "/warehouse/orders", label: "Pengiriman & Resi Ekspedisi", icon: Truck },
-    { to: "/warehouse/logs", label: "Log Mutasi Stok", icon: PackageCheck },
-    { to: "/warehouse/sop", label: "SOP & Panduan Kerja", icon: BookOpen },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-  warehouse: [
-    { to: "/warehouse/inventory", label: "Kartu Stok & Inventaris", icon: Boxes },
-    { to: "/warehouse/transfers", label: "Transfer Stok ke Offline Store", icon: Truck },
-    { to: "/warehouse/returns", label: "Penerimaan Fisik Retur", icon: RotateCcw },
-    { to: "/warehouse/dss", label: "Smart Restock DSS", icon: Cpu },
-    { to: "/warehouse/po", label: "Pengajuan PO Supplier", icon: FileText },
-    { to: "/warehouse/orders", label: "Pengiriman & Resi Ekspedisi", icon: Truck },
-    { to: "/warehouse/logs", label: "Log Mutasi Stok", icon: PackageCheck },
-    { to: "/warehouse/sop", label: "SOP & Panduan Kerja", icon: BookOpen },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-  store_staff: [
-    { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard },
-    { to: "/store/stock-lookup", label: "Cek Stok Lintas Cabang & Gudang", icon: Search },
-    { to: "/rig-builder", label: "Rig Builder", icon: Sparkles },
-    { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store },
-    { to: "/store/support", label: "Konsol Live Chat & Helpdesk", icon: Headphones },
-    { to: "/store/returns", label: "Verifikasi Klaim Retur", icon: RotateCcw },
-    { to: "/store/sop", label: "SOP & Panduan Kerja", icon: BookOpen },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-  promoter: [
-    { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard },
-    { to: "/store/stock-lookup", label: "Cek Stok Lintas Cabang & Gudang", icon: Search },
-    { to: "/rig-builder", label: "Rig Builder", icon: Sparkles },
-    { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store },
-    { to: "/store/support", label: "Konsol Live Chat & Helpdesk", icon: Headphones },
-    { to: "/store/returns", label: "Verifikasi Klaim Retur", icon: RotateCcw },
-    { to: "/store/sop", label: "SOP & Panduan Kerja", icon: BookOpen },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-  staff: [
-    { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard },
-    { to: "/store/stock-lookup", label: "Cek Stok Lintas Cabang & Gudang", icon: Search },
-    { to: "/rig-builder", label: "Rig Builder", icon: Sparkles },
-    { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store },
-    { to: "/store/support", label: "Konsol Live Chat & Helpdesk", icon: Headphones },
-    { to: "/store/returns", label: "Verifikasi Klaim Retur", icon: RotateCcw },
-    { to: "/store/sop", label: "SOP & Panduan Kerja", icon: BookOpen },
-    { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-  ],
-};
-
-function getPageName(pathname) {
-  if (pathname.includes("/notifications")) return "Pusat Notifikasi & Alert Operasional";
-  if (pathname.includes("/sop")) return "SOP & Panduan Kerja Operasional";
-  if (pathname.startsWith("/admin/mis") || pathname.startsWith("/manager/mis")) return "Dashboard Eksekutif MIS";
-  if (pathname.startsWith("/manager/dss") || pathname.startsWith("/warehouse/dss")) return "Smart Restock DSS (AHP-TOPSIS)";
-  if (pathname.startsWith("/manager/clearance") || pathname.startsWith("/finance/clearance")) return "Simulator Clearance Deadstock";
-  if (pathname.startsWith("/manager/catalog")) return "Master Katalog & Varian SKU";
-  if (pathname.startsWith("/manager/suppliers")) return "Merek & Supplier Resmi";
-  if (pathname.startsWith("/manager/bundles")) return "Paket Bundling & Starter Rig";
-  if (pathname.startsWith("/manager/shifts")) return "Rekapitulasi Shift & Absensi Staf";
-  if (pathname.startsWith("/manager/po")) return "Persetujuan Purchase Order";
+// Nama halaman diambil dari registry menu (internalNav.js); daftar ini hanya untuk halaman di luar menu.
+function getPageName(pathname, search) {
+  if (pathname.startsWith("/admin/kms") && search.includes("compliance")) return "Matriks Kepatuhan SOP Staf";
+  const item = getNavItemForPath(pathname, search);
+  if (item) return item.label;
+  if (pathname.startsWith("/admin/mis") || pathname.startsWith("/manager/mis")) return "Dashboard MIS";
   if (pathname.startsWith("/admin/events") || pathname.startsWith("/admin/products")) return "Persetujuan Katalog";
-  if (pathname.startsWith("/finance/dashboard") || pathname.startsWith("/finance/laporan") || pathname.startsWith("/finance/pnl")) return "Laporan Laba Rugi (P&L)";
-  if (pathname.startsWith("/finance/po")) return "Pembayaran PO Supplier";
-  if (pathname.startsWith("/finance/refunds")) return "Pencairan Dana Retur Pelanggan";
-  if (pathname.startsWith("/finance/transactions")) return "Buku Besar Audit Transaksi";
-  if (pathname.startsWith("/warehouse/inventory")) return "Kartu Stok & Inventaris Gudang";
-  if (pathname.startsWith("/warehouse/transfers")) return "Distribusi & Transfer Stok Cabang";
-  if (pathname.startsWith("/warehouse/po")) return "Pengajuan PO Supplier";
-  if (pathname.startsWith("/warehouse/orders")) return "Pengiriman & Resi Ekspedisi";
-  if (pathname.startsWith("/warehouse/logs")) return "Log Mutasi Stok";
+  if (pathname.startsWith("/finance/laporan") || pathname.startsWith("/finance/pnl")) return "Laporan Laba Rugi";
   if (pathname === "/warehouse" || pathname === "/dashboard/warehouse") return "Dashboard Gudang Pusat";
-  if (pathname.startsWith("/store/pos")) return "Kasir Offline Store Terintegrasi (POS)";
-  if (pathname.startsWith("/store/stock-lookup")) return "Cek Ketersediaan Stok Lintas Cabang";
-  if (pathname.startsWith("/store/pickups")) return "Verifikasi Pickup Pass Click & Collect";
-  if (pathname.startsWith("/store/support") || pathname.startsWith("/store/helpdesk") || pathname.startsWith("/store/live-chat")) return "Konsol Live Chat & Helpdesk";
-  if (pathname.startsWith("/store/returns")) return "Verifikasi Klaim Retur Pelanggan";
+  if (pathname.startsWith("/store/catalog")) return "Katalog Cabang";
+  if (pathname.startsWith("/store/helpdesk") || pathname.startsWith("/store/live-chat")) return "Konsol Live Chat & Helpdesk";
   if (pathname === "/store") return "Dashboard Operasional Cabang";
-  if (pathname.startsWith("/admin/dashboard")) return "Ringkasan Sistem & Infrastruktur";
-  if (pathname.startsWith("/admin/audit-logs")) return "Jejak Audit & Aktivitas Sistem";
   if (pathname.startsWith("/admin/users")) return "Manajemen Akun Staf & Pelanggan";
-  if (pathname.startsWith("/admin/kms")) {
-    if (typeof window !== "undefined" && window.location.search.includes("compliance")) {
-      return "Matriks Kepatuhan SOP Staf";
-    }
-    return "Manajemen KMS & SOP Dual-Scope";
-  }
   return "Ruang Kerja Internal";
 }
 
@@ -215,6 +65,11 @@ export default function InternalLayout({ children }) {
   }
 
   useEffect(() => {
+    if (normalizeRole(role) !== "store_staff") {
+      setActiveShift(null);
+      setShiftLoading(false);
+      return;
+    }
     loadCurrentShift();
     api
       .get("/products/venues")
@@ -228,7 +83,7 @@ export default function InternalLayout({ children }) {
         }
       })
       .catch(() => {});
-  }, [user]);
+  }, [user, role]);
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -300,32 +155,12 @@ export default function InternalLayout({ children }) {
   }
 
   const staffRole = role || "super_admin";
-  const isStoreStaff =
-    staffRole === "store_staff" || staffRole === "promoter" || staffRole === "staff";
+  const isStoreStaff = normalizeRole(staffRole) === "store_staff";
   const isAttendanceGateRequired = isStoreStaff && !shiftLoading && !activeShift;
 
-  let menuItems = ROLE_MENUS[staffRole] || ROLE_MENUS.super_admin;
-  if (isStoreStaff && activeShift) {
-    if (activeShift.shift_mode === "offline_store") {
-      menuItems = [
-        { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard },
-        { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store },
-        { to: "/store/stock-lookup", label: "Cek Stok Cabang & Gudang", icon: Search },
-        { to: "/store/sop", label: "SOP & Panduan Kerja (KMS)", icon: BookOpen },
-        { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-      ];
-    } else if (activeShift.shift_mode === "online_cs") {
-      menuItems = [
-        { to: "/store/support", label: "Konsol Live Chat & Helpdesk CS", icon: Headphones },
-        { to: "/store/returns", label: "Verifikasi Klaim Retur & Garansi", icon: RotateCcw },
-        { to: "/store/stock-lookup", label: "Cek Stok Cabang & Gudang", icon: Search },
-        { to: "/store/sop", label: "SOP & Panduan Kerja (KMS)", icon: BookOpen },
-        { to: "/internal/notifications", label: "Pusat Notifikasi & Alert", icon: Bell },
-      ];
-    }
-  }
-
-  const pageName = getPageName(location.pathname);
+  const menuGroups = getMenuForRole(staffRole, isStoreStaff ? activeShift?.shift_mode : undefined);
+  const pageName = getPageName(location.pathname, location.search);
+  const subsystem = getSubsystemForPath(location.pathname, location.search);
   const displayName = user?.name || user?.username || "Staf Focalpoint.pro";
 
   return (
@@ -377,7 +212,18 @@ export default function InternalLayout({ children }) {
                       FOCALPOINT<span className="text-accent">.PRO</span>
                     </span>
                   </Link>
-                  <span className="text-line-strong hidden md:inline" aria-hidden="true">/</span>
+                  {subsystem && (
+                    <>
+                      <span className="text-line-strong" aria-hidden="true">/</span>
+                      <abbr
+                        title={subsystem.name}
+                        className="rounded-sm border border-line bg-surface-muted px-1.5 py-0.5 text-[10px] font-extrabold tracking-wider text-ink no-underline"
+                      >
+                        {subsystem.code}
+                      </abbr>
+                    </>
+                  )}
+                  <span className="text-line-strong hidden sm:inline" aria-hidden="true">/</span>
                   <span className="text-ink font-semibold text-xs truncate max-w-[150px] sm:max-w-xs md:max-w-md hidden sm:inline">
                     {pageName}
                   </span>
@@ -529,38 +375,11 @@ export default function InternalLayout({ children }) {
             </div>
           )}
 
-          <div>
-            <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-ink-muted mb-2 flex items-center justify-between">
-              <span>Modul Operasional</span>
-            </p>
-            <nav className="space-y-1">
-              {menuItems.map((item) => {
-                const Icon = item.icon || BarChart3;
-                const isActive =
-                  location.pathname === item.to ||
-                  (item.to !== "/admin/dashboard" && location.pathname.startsWith(item.to));
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setIsDrawerOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-xs transition-colors duration-fast ${
-                      isActive
-                        ? "bg-accent/10 font-bold text-accent border-l-2 border-accent"
-                        : "text-ink-secondary font-medium hover:text-ink hover:bg-surface-muted"
-                    }`}
-                  >
-                    <Icon
-                      size={16}
-                      aria-hidden="true"
-                      className={isActive ? "text-accent" : "text-ink-muted"}
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
-          </div>
+          <InternalNavGroups
+            groups={menuGroups}
+            location={location}
+            onNavigate={() => setIsDrawerOpen(false)}
+          />
         </div>
 
         <div className="border-t border-line bg-surface-muted/60 p-4 space-y-3">

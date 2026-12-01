@@ -71,6 +71,10 @@ import UserManagement from "./pages/admin/UserManagement";
 import AuditLogs from "./pages/admin/AuditLogs";
 import InternalSopPortal from "./pages/internal/InternalSopPortal";
 import FloatingConciergeWidget from "./components/support/FloatingConciergeWidget";
+import ExecutiveOverview from "./pages/executive/ExecutiveOverview";
+import ExecutiveDrilldown from "./pages/executive/ExecutiveDrilldown";
+import ExecutiveAlerts from "./pages/executive/ExecutiveAlerts";
+import ExecutiveTargets from "./pages/executive/ExecutiveTargets";
 
 import "./styles/globals.css";
 
@@ -85,6 +89,7 @@ export default function App() {
     "/store",
     "/internal/notifications",
     "/internal",
+    "/executive",
   ].some((prefix) => location.pathname.startsWith(prefix));
 
   const isHomeRoute = location.pathname === "/";
@@ -194,6 +199,20 @@ export default function App() {
           {/* INTERNAL DASHBOARDS (WRAPPED IN Clean InternalLayout)      */}
           {/* ======================================================== */}
           <Route element={<InternalLayout />}>
+            {/* Role 7: Owner / Executive — Executive Information System (EIS) */}
+            {[
+              ["/executive", <ExecutiveOverview key="o" />],
+              ["/executive/drilldown", <ExecutiveDrilldown key="d" />],
+              ["/executive/alerts", <ExecutiveAlerts key="a" />],
+              ["/executive/targets", <ExecutiveTargets key="t" />],
+            ].map(([path, page]) => (
+              <Route
+                key={path}
+                path={path}
+                element={<ProtectedRoute roles={["executive", "super_admin"]}>{page}</ProtectedRoute>}
+              />
+            ))}
+
             {/* Role 4: Warehouse Staff (Gudang & Ekspedisi) */}
             <Route
               path="/warehouse"
@@ -586,7 +605,7 @@ export default function App() {
             <Route
               path="/internal/notifications"
               element={
-                <ProtectedRoute roles={["super_admin", "admin", "manager", "finance", "warehouse_staff", "warehouse", "store_staff", "promoter", "staff"]}>
+                <ProtectedRoute roles={["super_admin", "admin", "manager", "finance", "warehouse_staff", "warehouse", "store_staff", "promoter", "staff", "executive"]}>
                   <NotificationsInbox />
                 </ProtectedRoute>
               }
