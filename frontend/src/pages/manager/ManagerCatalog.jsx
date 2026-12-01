@@ -18,6 +18,7 @@ import DataTable from "../../components/ui/DataTable";
 import Drawer from "../../components/ui/Drawer";
 import Modal from "../../components/ui/Modal";
 import PageHeader from "../../components/ui/PageHeader";
+import ProductImage from "../../components/ui/ProductImage";
 import RowActions from "../../components/ui/RowActions";
 
 const DEFAULT_CATEGORIES = [
@@ -58,6 +59,7 @@ export default function ManagerCatalog() {
 
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [productForm, setProductForm] = useState({
     name: "",
     subtitle: "",
@@ -349,6 +351,29 @@ export default function ManagerCatalog() {
     setProductModalOpen(true);
   }
 
+  async function handleUploadProductImage(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await api.post("/uploads", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const uploadedUrl = res.data?.url;
+      if (uploadedUrl) {
+        setProductForm((prev) => ({ ...prev, image_url: uploadedUrl }));
+        toast.success("Foto produk berhasil diunggah");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Gagal mengunggah foto produk");
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
+  }
+
   function handleSaveProduct(e) {
     e.preventDefault();
     setSubmitting(true);
@@ -494,12 +519,24 @@ export default function ManagerCatalog() {
       key: "product",
       label: "Produk",
       render: (r) => (
-        <div className="min-w-[200px]">
-          <p className="font-semibold text-ink">{r.product.name}</p>
-          <p className="text-xs text-ink-muted font-mono">
-            {r.sku} · {r.product.brand}
-            {r.variantName && r.variantName !== "Standard" ? ` · ${r.variantName}` : ""}
-          </p>
+        <div className="flex min-w-[220px] items-center gap-3">
+          <ProductImage
+            src={r.product.image_url}
+            alt={r.product.name}
+            category={r.product.category}
+            brand={r.product.brand}
+            className="h-10 w-10 shrink-0 rounded-sm border border-line"
+            imgClassName="h-full w-full object-contain"
+            iconSize={18}
+            showBrandOnFallback={false}
+          />
+          <div className="min-w-0">
+            <p className="font-semibold text-ink truncate">{r.product.name}</p>
+            <p className="text-xs text-ink-muted font-mono truncate">
+              {r.sku} · {r.product.brand}
+              {r.variantName && r.variantName !== "Standard" ? ` · ${r.variantName}` : ""}
+            </p>
+          </div>
         </div>
       ),
     },
@@ -929,14 +966,46 @@ export default function ManagerCatalog() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="font-medium text-ink-secondary">URL Foto Produk</label>
-              <input
-                type="url"
-                placeholder="https://contoh.com/foto-produk.jpg"
-                value={productForm.image_url}
-                onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
-                className="ot-input mt-1 text-xs"
-              />
+              <label className="font-medium text-ink-secondary block mb-1.5">
+                Foto Produk (JPG, PNG, atau WebP, maks. 5 MB)
+              </label>
+              <div className="flex flex-wrap items-center gap-4 rounded-sm border border-line bg-surface-muted/50 p-3">
+                <ProductImage
+                  src={productForm.image_url}
+                  alt={productForm.name || "Pratinjau foto produk"}
+                  category={productForm.category_id}
+                  brand={productForm.brand_id}
+                  className="h-20 w-20 shrink-0 rounded-sm border border-line"
+                  imgClassName="h-full w-full object-contain"
+                  iconSize={26}
+                  showBrandOnFallback={false}
+                />
+                <div className="flex-1 space-y-2 min-w-[200px]">
+                  <input
+                    type="file"
+                    accept="image/webp,image/png,image/jpeg"
+                    onChange={handleUploadProductImage}
+                    disabled={uploadingImage}
+                    className="block w-full text-xs text-ink file:mr-3 file:rounded-sm file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink hover:file:bg-surface-muted"
+                  />
+                  <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                    <span className="truncate font-mono">
+                      {uploadingImage
+                        ? "Mengunggah foto..."
+                        : productForm.image_url || "Belum ada foto (tampilkan placeholder kategori)"}
+                    </span>
+                    {productForm.image_url && (
+                      <button
+                        type="button"
+                        onClick={() => setProductForm({ ...productForm, image_url: "" })}
+                        className="shrink-0 font-semibold text-status-danger-text hover:underline"
+                      >
+                        Hapus foto
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
 
             {!editingProduct && (

@@ -1,29 +1,26 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Layers, Store } from "lucide-react";
+import { ArrowRight, Store } from "lucide-react";
 import Modal from "../ui/Modal";
-import { formatRupiah, fileUrl } from "../../utils/format";
+import ProductImage from "../ui/ProductImage";
+import { formatRupiah } from "../../utils/format";
 
 function BundleCard({ bundle, onInspect }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const imageSrc = !imgFailed && bundle.image_url ? fileUrl(bundle.image_url) : null;
   const savings = Number(bundle.savings_amount || 0);
   const itemCount = Array.isArray(bundle.items) ? bundle.items.length : 0;
 
   return (
     <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
       <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-muted border-b border-line flex items-center justify-center">
-        {imageSrc ? (
-          <img
-            src={imageSrc}
-            alt={bundle.name}
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <Layers size={34} strokeWidth={1.6} className="text-ink-muted" aria-hidden="true" />
-        )}
+        <ProductImage
+          src={bundle.image_url}
+          alt={bundle.name}
+          category="Paket Rig"
+          brand={bundle.bundle_code}
+          className="h-full w-full"
+          imgClassName="h-full w-full object-cover"
+          iconSize={34}
+        />
         {savings > 0 && (
           <span className="absolute left-3 top-3 rounded-md bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-on tabular-nums">
             Hemat {formatRupiah(savings)}

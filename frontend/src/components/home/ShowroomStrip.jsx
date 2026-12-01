@@ -11,8 +11,6 @@ function getOpeningHours(city = "") {
 function cleanBranchTitle(name = "") {
   return String(name)
     .replace(/^Focalpoint\.pro\s*[—–-]\s*/i, "")
-    .replace(/^Overtone Pro Cinema Store\s*[—–-]\s*/i, "")
-    .replace(/^Overtone Offline Store\s*[—–-]\s*/i, "")
     .trim();
 }
 

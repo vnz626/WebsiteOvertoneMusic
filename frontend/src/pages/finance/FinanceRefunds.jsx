@@ -12,6 +12,7 @@ import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
 import { formatRupiah } from "../../utils/format";
+import { getOrderStatusMeta } from "../../utils/orderStatus";
 import toast from "react-hot-toast";
 
 export default function FinanceRefunds() {
@@ -59,9 +60,11 @@ export default function FinanceRefunds() {
       .post(`/finance/orders/${selectedOrder.id}/refund`, {
         reason: refundReason || "Pengembalian dana pelanggan",
       })
-      .then(() => {
+      .then((res) => {
+        const retNum = selectedOrder.return_request?.return_number;
         setMsg(
-          `Refund pesanan ${selectedOrder.invoice_code} berhasil diproses! Stok instrumen otomatis dipulihkan ke inventaris gudang.`
+          res.data?.message ||
+            `Refund ${retNum || selectedOrder.invoice_code} berhasil dicairkan.`
         );
         setTimeout(() => {
           setRefundModalOpen(false);
@@ -75,23 +78,27 @@ export default function FinanceRefunds() {
   }
 
   const filteredRefunds = refunds.filter((ord) => {
-    const isRefunded = ord.order_status === "refunded";
+    const retStatus = ord.return_request?.status;
+    const isRefunded = retStatus === "refunded" || ord.payment_status === "refunded";
     const matchStatus =
       filterStatus === "all" ||
-      (filterStatus === "pending" && !isRefunded) ||
+      (filterStatus === "pending" && retStatus === "received" && !isRefunded) ||
       (filterStatus === "refunded" && isRefunded);
     const matchSearch =
       !search ||
       ord.invoice_code?.toLowerCase().includes(search.toLowerCase()) ||
+      ord.return_request?.return_number?.toLowerCase().includes(search.toLowerCase()) ||
       ord.buyer_name?.toLowerCase().includes(search.toLowerCase()) ||
       ord.event?.name?.toLowerCase().includes(search.toLowerCase());
     return matchStatus && matchSearch;
   });
 
-  const pendingCount = refunds.filter((r) => r.order_status !== "refunded").length;
+  const pendingCount = refunds.filter(
+    (r) => r.return_request?.status === "received" && r.payment_status !== "refunded"
+  ).length;
   const totalRefundAmount = refunds
-    .filter((r) => r.order_status === "refunded")
-    .reduce((acc, c) => acc + (c.total_price || 0), 0);
+    .filter((r) => r.return_request?.status === "refunded" || r.payment_status === "refunded")
+    .reduce((acc, c) => acc + Number(c.return_request?.refund_amount || c.total_price || 0), 0);
 
   return (
     <div className="space-y-6 pb-6">
@@ -124,7 +131,7 @@ export default function FinanceRefunds() {
           </span>
           <p className="mt-2 font-display text-2xl font-bold text-status-warning">
             {pendingCount}{" "}
-            <span className="text-xs font-normal text-ink-secondary">pesanan</span>
+            <span className="text-xs font-normal text-ink-secondary">klaim</span>
           </p>
         </div>
 
@@ -258,18 +265,16 @@ export default function FinanceRefunds() {
                       {formatRupiah(ord.total_price)}
                     </td>
                     <td className="px-4 py-3.5 text-center">
-                      {ord.order_status === "refunded" ? (
-                        <Badge variant="danger">Refunded</Badge>
+                      {ord.return_request?.status === "refunded" || ord.payment_status === "refunded" ? (
+                        <Badge tone="danger">Refunded</Badge>
                       ) : ord.return_request?.status === "received" ? (
-                        <Badge variant="accent">Fisik Diterima Gudang</Badge>
-                      ) : ord.return_request?.status === "approved" ? (
-                        <Badge variant="info">Retur Disetujui Toko</Badge>
+                        <Badge tone="warning">Siap Refund (Diterima Gudang)</Badge>
                       ) : (
-                        <Badge variant="success">Lunas (Paid)</Badge>
+                        <Badge tone={getOrderStatusMeta(ord).tone}>{getOrderStatusMeta(ord).label}</Badge>
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-right">
-                      {ord.order_status !== "refunded" ? (
+                      {ord.return_request?.status === "received" && ord.payment_status !== "refunded" ? (
                         <Button
                           type="button"
                           variant="danger"
@@ -349,8 +354,9 @@ export default function FinanceRefunds() {
                 aria-hidden="true"
               />
               <span>
-                Memproses refund akan otomatis mengembalikan kuota unit instrumen
-                musik terkait ke stok gudang inventaris secara instan.
+                Dana dicairkan untuk klaim retur{" "}
+                <strong>{selectedOrder.return_request?.return_number}</strong> yang
+                fisik unitnya telah diverifikasi dan diterima di gudang.
               </span>
             </div>
 

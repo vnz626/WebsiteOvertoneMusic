@@ -7,44 +7,53 @@ Endpoint:
   POST /api/mis/sync                       – trigger full sync manual (admin only)
 """
 
-from datetime import date
-
-from flask import Blueprint, jsonify, request
-
 from collections import defaultdict
-from datetime import date, datetime
 
 from flask import Blueprint, jsonify, request
+from sqlalchemy import func
 
+from ..constants import normalize_fulfillment_method
 from ..extensions import db
 from ..models.models import (
     TPSOrder,
     TPSProduct,
-    TPSProductVariant,
     TPSStoreBranch,
     TPSCustomer,
 )
 from ..models.mis_models import (
     MisDashboardSummary,
-    MisProductPerformance,
-    MisRevenueSummary,
-    MisSalesSummary,
 )
 from ..security import ROLE_FINANCE, ROLE_MANAGER, ROLE_SUPER_ADMIN, roles_required
-from .. import mis_service
 
 mis_dashboard_bp = Blueprint("mis_dashboard", __name__)
 
 
-def _compute_executive_metrics():
-    """Menghitung metrik real-time ritel eksekutif langsung dari transaksi TPS."""
-    paid_orders = TPSOrder.query.filter(
-        TPSOrder.payment_status.in_(["paid", "completed"]),
-        TPSOrder.order_status != "cancelled"
-    ).all()
+def _resolve_unit_cost(o) -> int:
+    """Samakan rumus HPP dengan Finance & ETL EIS."""
+    if o.bundle_id and o.bundle:
+        return int(o.bundle.total_cogs or 0)
+    if o.variant:
+        return int(o.variant.cost_price or 0)
+    if o.product and o.product.variants:
+        first_var = min(o.product.variants, key=lambda v: v.id)
+        return int(first_var.cost_price or 0)
+    return 0
 
-    total_gross = sum(o.total_price for o in paid_orders)
-    total_units = sum(o.quantity for o in paid_orders)
+
+def _compute_executive_metrics(period: str = ""):
+    """Menghitung metrik real-time ritel langsung dari transaksi TPS (identik dengan Finance & EIS)."""
+    query = TPSOrder.query.filter(
+        TPSOrder.payment_status == "paid",
+        TPSOrder.order_status != "cancelled",
+    )
+    if period:
+        query = query.filter(func.date_format(func.coalesce(TPSOrder.paid_at, TPSOrder.created_at), "%Y-%m") == period)
+
+    paid_orders = query.all()
+
+    total_gross = sum(int(o.total_price or 0) - int(o.shipping_cost or 0) for o in paid_orders)
+    total_shipping_revenue = sum(int(o.shipping_cost or 0) for o in paid_orders)
+    total_units = sum(int(o.quantity or 0) for o in paid_orders)
     total_orders = len(paid_orders)
 
     total_cogs = 0
@@ -114,42 +123,31 @@ def _compute_executive_metrics():
             }
 
     for o in paid_orders:
-        unit_cost = 0
-        if o.variant and o.variant.cost_price:
-            unit_cost = o.variant.cost_price
-        elif o.product:
-            unit_cost = int(round(o.product.price * 0.70))
-        
-        order_cogs = unit_cost * o.quantity
+        order_rev = int(o.total_price or 0) - int(o.shipping_cost or 0)
+        unit_cost = _resolve_unit_cost(o)
+        order_cogs = unit_cost * int(o.quantity or 0)
         total_cogs += order_cogs
 
-        # Channel mapping
-        mth = o.fulfillment_method or "delivery"
-        if mth in ["in_store_pos", "pos", "walk_in"]:
-            ch_key = "in_store_pos"
-        elif mth in ["pickup", "click_and_collect"]:
-            ch_key = "pickup"
-        else:
-            ch_key = "delivery"
+        ch_key = normalize_fulfillment_method(o.fulfillment_method)
 
-        channel_data[ch_key]["revenue"] += o.total_price
+        channel_data[ch_key]["revenue"] += order_rev
         channel_data[ch_key]["orders"] += 1
-        channel_data[ch_key]["units"] += o.quantity
+        channel_data[ch_key]["units"] += int(o.quantity or 0)
         channel_data[ch_key]["cogs"] += order_cogs
 
         # Branch mapping
         b_id = o.pickup_branch_id
-        if b_id and b_id in branch_map:
+        if b_id and b_id in branch_map and ch_key != "delivery":
             b_info = branch_map[b_id]
             if ch_key == "in_store_pos":
-                b_info["pos_revenue"] += o.total_price
+                b_info["pos_revenue"] += order_rev
                 b_info["pos_orders"] += 1
             else:
-                b_info["pickup_revenue"] += o.total_price
+                b_info["pickup_revenue"] += order_rev
                 b_info["pickup_orders"] += 1
-            b_info["total_revenue"] += o.total_price
+            b_info["total_revenue"] += order_rev
             b_info["total_orders"] += 1
-            b_info["total_units"] += o.quantity
+            b_info["total_units"] += int(o.quantity or 0)
             b_info["cogs"] += order_cogs
 
         # Product breakdown
@@ -159,13 +157,13 @@ def _compute_executive_metrics():
             prod_stats[pid]["product_name"] = o.product.name
             prod_stats[pid]["brand_name"] = o.product.brand.name if o.product.brand else "Focalpoint"
             prod_stats[pid]["category"] = o.product.category or "Gear"
-            prod_stats[pid]["units_sold"] += o.quantity
-            prod_stats[pid]["gross_revenue"] += o.total_price
+            prod_stats[pid]["units_sold"] += int(o.quantity or 0)
+            prod_stats[pid]["gross_revenue"] += order_rev
             prod_stats[pid]["cogs"] += order_cogs
-            prod_stats[pid]["current_stock"] = sum(v.stock for v in o.product.variants) if o.product.variants else 10
+            prod_stats[pid]["current_stock"] = sum(v.stock for v in o.product.variants) if o.product.variants else 0
 
-            cat_stats[o.product.category or "Other"]["revenue"] += o.total_price
-            cat_stats[o.product.category or "Other"]["units"] += o.quantity
+            cat_stats[o.product.category or "Other"]["revenue"] += order_rev
+            cat_stats[o.product.category or "Other"]["units"] += int(o.quantity or 0)
 
     total_net = total_gross - total_cogs
     gross_margin_pct = round((total_net / total_gross * 100), 1) if total_gross > 0 else 0.0
@@ -232,8 +230,10 @@ def _compute_executive_metrics():
     total_products = TPSProduct.query.filter_by(status="published").count()
 
     return {
+        "period": period or "all",
         "total_gross_revenue": total_gross,
         "total_revenue": total_gross,
+        "total_shipping_revenue": total_shipping_revenue,
         "total_cogs": total_cogs,
         "total_net_revenue": total_net,
         "gross_profit": total_net,
@@ -256,8 +256,9 @@ def _compute_executive_metrics():
 @mis_dashboard_bp.get("/summary")
 @roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER, ROLE_FINANCE)
 def get_summary():
-    """Ambil snapshot KPI terbaru untuk Executive Retail Dashboard."""
-    metrics = _compute_executive_metrics()
+    """Ambil snapshot KPI terbaru untuk Dashboard MIS."""
+    period = (request.args.get("period") or "").strip()
+    metrics = _compute_executive_metrics(period=period)
     return jsonify({"data": metrics})
 
 

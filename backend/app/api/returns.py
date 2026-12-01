@@ -31,6 +31,7 @@ from ..security import (
 )
 from ..audit import log_action
 from ..notifications import notify, notify_role
+from ..services.inventory_service import apply_stock_movement
 from ..services.outbox_service import trigger_order_notifications
 
 returns_bp = Blueprint("returns", __name__)
@@ -385,24 +386,16 @@ def receive_return(return_id):
     order = return_req.order
     # Kembalikan stok unit ke inventaris kartu stok jika ada varian
     if order and order.variant:
-        variant = order.variant
-        stock_before = variant.stock
-        variant.stock += order.quantity
-        stock_after = variant.stock
-
-        inv_log = TPSInventoryLog(
-            variant_id=variant.id,
+        apply_stock_movement(
+            variant_id=order.variant.id,
+            qty_delta=order.quantity,
+            movement_type="return_restock",
+            reference_code=return_req.return_number,
             branch_id=order.pickup_branch_id or (order.product.branch_id if order.product else None),
-            change_type="return_restock",
-            quantity_change=order.quantity,
-            stock_before=stock_before,
-            stock_after=stock_after,
+            operator=user,
             serial_number=serial_number,
-            reference_id=return_req.return_number,
-            notes=f"Retur fisik diterima ({return_req.return_number}). Catatan: {received_note}",
-            logged_by=user.id
+            note=f"Retur fisik diterima ({return_req.return_number}). Catatan: {received_note}",
         )
-        db.session.add(inv_log)
 
     db.session.commit()
 

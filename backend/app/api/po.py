@@ -23,6 +23,7 @@ from ..security import (
 from ..serializers import purchase_order_to_dict
 from ..audit import log_action
 from ..notifications import notify_po_pending_approval, notify_role
+from ..services.inventory_service import apply_stock_movement
 
 po_bp = Blueprint("po", __name__)
 
@@ -262,58 +263,30 @@ def receive_po(po_id):
     po.status = "received"
     po.received_by = user.id
 
-    # Tambahkan stok ke varian jika ada
+    # Tambahkan stok ke varian melalui layanan stok atomik
     if po.variant:
-        stock_before = po.variant.stock
-        po.variant.stock += po.quantity
         if po.unit_cost > 0:
             po.variant.cost_price = po.unit_cost
-
-        # Catat mutasi di tps_inventory_logs
+        sn_summary = None
         if serial_numbers and isinstance(serial_numbers, list):
-            for sn in serial_numbers[:po.quantity]:
-                db.session.add(TPSInventoryLog(
-                    variant_id=po.variant.id,
-                    branch_id=po.destination_branch_id,
-                    change_type="po_received",
-                    quantity_change=1,
-                    stock_before=stock_before,
-                    stock_after=stock_before + 1,
-                    serial_number=str(sn).strip(),
-                    reference_id=po.po_number,
-                    notes=notes,
-                    logged_by=user.id,
-                ))
-            remaining = po.quantity - len(serial_numbers)
-            if remaining > 0:
-                db.session.add(TPSInventoryLog(
-                    variant_id=po.variant.id,
-                    branch_id=po.destination_branch_id,
-                    change_type="po_received",
-                    quantity_change=remaining,
-                    stock_before=stock_before,
-                    stock_after=po.variant.stock,
-                    serial_number=f"BATCH-{po.po_number}",
-                    reference_id=po.po_number,
-                    notes=notes,
-                    logged_by=user.id,
-                ))
-        else:
-            db.session.add(TPSInventoryLog(
-                variant_id=po.variant.id,
-                branch_id=po.destination_branch_id,
-                change_type="po_received",
-                quantity_change=po.quantity,
-                stock_before=stock_before,
-                stock_after=po.variant.stock,
-                serial_number=f"BATCH-{po.po_number}",
-                reference_id=po.po_number,
-                notes=notes,
-                logged_by=user.id,
-            ))
+            clean_sns = [str(sn).strip() for sn in serial_numbers if str(sn).strip()]
+            sn_summary = ", ".join(clean_sns[:po.quantity]) if clean_sns else None
+        if not sn_summary:
+            sn_summary = f"BATCH-{po.po_number}"
+
+        apply_stock_movement(
+            variant_id=po.variant.id,
+            qty_delta=po.quantity,
+            movement_type="po_receive",
+            reference_code=po.po_number,
+            branch_id=po.destination_branch_id,
+            operator=user,
+            serial_number=sn_summary,
+            note=notes,
+        )
 
     db.session.commit()
     return jsonify({
-        "message": f"Penerimaan {po.quantity} unit instrumen untuk PO {po.po_number} berhasil. Stok telah bertambah!",
+        "message": f"Penerimaan {po.quantity} unit untuk PO {po.po_number} berhasil. Stok telah bertambah.",
         "data": purchase_order_to_dict(po),
     })

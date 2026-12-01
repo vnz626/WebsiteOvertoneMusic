@@ -17,6 +17,7 @@ import {
 import api from "../../api";
 import { fileUrl, formatRupiah } from "../../utils/format";
 import { ProductCard } from "./Home";
+import ProductImage from "../../components/ui/ProductImage";
 import Skeleton from "../../components/ui/Skeleton";
 
 const OFFICIAL_CINEMA_CATEGORIES = [
@@ -616,16 +617,15 @@ export default function Catalog() {
                     >
                       <div>
                         <div className="relative aspect-[16/10] bg-black/40 overflow-hidden mb-3 border border-white/15 rounded-xl flex items-center justify-center">
-                          {bundle.image_url ? (
-                            <img
-                              src={fileUrl(bundle.image_url)}
-                              alt={`Paket rig ${bundle.name}`}
-                              loading="lazy"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Layers size={32} className="text-white/50" aria-hidden="true" />
-                          )}
+                          <ProductImage
+                            src={bundle.image_url}
+                            alt={`Paket rig ${bundle.name}`}
+                            category="Paket Rig"
+                            brand={bundle.bundle_code}
+                            className="h-full w-full !bg-transparent"
+                            imgClassName="w-full h-full object-cover"
+                            iconSize={32}
+                          />
                           {bundle.savings_amount > 0 && (
                             <span className="absolute top-2 right-2 bg-[#E8622C] text-white text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">
                               Hemat {formatRupiah(bundle.savings_amount)}
@@ -889,16 +889,15 @@ export default function Catalog() {
                       className="group fp-glass-card !p-4 sm:!p-5 flex flex-col sm:flex-row gap-5 items-center cursor-pointer"
                     >
                       <div className="h-28 w-28 aspect-square shrink-0 fp-glass-stage p-2 flex items-center justify-center overflow-hidden">
-                        {p.image_url ? (
-                          <img
-                            src={fileUrl(p.image_url)}
-                            alt={`Foto ${p.name} oleh ${brandName}`}
-                            loading="lazy"
-                            className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                          />
-                        ) : (
-                          <Package size={32} className="text-[#3A4A63]" aria-hidden="true" />
-                        )}
+                        <ProductImage
+                          src={p.image_url}
+                          alt={`Foto ${p.name} oleh ${brandName}`}
+                          category={p.category || p.instrument_type}
+                          brand={brandName}
+                          className="h-full w-full rounded-lg"
+                          imgClassName="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                          iconSize={32}
+                        />
                       </div>
 
                       <div className="flex-1 min-w-0">

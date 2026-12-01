@@ -18,6 +18,7 @@ import DataTable from "../../components/ui/DataTable";
 import Drawer from "../../components/ui/Drawer";
 import Modal from "../../components/ui/Modal";
 import PageHeader from "../../components/ui/PageHeader";
+import ProductImage from "../../components/ui/ProductImage";
 import RowActions from "../../components/ui/RowActions";
 
 export default function ManagerBundles() {
@@ -539,14 +540,56 @@ export default function ManagerBundles() {
           </div>
 
           <div>
-            <label className="mb-1 block font-bold text-ink">URL Foto Paket (Opsional)</label>
-            <input
-              type="text"
-              placeholder="https://contoh.com/foto-paket.jpg"
-              value={formData.image_url}
-              onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-              className="ot-input text-xs"
-            />
+            <label className="mb-1.5 block font-bold text-ink">
+              Foto Paket (Opsional, JPG/PNG/WebP)
+            </label>
+            <div className="flex flex-wrap items-center gap-3 rounded-sm border border-line bg-surface-muted/50 p-3">
+              <ProductImage
+                src={formData.image_url}
+                alt={formData.name || "Pratinjau paket"}
+                category="Paket Rig"
+                brand={formData.bundle_code}
+                className="h-14 w-20 shrink-0 rounded-sm border border-line"
+                imgClassName="h-full w-full object-cover"
+                iconSize={20}
+                showBrandOnFallback={false}
+              />
+              <div className="flex-1 space-y-1.5 min-w-[180px]">
+                <input
+                  type="file"
+                  accept="image/webp,image/png,image/jpeg"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const fd = new FormData();
+                      fd.append("file", file);
+                      const res = await api.post("/uploads", fd, {
+                        headers: { "Content-Type": "multipart/form-data" },
+                      });
+                      if (res.data?.url) {
+                        setFormData((prev) => ({ ...prev, image_url: res.data.url }));
+                        toast.success("Foto paket diunggah");
+                      }
+                    } catch (err) {
+                      toast.error(err.response?.data?.message || "Gagal mengunggah foto");
+                    } finally {
+                      e.target.value = "";
+                    }
+                  }}
+                  className="block w-full text-xs text-ink file:mr-3 file:rounded-sm file:border file:border-line file:bg-surface file:px-3 file:py-1 file:text-xs file:font-semibold file:text-ink"
+                />
+                {formData.image_url && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, image_url: "" })}
+                    className="text-xs font-semibold text-status-danger-text hover:underline"
+                  >
+                    Hapus foto
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="rounded-sm border border-line bg-surface-muted/50 p-4 space-y-3">

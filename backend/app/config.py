@@ -55,7 +55,7 @@ class Config:
     ]
 
     # --- Upload dokumen (fitur #4): bukti bayar, poster event ---
-    UPLOAD_DIR = os.environ.get("UPLOAD_DIR", os.path.join(BASE_DIR, "uploads"))
+    UPLOAD_DIR = os.environ.get("UPLOAD_DIR") or os.path.join(BASE_DIR, "uploads")
 
     # --- Email otomatis (fitur #5) ---
     # Default MAIL_SUPPRESS_SEND=True -> email hanya ditulis ke log server,

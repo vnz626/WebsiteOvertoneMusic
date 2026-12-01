@@ -112,7 +112,7 @@ export default function StoreClickAndCollect() {
               <span>Verifikasi Kode Ambil Pelanggan</span>
             </h2>
             <p className="mt-1 text-xs text-ink-secondary">
-              Minta pelanggan menunjukkan kode pengambilan (misal: SWL-PICKUP-XXXX) atau nomor Invoice.
+              Minta pelanggan menunjukkan kode pengambilan (misal: PICKUP-XXXXXXXX) atau nomor Invoice.
             </p>
 
             <form onSubmit={handleVerify} className="mt-4 flex flex-col gap-3 sm:flex-row">

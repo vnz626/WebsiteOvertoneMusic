@@ -1,5 +1,5 @@
 /**
- * MIS KPI Summary Card – Kartu KPI Executive Dashboard Editorial Minimalist Overtone.
+ * MIS KPI Summary Card – Kartu KPI Dashboard MIS Focalpoint.pro.
  */
 import { TrendingDown, TrendingUp } from "lucide-react";
 

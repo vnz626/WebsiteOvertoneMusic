@@ -72,6 +72,29 @@ def variant_to_dict(v):
     }
 
 
+import re
+
+
+def parse_specifications(raw_specs: str | None) -> list[dict]:
+    """Ubah string spesifikasi bertitik koma / baris baru menjadi [{label, value}]."""
+    if not raw_specs:
+        return []
+    segments = []
+    for chunk in str(raw_specs).replace("\n", ";").split(";"):
+        part = chunk.strip()
+        if not part:
+            continue
+        m = re.match(r"^([^:]{2,45}):\s+(.+)$", part)
+        if m:
+            lbl_clean = m.group(1).strip()
+            val_clean = m.group(2).strip()
+            if lbl_clean and val_clean:
+                segments.append({"label": lbl_clean, "value": val_clean})
+                continue
+        segments.append({"label": None, "value": part})
+    return segments
+
+
 def product_to_dict(p, detail=False, rating_info=None):
     if not p:
         return None
@@ -172,10 +195,12 @@ def product_to_dict(p, detail=False, rating_info=None):
                 data["reviews"] = []
 
     if detail:
+        raw_specs = getattr(p, "specifications", None)
         data.update(
             {
                 "description": p.description,
-                "specifications": getattr(p, "specifications", None),
+                "specifications": raw_specs,
+                "specs_list": parse_specifications(raw_specs),
                 "created_by": p.created_by,
                 "created_at": p.created_at.isoformat() if p.created_at else None,
             }

@@ -22,6 +22,7 @@ from app.models.models import (
     KMSArticle,
     KMSFaq,
     OASAnnouncement,
+    OASStaff,
     OASSystemSetting,
     TPSCustomer,
     TPSOrder,
@@ -124,24 +125,53 @@ def clean_branch_name(value):
     return clean_text(value)
 
 
+def _migrate_email(value: str | None) -> str | None:
+    if not value:
+        return value
+    s = value.strip()
+    for suffix in ("@guest.overtone.id", "@overtone.id"):
+        if s.lower().endswith(suffix):
+            local = s[: -len(suffix)]
+            new_suffix = "@guest.focalpoint.pro" if "guest" in suffix else "@focalpoint.pro"
+            return f"{local}{new_suffix}"
+    return value
+
+
 def run_cleanup(dry_run=False):
     app = create_app()
     planned = []
 
     with app.app_context():
-        # 1. tps__customers.name
+        # 0. oas__staff.email (@overtone.id -> @focalpoint.pro, username tetap)
+        for st in OASStaff.query.order_by(OASStaff.id.asc()).all():
+            new_email = _migrate_email(st.email)
+            if new_email != st.email:
+                planned.append(("oas__staff", st.id, "email", st.email, new_email))
+                st.email = new_email
+
+        # 1. tps__customers.name & email
         for c in TPSCustomer.query.order_by(TPSCustomer.id.asc()).all():
             new_name = NAME_MAP.get(c.name) or clean_text(c.name)
             if new_name != c.name:
                 planned.append(("tps__customers", c.id, "name", c.name, new_name))
                 c.name = new_name
 
-        # 2. tps__orders.buyer_name & payment_method (invoice_code lama TIDAK diubah)
+            new_email = _migrate_email(c.email)
+            if new_email != c.email:
+                planned.append(("tps__customers", c.id, "email", c.email, new_email))
+                c.email = new_email
+
+        # 2. tps__orders.buyer_name, buyer_email & payment_method (invoice_code lama TIDAK diubah)
         for o in TPSOrder.query.order_by(TPSOrder.id.asc()).all():
             new_buyer = NAME_MAP.get(o.buyer_name) or clean_text(o.buyer_name)
             if new_buyer != o.buyer_name:
                 planned.append(("tps__orders", o.id, "buyer_name", o.buyer_name, new_buyer))
                 o.buyer_name = new_buyer
+
+            new_b_email = _migrate_email(o.buyer_email)
+            if new_b_email != o.buyer_email:
+                planned.append(("tps__orders", o.id, "buyer_email", o.buyer_email, new_b_email))
+                o.buyer_email = new_b_email
 
             new_pm = clean_text(o.payment_method)
             if new_pm != o.payment_method:

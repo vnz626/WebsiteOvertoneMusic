@@ -35,6 +35,7 @@ from ..security import (
     parse_identity,
 )
 from ..serializers import product_to_dict, order_to_dict
+from ..services.inventory_service import InsufficientStock, apply_stock_movement
 from ..services.outbox_service import trigger_order_notifications
 from ..audit import log_action
 
@@ -101,7 +102,7 @@ def get_pickup_orders():
     branch_id = request.args.get("branch_id") or request.args.get("venue_id")
     status = request.args.get("status")
 
-    query = TPSOrder.query.filter_by(fulfillment_method="click_and_collect")
+    query = TPSOrder.query.filter(TPSOrder.fulfillment_method.in_(["pickup", "click_and_collect"]))
     if branch_id:
         query = query.filter_by(pickup_branch_id=int(branch_id))
     if status:
@@ -131,7 +132,7 @@ def verify_pickup_code():
     if not order:
         return jsonify({"message": "Pesanan tidak ditemukan dengan kode tersebut", "valid": False}), 404
 
-    if order.fulfillment_method != "click_and_collect":
+    if order.fulfillment_method not in ("pickup", "click_and_collect"):
         return jsonify({
             "message": "Pesanan ini menggunakan metode pengiriman ekspedisi (Delivery), bukan Click & Collect.",
             "data": order_to_dict(order),
@@ -467,7 +468,7 @@ def pos_checkout():
     data = request.get_json(silent=True) or {}
     branch_id = data.get("branch_id")
     customer_name = (data.get("customer_name") or "Walk-In Guest").strip()
-    customer_email = (data.get("customer_email") or "walkin@guest.overtone.id").strip()
+    customer_email = (data.get("customer_email") or "walkin@guest.focalpoint.pro").strip()
     customer_phone = (data.get("customer_phone") or "081200000000").strip()
     payment_method = data.get("payment_method") or "QRIS"
     cash_tendered = float(data.get("cash_tendered") or 0)
@@ -487,132 +488,114 @@ def pos_checkout():
     created_orders = []
     total_transaction_amount = 0
 
-    for it in items:
-        qty = int(it.get("quantity") or 1)
-        bundle_id = it.get("bundle_id")
-        variant_id = it.get("variant_id")
-        unit_price = int(it.get("unit_price") or 0)
+    try:
+        for it in items:
+            qty = int(it.get("quantity") or 1)
+            if qty < 1:
+                raise ValueError("Jumlah unit minimal 1")
+            bundle_id = it.get("bundle_id")
+            variant_id = it.get("variant_id")
+            unit_price = int(it.get("unit_price") or 0)
 
-        if bundle_id:
-            bundle = TPSBundle.query.get(bundle_id)
-            if not bundle:
-                return jsonify({"message": f"Bundle ID {bundle_id} tidak ditemukan"}), 404
+            if bundle_id:
+                bundle = TPSBundle.query.get(bundle_id)
+                if not bundle:
+                    db.session.rollback()
+                    return jsonify({"message": f"Bundle ID {bundle_id} tidak ditemukan"}), 404
 
-            price = bundle.bundle_price if unit_price <= 0 else unit_price
-            subtotal = price * qty
-            total_transaction_amount += subtotal
+                price = bundle.bundle_price if unit_price <= 0 else unit_price
+                subtotal = price * qty
+                total_transaction_amount += subtotal
 
-            # Dapatkan varian representasi pertama untuk relasi produk di order
-            first_b_item = bundle.items.first()
-            first_var = first_b_item.variant if first_b_item else None
-            first_prod_id = first_var.product_id if first_var else None
+                first_b_item = bundle.items.first()
+                first_var = first_b_item.variant if first_b_item else None
+                first_prod_id = first_var.product_id if first_var else None
 
-            order = TPSOrder(
-                invoice_code=invoice_code if len(items) == 1 else f"{invoice_code}-{bundle.bundle_code}",
-                customer_id=None,
-                product_id=first_prod_id,
-                variant_id=first_var.id if first_var else None,
-                bundle_id=bundle.id,
-                quantity=qty,
-                unit_price=price,
-                total_price=subtotal,
-                fulfillment_method="in_store_pos",
-                pickup_branch_id=branch.id,
-                payment_method=payment_method,
-                payment_status="paid",
-                order_status="completed",
-                buyer_name=customer_name,
-                buyer_email=customer_email,
-                buyer_phone=customer_phone,
-                handled_by_staff_id=user.id if user else None,
-                paid_at=now,
-            )
-            db.session.add(order)
-            created_orders.append(order)
-
-            # Potong stok seluruh varian SKU penyusun bundle di cabang dan master varian!
-            for b_comp in bundle.items.all():
-                comp_qty = b_comp.qty * qty
-                v = b_comp.variant
-
-                # Potong stok varian global
-                stock_before = v.stock
-                v.stock = max(0, v.stock - comp_qty)
-                stock_after = v.stock
-
-                # Potong branch stock
-                b_stock = TPSBranchStock.query.filter_by(variant_id=v.id, branch_id=branch.id).first()
-                if b_stock:
-                    b_stock.quantity = max(0, b_stock.quantity - comp_qty)
-
-                # Log mutasi pos_sale_out
-                inv_log = TPSInventoryLog(
-                    variant_id=v.id,
-                    branch_id=branch.id,
-                    change_type="pos_sale_out",
-                    quantity_change=-comp_qty,
-                    stock_before=stock_before,
-                    stock_after=stock_after,
-                    reference_id=order.invoice_code,
-                    notes=f"Penjualan Kasir POS Showroom {branch.name} - Paket Bundle '{bundle.name}'",
-                    logged_by=user.id if user else None,
+                order = TPSOrder(
+                    invoice_code=invoice_code if len(items) == 1 else f"{invoice_code}-{bundle.bundle_code}",
+                    customer_id=None,
+                    product_id=first_prod_id,
+                    variant_id=first_var.id if first_var else None,
+                    bundle_id=bundle.id,
+                    quantity=qty,
+                    unit_price=price,
+                    total_price=subtotal,
+                    fulfillment_method="in_store_pos",
+                    pickup_branch_id=branch.id,
+                    payment_method=payment_method,
+                    payment_status="paid",
+                    order_status="completed",
+                    buyer_name=customer_name,
+                    buyer_email=customer_email,
+                    buyer_phone=customer_phone,
+                    handled_by_staff_id=user.id if user else None,
+                    paid_at=now,
                 )
-                db.session.add(inv_log)
+                db.session.add(order)
+                db.session.flush()
+                created_orders.append(order)
 
-        elif variant_id:
-            var = TPSProductVariant.query.get(variant_id)
-            if not var:
-                return jsonify({"message": f"Varian SKU {variant_id} tidak ditemukan"}), 404
+                for b_comp in bundle.items.all():
+                    comp_qty = b_comp.qty * qty
+                    apply_stock_movement(
+                        variant_id=b_comp.variant_id,
+                        qty_delta=-comp_qty,
+                        movement_type="sale_bundle",
+                        reference_code=order.invoice_code,
+                        branch_id=branch.id,
+                        operator=user,
+                        note=f"Penjualan Kasir POS Showroom {branch.name} - Paket Bundle '{bundle.name}'",
+                    )
 
-            price = var.price if unit_price <= 0 else unit_price
-            subtotal = price * qty
-            total_transaction_amount += subtotal
+            elif variant_id:
+                var = TPSProductVariant.query.get(variant_id)
+                if not var:
+                    db.session.rollback()
+                    return jsonify({"message": f"Varian SKU {variant_id} tidak ditemukan"}), 404
 
-            order = TPSOrder(
-                invoice_code=invoice_code if len(items) == 1 else f"{invoice_code}-{var.sku_code}",
-                customer_id=None,
-                product_id=var.product_id,
-                variant_id=var.id,
-                bundle_id=None,
-                quantity=qty,
-                unit_price=price,
-                total_price=subtotal,
-                fulfillment_method="in_store_pos",
-                pickup_branch_id=branch.id,
-                payment_method=payment_method,
-                payment_status="paid",
-                order_status="completed",
-                buyer_name=customer_name,
-                buyer_email=customer_email,
-                buyer_phone=customer_phone,
-                handled_by_staff_id=user.id if user else None,
-                paid_at=now,
-            )
-            db.session.add(order)
-            created_orders.append(order)
+                price = var.price if unit_price <= 0 else unit_price
+                subtotal = price * qty
+                total_transaction_amount += subtotal
 
-            # Potong stok fisik varian & cabang
-            stock_before = var.stock
-            var.stock = max(0, var.stock - qty)
-            stock_after = var.stock
+                order = TPSOrder(
+                    invoice_code=invoice_code if len(items) == 1 else f"{invoice_code}-{var.sku_code}",
+                    customer_id=None,
+                    product_id=var.product_id,
+                    variant_id=var.id,
+                    bundle_id=None,
+                    quantity=qty,
+                    unit_price=price,
+                    total_price=subtotal,
+                    fulfillment_method="in_store_pos",
+                    pickup_branch_id=branch.id,
+                    payment_method=payment_method,
+                    payment_status="paid",
+                    order_status="completed",
+                    buyer_name=customer_name,
+                    buyer_email=customer_email,
+                    buyer_phone=customer_phone,
+                    handled_by_staff_id=user.id if user else None,
+                    paid_at=now,
+                )
+                db.session.add(order)
+                db.session.flush()
+                created_orders.append(order)
 
-            b_stock = TPSBranchStock.query.filter_by(variant_id=var.id, branch_id=branch.id).first()
-            if b_stock:
-                b_stock.quantity = max(0, b_stock.quantity - qty)
-
-            # Catat mutasi pos_sale_out
-            inv_log = TPSInventoryLog(
-                variant_id=var.id,
-                branch_id=branch.id,
-                change_type="pos_sale_out",
-                quantity_change=-qty,
-                stock_before=stock_before,
-                stock_after=stock_after,
-                reference_id=order.invoice_code,
-                notes=f"Penjualan Kasir POS Showroom {branch.name} ({var.sku_code})",
-                logged_by=user.id if user else None,
-            )
-            db.session.add(inv_log)
+                apply_stock_movement(
+                    variant_id=var.id,
+                    qty_delta=-qty,
+                    movement_type="sale_pos",
+                    reference_code=order.invoice_code,
+                    branch_id=branch.id,
+                    operator=user,
+                    note=f"Penjualan Kasir POS Showroom {branch.name} ({var.sku_code})",
+                )
+    except InsufficientStock as exc:
+        db.session.rollback()
+        return jsonify({"message": str(exc)}), 400
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"message": str(exc)}), 400
 
     db.session.commit()
 

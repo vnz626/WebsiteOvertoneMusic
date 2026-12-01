@@ -9,14 +9,16 @@ import api from "../../api";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import EmptyState from "../../components/ui/EmptyState";
+import ProductImage from "../../components/ui/ProductImage";
 import { SkeletonGrid } from "../../components/ui/Skeleton";
-import { errorMessage, fileUrl, formatDate, formatRupiah } from "../../utils/format";
+import { errorMessage, formatDate, formatRupiah } from "../../utils/format";
+import { getOrderStatusMeta, normalizeFulfillmentMethod } from "../../utils/orderStatus";
 import { printInvoice } from "../../utils/printInvoice";
 
 export default function MyOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filterMethod, setFilterMethod] = useState("all"); // 'all' | 'delivery' | 'click_and_collect'
+  const [filterMethod, setFilterMethod] = useState("all"); // 'all' | 'delivery' | 'pickup'
   const [payingCode, setPayingCode] = useState(null);
   const navigate = useNavigate();
 
@@ -51,8 +53,9 @@ export default function MyOrders() {
   }
 
   const filteredOrders = orders.filter((o) => {
-    if (filterMethod === "delivery") return o.fulfillment_method === "delivery";
-    if (filterMethod === "click_and_collect") return o.fulfillment_method === "click_and_collect";
+    const norm = normalizeFulfillmentMethod(o.fulfillment_method);
+    if (filterMethod === "delivery") return norm === "delivery";
+    if (filterMethod === "pickup") return norm === "pickup";
     return true;
   });
 
@@ -114,20 +117,20 @@ export default function MyOrders() {
                 : "bg-white/70 border border-white/80 text-[#3A4A63] hover:bg-white hover:text-[#0F1B2D]"
             }`}
           >
-            <Truck size={14} aria-hidden="true" /> Dikirim Ekspedisi ({orders.filter(o => o.fulfillment_method === "delivery").length})
+            <Truck size={14} aria-hidden="true" /> Dikirim Ekspedisi ({orders.filter(o => normalizeFulfillmentMethod(o.fulfillment_method) === "delivery").length})
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={filterMethod === "click_and_collect"}
-            onClick={() => setFilterMethod("click_and_collect")}
+            aria-selected={filterMethod === "pickup"}
+            onClick={() => setFilterMethod("pickup")}
             className={`rounded-full px-4 py-2 text-xs font-bold transition-all flex items-center gap-1.5 tabular-nums cursor-pointer ${
-              filterMethod === "click_and_collect"
+              filterMethod === "pickup"
                 ? "bg-[#0F1B2D] text-white shadow-xs"
                 : "bg-white/70 border border-white/80 text-[#3A4A63] hover:bg-white hover:text-[#0F1B2D]"
             }`}
           >
-            <Store size={14} aria-hidden="true" /> Showroom Pickup ({orders.filter(o => o.fulfillment_method === "click_and_collect").length})
+            <Store size={14} aria-hidden="true" /> Showroom Pickup ({orders.filter(o => normalizeFulfillmentMethod(o.fulfillment_method) === "pickup").length})
           </button>
         </div>
 
@@ -151,9 +154,10 @@ export default function MyOrders() {
             <div className="grid gap-6 md:grid-cols-2">
               {filteredOrders.map((o) => {
                 const isPaid = o.status === "paid" || o.payment_status === "paid";
-                const isClickAndCollect = o.fulfillment_method === "click_and_collect";
+                const isClickAndCollect = normalizeFulfillmentMethod(o.fulfillment_method) === "pickup";
                 const isHandedOver = o.ticket_status === "used" || o.order_status === "completed" || o.pickup_status === "collected";
                 const hasTracking = Boolean(o.tracking_number);
+                const statusMeta = getOrderStatusMeta(o);
 
                 return (
                   <article
@@ -188,15 +192,15 @@ export default function MyOrders() {
                       {/* Product Preview */}
                       <div className="py-4 flex gap-3.5 border-b border-[#0F1B2D]/10">
                         <div className="h-16 w-16 shrink-0 fp-glass-stage flex items-center justify-center p-1 overflow-hidden">
-                          {o.product?.image_url || o.event?.image_url ? (
-                            <img
-                              src={fileUrl(o.product?.image_url || o.event?.image_url)}
-                              alt={o.product_name || o.event_title || "Hardware"}
-                              className="h-full w-full object-contain"
-                            />
-                          ) : (
-                            <Package size={22} className="text-[#3A4A63]" aria-hidden="true" />
-                          )}
+                          <ProductImage
+                            src={o.product?.image_url || o.event?.image_url}
+                            alt={o.product_name || o.event_title || "Produk"}
+                            category={o.product?.category}
+                            brand={o.product?.brand?.name}
+                            className="h-full w-full rounded-lg"
+                            iconSize={22}
+                            showBrandOnFallback={false}
+                          />
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-[10px] font-bold uppercase tracking-wider text-[#E8622C]">

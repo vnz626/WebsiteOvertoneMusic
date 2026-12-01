@@ -8,10 +8,11 @@ import {
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
 import Button from "../../components/ui/Button";
+import ProductImage from "../../components/ui/ProductImage";
 import Skeleton from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
 import Badge from "../../components/ui/Badge";
-import { errorMessage, fileUrl, formatRupiah } from "../../utils/format";
+import { errorMessage, formatRupiah } from "../../utils/format";
 
 const COURIER_OPTIONS = [
   { id: "JNE Trucking", name: "JNE Trucking (Asuransi & Packing Kayu)", cost: 45000, etd: "2-4 hari kerja" },
@@ -127,8 +128,8 @@ export default function Checkout() {
       toast.error("Alamat pengiriman wajib diisi untuk opsi Ekspedisi");
       return;
     }
-    if (fulfillmentMethod === "click_and_collect" && !selectedVenueId) {
-      toast.error("Pilih cabang Focalpoint Pro Offline Store untuk pengambilan unit");
+    if (fulfillmentMethod === "pickup" && !selectedVenueId) {
+      toast.error("Pilih cabang Focalpoint.pro Showroom untuk pengambilan unit");
       return;
     }
 
@@ -140,9 +141,10 @@ export default function Checkout() {
         quantity,
         fulfillment_method: fulfillmentMethod,
         shipping_address: fulfillmentMethod === "delivery" ? shippingAddress : undefined,
+        shipping_courier: fulfillmentMethod === "delivery" ? selectedCourier.id : undefined,
         courier_name: fulfillmentMethod === "delivery" ? selectedCourier.name : undefined,
         shipping_cost: shippingCost,
-        store_branch_id: fulfillmentMethod === "click_and_collect" ? Number(selectedVenueId) : undefined,
+        pickup_branch_id: fulfillmentMethod === "pickup" ? Number(selectedVenueId) : undefined,
         buyer_name: buyerName,
         buyer_email: buyerEmail,
         buyer_phone: buyerPhone,
@@ -273,10 +275,10 @@ export default function Checkout() {
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={fulfillmentMethod === "click_and_collect"}
-                  onClick={() => setFulfillmentMethod("click_and_collect")}
+                  aria-checked={fulfillmentMethod === "pickup"}
+                  onClick={() => setFulfillmentMethod("pickup")}
                   className={`flex items-center justify-center gap-2.5 rounded-full p-3.5 text-xs font-bold transition-all cursor-pointer ${
-                    fulfillmentMethod === "click_and_collect"
+                    fulfillmentMethod === "pickup"
                       ? "bg-[#0F1B2D] text-white shadow-xs"
                       : "bg-white/70 border border-white/80 text-[#3A4A63] hover:bg-white hover:text-[#0F1B2D]"
                   }`}
@@ -342,7 +344,7 @@ export default function Checkout() {
               )}
 
               {/* Click and Collect Showroom Picker */}
-              {fulfillmentMethod === "click_and_collect" && (
+              {fulfillmentMethod === "pickup" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-white/80 bg-white/60 p-4 text-xs text-[#3A4A63] shadow-xs">
                     <p className="font-bold flex items-center gap-1.5 text-[#0F1B2D]">
@@ -422,15 +424,15 @@ export default function Checkout() {
               {/* Item Card */}
               <div className="py-4 flex gap-3.5 border-b border-[#0F1B2D]/10">
                 <div className="h-20 w-20 shrink-0 fp-glass-stage flex items-center justify-center p-1.5 overflow-hidden">
-                  {instrument?.image_url ? (
-                    <img
-                      src={fileUrl(instrument.image_url)}
-                      alt={`${instrument?.name || "Hardware"}`}
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <Package size={24} className="text-[#3A4A63]" aria-hidden="true" />
-                  )}
+                  <ProductImage
+                    src={instrument?.image_url}
+                    alt={instrument?.name || "Produk"}
+                    category={instrument?.category}
+                    brand={instrument?.brand?.name || instrument?.organizer}
+                    className="h-full w-full rounded-lg"
+                    iconSize={24}
+                    showBrandOnFallback={false}
+                  />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#E8622C]">

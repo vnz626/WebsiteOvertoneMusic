@@ -1,9 +1,9 @@
 """
-API Manager Overtone Music Store:
+API Manager Focalpoint.pro:
 1. Manajemen Administrasi Vendor/Brand (kms__brands_suppliers)
-2. Manajemen Master Katalog Instrumen (tps__products) & Varian SKU (tps__product_variants)
+2. Manajemen Master Katalog Peralatan (tps__products) & Varian SKU (tps__product_variants)
 3. Pembuatan & Manajemen Paket Bundling / Starter Rig (tps__bundles & tps__bundle_items) dengan Margin Guardrail
-4. Pantauan Absensi & Shift Mode Staf Toko (oas__staff_shifts)
+4. Pantauan Absensi & Rekap Shift Staf Toko (oas__staff_shifts)
 """
 from datetime import datetime
 from flask import Blueprint, jsonify, request
@@ -28,6 +28,7 @@ from ..security import (
 )
 from ..serializers import product_to_dict, brand_to_dict, variant_to_dict
 from ..audit import log_action
+from ..services.inventory_service import InsufficientStock, apply_stock_movement
 
 manager_bp = Blueprint("manager", __name__)
 
@@ -288,7 +289,21 @@ def update_catalog_variant(id):
     if "weight_kg" in data:
         var.weight_kg = float(data["weight_kg"])
     if "stock" in data:
-        var.stock = int(data["stock"])
+        new_stock = int(data["stock"])
+        delta = new_stock - int(var.stock or 0)
+        if delta != 0:
+            try:
+                apply_stock_movement(
+                    variant_id=var.id,
+                    qty_delta=delta,
+                    movement_type="adjustment",
+                    reference_code=f"CATALOG-ADJ-{var.id}-{int(datetime.utcnow().timestamp())}",
+                    operator=current_user(),
+                    note="Penyesuaian stok dari Master Katalog",
+                )
+            except InsufficientStock as exc:
+                db.session.rollback()
+                return jsonify({"message": str(exc)}), 400
     if "is_active" in data:
         var.is_active = bool(data["is_active"])
 

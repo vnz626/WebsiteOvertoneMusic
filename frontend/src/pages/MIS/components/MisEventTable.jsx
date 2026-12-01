@@ -1,5 +1,5 @@
 /**
- * MisEventTable – Tabel ranking penjualan instrumen musik dengan sorting & performa.
+ * MisEventTable – Tabel ranking penjualan produk dengan sorting & performa.
  */
 import { ChevronDown, ChevronUp } from "lucide-react";
 import Badge from "../../../components/ui/Badge";
@@ -49,7 +49,7 @@ export default function MisEventTable({
   if (!data.length) {
     return (
       <div className="flex min-h-[180px] items-center justify-center rounded-md bg-surface border border-line">
-        <p className="text-xs text-ink-muted">Belum ada data transaksi instrumen</p>
+        <p className="text-xs text-ink-muted">Belum ada data transaksi produk</p>
       </div>
     );
   }

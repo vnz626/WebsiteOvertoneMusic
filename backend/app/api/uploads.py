@@ -43,7 +43,7 @@ def upload_file():
     ext = f.filename.rsplit(".", 1)[1].lower()
     stored_name = f"{uuid.uuid4().hex}.{ext}"
 
-    upload_dir = current_app.config["UPLOAD_DIR"]
+    upload_dir = current_app.config.get("UPLOAD_DIR") or os.path.join(os.path.dirname(current_app.root_path), "uploads")
     os.makedirs(upload_dir, exist_ok=True)
     f.save(os.path.join(upload_dir, stored_name))
 

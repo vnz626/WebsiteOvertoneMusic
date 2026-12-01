@@ -1,20 +1,14 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Star } from "lucide-react";
-import { formatRupiah, fileUrl } from "../../utils/format";
-import { getCategoryIcon } from "./categoryIcons";
+import { formatRupiah } from "../../utils/format";
+import ProductImage from "../ui/ProductImage";
 
 /**
  * Kartu produk ringkas untuk beranda, katalog, dan wishlist.
  * Maksimal 1 badge di kartu; rating hanya tampil jika sudah ada ulasan nyata.
  */
 export default function ProductCard({ product }) {
-  const [imgFailed, setImgFailed] = useState(false);
-
   if (!product) return null;
-
-  const imageSrc = !imgFailed && product.image_url ? fileUrl(product.image_url) : null;
-  const CategoryIcon = getCategoryIcon(product.category || product.instrument_type);
 
   const brandName = product.brand?.name || product.organizer || "";
   const basePrice = Number(product.min_price ?? product.price ?? 0);
@@ -53,19 +47,15 @@ export default function ProductCard({ product }) {
       className="group flex flex-col overflow-hidden rounded-lg border border-line bg-surface transition-all duration-normal hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md focus-visible:outline-2 focus-visible:outline-accent"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-muted border-b border-line">
-        {imageSrc ? (
-          <img
-            src={imageSrc}
-            alt={product.name}
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-normal group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-ink-muted">
-            <CategoryIcon size={34} strokeWidth={1.6} aria-hidden="true" />
-          </div>
-        )}
+        <ProductImage
+          src={product.image_url}
+          alt={product.name}
+          category={product.category || product.instrument_type}
+          brand={brandName}
+          className="h-full w-full"
+          imgClassName="h-full w-full object-cover transition-transform duration-normal group-hover:scale-[1.03]"
+          iconSize={34}
+        />
 
         {badge && (
           <span

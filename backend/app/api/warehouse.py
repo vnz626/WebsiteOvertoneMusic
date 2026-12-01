@@ -27,6 +27,7 @@ from ..security import (
 from ..serializers import product_to_dict, inventory_log_to_dict, order_to_dict
 from ..audit import log_action
 from ..notifications import notify_low_stock
+from ..services.inventory_service import InsufficientStock, apply_stock_movement
 from ..services.outbox_service import trigger_order_notifications
 
 warehouse_bp = Blueprint("warehouse", __name__)
@@ -136,13 +137,17 @@ def get_inventory_logs():
 @warehouse_bp.post("/stock/adjust")
 @roles_required(ROLE_WAREHOUSE_STAFF, ROLE_SUPER_ADMIN)
 def add_inventory_log():
-    """Penyesuaian stok opname manual / input serial number fisik instrumen."""
+    """Penyesuaian stok opname manual / input serial number fisik produk."""
     user = current_user()
     data = request.get_json(silent=True) or {}
 
     variant_id = data.get("variant_id") or data.get("tier_id")
     branch_id = data.get("branch_id") or data.get("venue_id")
-    change_type = data.get("change_type") or "manual_adjustment"
+    req_change_type = data.get("change_type") or "adjustment"
+    movement_type = req_change_type if req_change_type in (
+        "sale_online", "sale_pos", "sale_bundle", "return_restock",
+        "po_receive", "transfer_out", "transfer_in", "adjustment"
+    ) else "adjustment"
     quantity_change = int(data.get("quantity_change") or 0)
     serial_number = data.get("serial_number")
     notes = data.get("notes") or "Penyesuaian stok fisik gudang"
@@ -151,23 +156,24 @@ def add_inventory_log():
     if not variant:
         return jsonify({"message": "Varian SKU tidak ditemukan"}), 404
 
-    stock_before = variant.stock
-    stock_after = max(0, stock_before + quantity_change)
-    variant.stock = stock_after
+    stock_before = int(variant.stock or 0)
+    ref_code = (data.get("reference_id") or f"ADJ-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}").strip()
+    try:
+        log_entry = apply_stock_movement(
+            variant_id=variant.id,
+            qty_delta=quantity_change,
+            movement_type=movement_type,
+            reference_code=ref_code,
+            branch_id=branch_id,
+            operator=user,
+            serial_number=serial_number,
+            note=notes,
+        )
+    except (InsufficientStock, ValueError) as exc:
+        db.session.rollback()
+        return jsonify({"message": str(exc)}), 400
 
-    log_entry = TPSInventoryLog(
-        variant_id=variant.id,
-        branch_id=branch_id,
-        change_type=change_type,
-        quantity_change=quantity_change,
-        stock_before=stock_before,
-        stock_after=stock_after,
-        serial_number=serial_number,
-        reference_id=data.get("reference_id") or f"ADJ-{datetime.utcnow().strftime('%Y%m%d%H%M')}",
-        notes=notes,
-        logged_by=user.id,
-    )
-    db.session.add(log_entry)
+    stock_after = int(log_entry.stock_after)
     db.session.commit()
 
     log_action(
@@ -178,13 +184,13 @@ def add_inventory_log():
         after={
             "stock": stock_after,
             "quantity_change": quantity_change,
-            "change_type": change_type,
+            "change_type": movement_type,
             "serial_number": serial_number,
             "notes": notes,
         },
     )
 
-    # Trigger Notifikasi Stok Menipis ke Tim Gudang (Fitur 1.2)
+    # Trigger Notifikasi Stok Menipis ke Tim Gudang
     if stock_after <= 3:
         product_name = variant.product.name if variant.product else variant.variant_name
         notify_low_stock(
@@ -212,8 +218,8 @@ def get_delivery_orders():
     if status:
         query = query.filter_by(order_status=status)
     else:
-        # Default: pesanan yang sudah lunas dan menunggu pengiriman
-        query = query.filter(TPSOrder.order_status.in_(["processing", "packed", "shipped"]))
+        # Default: pesanan yang sudah lunas dan menunggu pengiriman / dalam pengiriman
+        query = query.filter(TPSOrder.order_status.in_(["processing", "shipped", "delivered"]))
 
     orders = query.order_by(TPSOrder.created_at.desc()).all()
     return jsonify({
@@ -231,11 +237,12 @@ def pack_order(order_id):
         return jsonify({"message": "Pesanan tidak ditemukan"}), 404
 
     user = current_user()
-    order.order_status = "packed"
+    if order.order_status in ("", None):
+        order.order_status = "processing"
     order.handled_by_staff_id = user.id
     db.session.commit()
 
-    # Trigger Notifikasi Order Packed (Fitur 1.3)
+    # Catat tahap pengemasan di timeline history (kolom ENUM order_status tetap 'processing')
     trigger_order_notifications(
         order=order,
         template_key="packed",
@@ -244,7 +251,7 @@ def pack_order(order_id):
     )
 
     return jsonify({
-        "message": f"Pesanan {order.invoice_code} berstatus 'packed' (siap diserahkan ke kurir)",
+        "message": f"Pesanan {order.invoice_code} selesai dikemas dan siap diserahkan ke kurir",
         "data": order_to_dict(order),
     })
 
@@ -341,56 +348,34 @@ def dispatch_transfer(transfer_id):
     from_branch_id = transfer.from_branch_id
     to_branch_id = transfer.to_branch_id
     qty = transfer.qty
-
-    # 1. Cek & potong stok di Gudang Pusat
-    from_b_stock = TPSBranchStock.query.filter_by(variant_id=var.id, branch_id=from_branch_id).first()
-    if not from_b_stock or from_b_stock.quantity < qty:
-        avail = from_b_stock.quantity if from_b_stock else 0
-        return jsonify({"message": f"Stok di Gudang Pusat tidak mencukupi (tersedia {avail} unit, diminta {qty} unit)"}), 400
-
-    from_b_stock.quantity -= qty
-
-    # 2. Tambah stok di Showroom tujuan
-    to_b_stock = TPSBranchStock.query.filter_by(variant_id=var.id, branch_id=to_branch_id).first()
-    if to_b_stock:
-        to_b_stock.quantity += qty
-    else:
-        to_b_stock = TPSBranchStock(
-            variant_id=var.id,
-            branch_id=to_branch_id,
-            quantity=qty,
-        )
-        db.session.add(to_b_stock)
-
-    # 3. Log mutasi transfer stok
     to_branch_name = transfer.to_branch.name if transfer.to_branch else f"Cabang {to_branch_id}"
-    log_out = TPSInventoryLog(
-        variant_id=var.id,
-        branch_id=from_branch_id,
-        change_type="stock_transfer_out",
-        quantity_change=-qty,
-        stock_before=from_b_stock.quantity + qty,
-        stock_after=from_b_stock.quantity,
-        serial_number=serial_numbers,
-        notes=f"Kirim stok transfer {transfer.transfer_code} ke {to_branch_name}",
-        reference_id=transfer.transfer_code,
-        logged_by=user.id if user else None,
-    )
-    log_in = TPSInventoryLog(
-        variant_id=var.id,
-        branch_id=to_branch_id,
-        change_type="stock_transfer_in",
-        quantity_change=qty,
-        stock_before=to_b_stock.quantity - qty,
-        stock_after=to_b_stock.quantity,
-        serial_number=serial_numbers,
-        notes=f"Terima stok transfer {transfer.transfer_code} dari Gudang Pusat",
-        reference_id=transfer.transfer_code,
-        logged_by=user.id if user else None,
-    )
-    db.session.add_all([log_out, log_in])
 
-    # 4. Update status transfer
+    try:
+        apply_stock_movement(
+            variant_id=var.id,
+            qty_delta=-qty,
+            movement_type="transfer_out",
+            reference_code=transfer.transfer_code,
+            branch_id=from_branch_id,
+            operator=user,
+            serial_number=serial_numbers or None,
+            note=f"Kirim stok transfer {transfer.transfer_code} ke {to_branch_name}",
+        )
+        apply_stock_movement(
+            variant_id=var.id,
+            qty_delta=qty,
+            movement_type="transfer_in",
+            reference_code=transfer.transfer_code,
+            branch_id=to_branch_id,
+            operator=user,
+            serial_number=serial_numbers or None,
+            note=f"Terima stok transfer {transfer.transfer_code} dari Gudang Pusat",
+        )
+    except (InsufficientStock, ValueError) as exc:
+        db.session.rollback()
+        return jsonify({"message": str(exc)}), 400
+
+    # Update status transfer
     transfer.status = "completed"
     transfer.processed_by = user.id if user else None
     if serial_numbers:

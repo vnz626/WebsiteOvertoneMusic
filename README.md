@@ -202,17 +202,17 @@ Database seeder (`backend/init_overtone_db.py`) menyediakan akun siap uji per pe
 
 | Peran | Email / Username | Password | Rute Utama |
 |---|---|---|---|
-| **Super Administrator** | `admin@overtone.id` / `admin` | `password123` | `/admin/users`, `/admin/kms`, `/admin/es-rules`, `/admin/audit-logs` |
-| **General Manager** | `manager@overtone.id` / `manager` | `password123` | `/admin/mis`, `/manager/dss`, `/manager/catalog`, `/manager/bundles`, `/manager/po` |
-| **Finance Controller** | `finance@overtone.id` / `finance` | `password123` | `/finance/dashboard`, `/finance/po`, `/finance/refunds`, `/finance/transactions` |
-| **Warehouse Lead** | `warehouse@overtone.id` / `warehouse` | `password123` | `/warehouse/inventory`, `/warehouse/po`, `/warehouse/orders`, `/warehouse/returns` |
-| **Store Showroom Staff** | `store@overtone.id` / `store` | `password123` | `/store/pos`, `/store/tickets`, `/store/returns`, `/store/pickups` |
-| **Owner / Executive (EIS)** | `owner@overtone.id` / `owner` | `password123` | `/executive`, `/executive/drilldown`, `/executive/alerts`, `/executive/targets` |
-| **Filmmaker / Customer** | `customer@overtone.id` / `customer` | `password123` | `/`, `/products`, `/checkout`, `/orders`, `/wishlist`, `/track`, `/troubleshoot` |
+| **Super Administrator** | `admin@focalpoint.pro` / `admin` | `password123` | `/admin/users`, `/admin/kms`, `/admin/es-rules`, `/admin/audit-logs` |
+| **General Manager** | `manager@focalpoint.pro` / `manager` | `password123` | `/admin/mis`, `/manager/dss`, `/manager/catalog`, `/manager/bundles`, `/manager/po` |
+| **Finance Controller** | `finance@focalpoint.pro` / `finance` | `password123` | `/finance/dashboard`, `/finance/po`, `/finance/refunds`, `/finance/transactions` |
+| **Warehouse Lead** | `warehouse@focalpoint.pro` / `warehouse` | `password123` | `/warehouse/inventory`, `/warehouse/po`, `/warehouse/orders`, `/warehouse/returns` |
+| **Store Showroom Staff** | `store@focalpoint.pro` / `store` | `password123` | `/store/pos`, `/store/tickets`, `/store/returns`, `/store/pickups` |
+| **Owner / Executive (EIS)** | `owner@focalpoint.pro` / `owner` | `password123` | `/executive`, `/executive/drilldown`, `/executive/alerts`, `/executive/targets` |
+| **Filmmaker / Customer** | `customer@focalpoint.pro` / `customer` | `password123` | `/`, `/products`, `/checkout`, `/orders`, `/wishlist`, `/track`, `/troubleshoot` |
 | **Tamu (Guest Track)** | *(Tanpa Login)* | — | `/track` (Invoice + Email / No. WhatsApp) |
 
 > [!NOTE]
-> Staf internal masuk melalui `/internal/portal`, sedangkan pelanggan umum masuk melalui `/login` (keduanya mendukung tombol *1-Click Demo Login*).
+> Staf internal masuk melalui `/internal/portal`, sedangkan pelanggan umum masuk melalui `/login` (keduanya mendukung tombol *1-Click Demo Login*). Data invoice historis demo tetap menggunakan awalan `INV-OVERTONE-…`, sedangkan transaksi baru berawalan `FP-`.
 
 ---
 

@@ -68,7 +68,7 @@ export default function Login() {
               id="login-email-input"
               type="text"
               className="w-full rounded-full border border-[#0F1B2D]/15 bg-white/75 backdrop-blur-md px-4 py-2.5 text-xs text-[#0F1B2D] placeholder:text-[#94A3B8] focus:border-[#E8622C] focus:bg-white focus:outline-none transition-all"
-              placeholder="Contoh: customer@overtone.id"
+              placeholder="Contoh: customer@focalpoint.pro"
               value={form.email}
               onChange={(e) => update("email", e.target.value)}
               required
@@ -112,12 +112,12 @@ export default function Login() {
               type="button"
               disabled={loading}
               onClick={async () => {
-                setForm({ email: "customer@overtone.id", password: "password123" });
+                setForm({ email: "customer@focalpoint.pro", password: "password123" });
                 setError("");
                 setLoading(true);
                 try {
                   const res = await api.post("/auth/login", {
-                    email: "customer@overtone.id",
+                    email: "customer@focalpoint.pro",
                     password: "password123",
                   });
                   const role = login(res.data);
@@ -136,18 +136,18 @@ export default function Login() {
               <span className="flex items-center gap-1.5">
                 <UserCheck size={14} className="text-[#E8622C]" aria-hidden="true" /> Demo Creator / Filmmaker
               </span>
-              <span className="text-[11px] font-mono text-[#64748B]">customer@overtone.id</span>
+              <span className="text-[11px] font-mono text-[#64748B]">customer@focalpoint.pro</span>
             </button>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
             {[
-              { label: "Admin", email: "admin@overtone.id" },
-              { label: "Manager", email: "manager@overtone.id" },
-              { label: "Finance", email: "finance@overtone.id" },
-              { label: "Warehouse", email: "warehouse@overtone.id" },
-              { label: "Store", email: "store@overtone.id" },
-              { label: "Owner", email: "owner@overtone.id" },
+              { label: "Admin", email: "admin@focalpoint.pro" },
+              { label: "Manager", email: "manager@focalpoint.pro" },
+              { label: "Finance", email: "finance@focalpoint.pro" },
+              { label: "Warehouse", email: "warehouse@focalpoint.pro" },
+              { label: "Store", email: "store@focalpoint.pro" },
+              { label: "Owner", email: "owner@focalpoint.pro" },
             ].map((d) => (
               <button
                 key={d.label}

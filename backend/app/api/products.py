@@ -46,7 +46,7 @@ def _meta_handler():
     )
     img_map = {}
     for cat, img in first_imgs:
-        if cat not in img_map and img:
+        if cat not in img_map and img and (img.startswith("/products/") or img.startswith("/uploads/")):
             img_map[cat] = img
 
     category_tiles = [

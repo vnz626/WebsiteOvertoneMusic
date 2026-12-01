@@ -22,9 +22,10 @@ import {
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
 import Button from "../../components/ui/Button";
+import ProductImage from "../../components/ui/ProductImage";
 import Skeleton from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
-import { fileUrl, formatRupiah } from "../../utils/format";
+import { formatRupiah } from "../../utils/format";
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -319,20 +320,17 @@ export default function ProductDetail() {
                 )}
               </div>
 
-              {displayImage ? (
-                <img
-                  src={fileUrl(displayImage)}
-                  alt={`Foto hardware ${instrument.name} varian ${
-                    selectedVariant?.color_finish || selectedVariant?.variant_name || "utama"
-                  }`}
-                  className="max-h-[380px] w-auto max-w-full object-contain transition-transform duration-300 hover:scale-[1.03]"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center py-20 text-[#3A4A63]">
-                  <Package size={64} aria-hidden="true" className="mb-3 opacity-60" />
-                  <p className="text-sm font-medium">Foto cinema gear belum tersedia</p>
-                </div>
-              )}
+              <ProductImage
+                src={displayImage}
+                alt={`Foto ${instrument.name} varian ${
+                  selectedVariant?.variant_name || "utama"
+                }`}
+                category={instrument.category || instrument.instrument_type}
+                brand={brandName}
+                className="h-[340px] w-full rounded-xl"
+                imgClassName="max-h-[340px] w-auto max-w-full object-contain transition-transform duration-300 hover:scale-[1.03]"
+                iconSize={64}
+              />
 
               <div className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white px-3.5 py-1 text-[11px] font-bold text-[#0F1B2D] shadow-xs">
                 <ShieldCheck size={14} className="text-emerald-600" aria-hidden="true" />
@@ -388,15 +386,61 @@ export default function ProductDetail() {
                 <Layers size={16} className="text-[#E8622C]" aria-hidden="true" />
                 <span>Spesifikasi Teknis</span>
               </h2>
-              <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 shadow-xs">
-                <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#3A4A63] leading-relaxed">
-                  {instrument.specifications ||
-                    `Merek: ${brandName}\nKategori: ${
-                      instrument.category || instrument.instrument_type || "Peralatan Kamera"
-                    }\nKode SKU: ${
-                      selectedVariant?.sku_code || instrument.sku_prefix || "-"
-                    }\nBobot Pengiriman: ${selectedVariant?.weight_kg || 2.5} kg`}
-                </pre>
+              <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md overflow-hidden shadow-xs">
+                {Array.isArray(instrument.specs_list) && instrument.specs_list.length > 0 ? (
+                  <table className="w-full text-left text-xs sm:text-sm divide-y divide-[#0F1B2D]/10">
+                    <tbody>
+                      {instrument.specs_list.map((row, idx) => (
+                        <tr key={idx} className={idx % 2 === 0 ? "bg-white/40" : "bg-transparent"}>
+                          {row.label ? (
+                            <>
+                              <th
+                                scope="row"
+                                className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63] align-top"
+                              >
+                                {row.label}
+                              </th>
+                              <td className="px-4 py-2.5 font-semibold text-[#0F1B2D]">
+                                {row.value}
+                              </td>
+                            </>
+                          ) : (
+                            <td colSpan={2} className="px-4 py-2.5 text-[#0F1B2D]">
+                              {row.value}
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <table className="w-full text-left text-xs sm:text-sm divide-y divide-[#0F1B2D]/10">
+                    <tbody>
+                      <tr className="bg-white/40">
+                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63]">Merek</th>
+                        <td className="px-4 py-2.5 font-semibold text-[#0F1B2D]">{brandName}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63]">Kategori</th>
+                        <td className="px-4 py-2.5 font-semibold text-[#0F1B2D]">
+                          {instrument.category || instrument.instrument_type || "Peralatan Kamera"}
+                        </td>
+                      </tr>
+                      <tr className="bg-white/40">
+                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63]">Kode SKU</th>
+                        <td className="px-4 py-2.5 font-mono font-semibold text-[#0F1B2D]">
+                          {selectedVariant?.sku_code || instrument.sku_prefix || "-"}
+                        </td>
+                      </tr>
+                      <tr>
+                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63]">Bobot Kemasan</th>
+                        <td className="px-4 py-2.5 font-semibold text-[#0F1B2D] tabular-nums">
+                          {selectedVariant?.weight_kg || 2.5} kg
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
               </div>
             </section>
 
@@ -576,11 +620,11 @@ export default function ProductDetail() {
                 )}
               </div>
 
-              {/* Pemilih Varian / Finishing */}
-              {variants.length > 0 && (
+              {/* Pemilih Varian (hanya tampil jika produk punya > 1 varian) */}
+              {variants.length > 1 && (
                 <div className="mb-6">
                   <span className="block text-xs font-bold uppercase tracking-wider text-[#0F1B2D] mb-2.5">
-                    Pilih Varian Finishing / Konfigurasi
+                    Pilih Varian Konfigurasi
                   </span>
                   <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Pilih varian instrumen">
                     {variants.map((v) => {
@@ -610,7 +654,7 @@ export default function ProductDetail() {
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-bold text-[#0F1B2D]">
-                                {v.color_finish || v.variant_name || v.tier_name}
+                                {v.variant_name || v.color_finish || v.tier_name}
                               </span>
                               {v.is_clearance_active ? (
                                 <span className="text-[10px] font-bold uppercase text-[#E8622C] bg-[#E8622C]/15 border border-[#E8622C]/30 px-2 py-0.5 rounded-full">

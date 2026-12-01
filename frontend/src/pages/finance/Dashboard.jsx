@@ -13,6 +13,7 @@ import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
 import { formatRupiah } from "../../utils/format";
+import { getFulfillmentLabel, getOrderStatusMeta } from "../../utils/orderStatus";
 import toast from "react-hot-toast";
 
 export default function FinanceDashboard() {
@@ -407,14 +408,14 @@ export default function FinanceDashboard() {
                         {formatRupiah(ord.total_price)}
                       </td>
                       <td className="px-4 py-3.5 text-center">
-                        {ord.order_status === "refunded" ? (
-                          <Badge variant="danger">Refunded</Badge>
-                        ) : (
-                          <Badge variant="success">Lunas (Paid)</Badge>
-                        )}
+                        <Badge tone={getOrderStatusMeta(ord).tone}>
+                          {ord.return_request?.status === "received"
+                            ? "Siap Refund"
+                            : getOrderStatusMeta(ord).label}
+                        </Badge>
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        {ord.order_status !== "refunded" ? (
+                        {ord.return_request?.status === "received" && ord.payment_status !== "refunded" ? (
                           <Button
                             variant="danger"
                             size="xs"
@@ -460,17 +461,15 @@ export default function FinanceDashboard() {
                     </td>
                     <td className="px-4 py-3 font-bold text-ink">{t.buyer_name}</td>
                     <td className="px-4 py-3">{t.event?.name}</td>
-                    <td className="px-4 py-3 font-bold capitalize text-ink">
-                      {t.fulfillment_method === "click_and_collect"
-                        ? "Click & Collect (Offline Store)"
-                        : "Delivery (Ekspedisi)"}
+                    <td className="px-4 py-3 font-bold text-ink">
+                      {getFulfillmentLabel(t.fulfillment_method)}
                     </td>
                     <td className="px-4 py-3 text-right font-bold text-ink">
                       {formatRupiah(t.total_price)}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <Badge variant={t.status === "paid" ? "success" : "warning"}>
-                        {t.order_status || t.status}
+                      <Badge tone={getOrderStatusMeta(t).tone}>
+                        {getOrderStatusMeta(t).label}
                       </Badge>
                     </td>
                   </tr>

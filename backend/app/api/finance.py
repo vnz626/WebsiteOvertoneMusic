@@ -6,9 +6,11 @@ API Finance:
 """
 from datetime import datetime
 from flask import Blueprint, jsonify, request
+from sqlalchemy import func
 
+from ..constants import normalize_fulfillment_method
 from ..extensions import db
-from ..models.models import TPSProduct, TPSProductVariant, TPSPurchaseOrder, TPSOrder, TPSInventoryLog, TPSReturnRequest
+from ..models.models import TPSProduct, TPSProductVariant, TPSPurchaseOrder, TPSOrder, TPSReturnRequest
 from ..security import (
     ROLE_FINANCE,
     ROLE_SUPER_ADMIN,
@@ -81,48 +83,62 @@ def finance_pay_po(po_id):
 
 
 # ===========================================================================
-# 2. Refund Pesanan Pelanggan
+# 2. Refund Klaim Retur Pelanggan (hanya klaim yang sudah diterima gudang)
 # ===========================================================================
 
 @finance_bp.get("/refunds")
 @roles_required(ROLE_FINANCE, ROLE_SUPER_ADMIN)
 def list_refundable_orders():
-    """Daftar transaksi yang dapat di-refund atau yang sudah di-refund."""
-    status = request.args.get("status")
-    query = TPSOrder.query
-    if status:
-        query = query.filter_by(order_status=status)
+    """Daftar klaim retur yang siap dicairkan (status 'received') atau sudah di-refund ('refunded')."""
+    status = (request.args.get("status") or "").strip().lower()
+    query = TPSReturnRequest.query
+    if status in ("received", "refunded"):
+        query = query.filter_by(status=status)
     else:
-        query = query.filter(TPSOrder.order_status.in_(["refunded", "cancelled", "processing", "ready_for_pickup", "delivered", "completed"]))
+        query = query.filter(TPSReturnRequest.status.in_(["received", "refunded"]))
 
-    orders = query.order_by(TPSOrder.created_at.desc()).limit(100).all()
+    claims = query.order_by(TPSReturnRequest.updated_at.desc(), TPSReturnRequest.id.desc()).limit(100).all()
     results = []
-    for o in orders:
-        od = order_to_dict(o)
-        ret = TPSReturnRequest.query.filter_by(order_id=o.id).order_by(TPSReturnRequest.created_at.desc()).first()
-        if ret:
-            od["return_request"] = ret.to_dict()
+    pending_claims_count = 0
+    for ret in claims:
+        if ret.status == "received":
+            pending_claims_count += 1
+        od = order_to_dict(ret.order) if ret.order else {"id": ret.order_id}
+        od["return_request"] = ret.to_dict()
         results.append(od)
 
     return jsonify({
         "data": results,
         "total": len(results),
+        "pending_claims_count": pending_claims_count,
     })
 
 
 @finance_bp.post("/orders/<int:order_id>/refund")
 @roles_required(ROLE_FINANCE, ROLE_SUPER_ADMIN)
 def process_order_refund(order_id):
-    """Finance memproses pengembalian dana (refund) untuk pesanan yang dibatalkan / diretur."""
+    """Finance memproses pencairan dana (refund) untuk klaim retur berstatus 'received'."""
     order = TPSOrder.query.get(order_id)
     if not order:
         return jsonify({"message": "Pesanan tidak ditemukan"}), 404
 
     if order.payment_status == "refunded":
-        return jsonify({"message": "Pesanan ini sudah pernah di-refund"}), 400
+        return jsonify({"message": "Pesanan ini sudah pernah di-refund"}), 409
+
+    # Wajib ada klaim retur dengan status 'received' (sudah diverifikasi toko & diterima fisik gudang)
+    return_req = (
+        TPSReturnRequest.query.filter_by(order_id=order.id)
+        .order_by(TPSReturnRequest.id.desc())
+        .first()
+    )
+    if not return_req or return_req.status != "received":
+        curr = return_req.status if return_req else "belum ada klaim retur"
+        return jsonify({
+            "message": f"Refund ditolak: klaim retur harus diverifikasi toko dan diterima gudang terlebih dahulu (status saat ini: {curr})."
+        }), 409
 
     data = request.get_json(silent=True) or {}
-    reason = (data.get("reason") or "Pengembalian dana disetujui Finance").strip()
+    reason = (data.get("reason") or "Pengembalian dana klaim retur disetujui Finance").strip()
 
     user = current_user()
     old_order_status = order.order_status
@@ -130,36 +146,11 @@ def process_order_refund(order_id):
 
     order.payment_status = "refunded"
     order.order_status = "cancelled"
+    order.handled_by_staff_id = user.id if user else order.handled_by_staff_id
 
-    # Hubungkan dengan pengajuan retur jika ada
-    return_req = TPSReturnRequest.query.filter_by(order_id=order.id).filter(
-        TPSReturnRequest.status.in_(["requested", "approved", "received"])
-    ).first()
-
-    already_restocked = return_req and return_req.status == "received"
-
-    # Kembalikan stok varian instrumen jika ada (hanya jika belum direstock oleh penerimaan gudang)
-    if order.variant and not already_restocked:
-        stock_before = order.variant.stock
-        order.variant.stock += order.quantity
-
-        db.session.add(TPSInventoryLog(
-            variant_id=order.variant.id,
-            branch_id=order.pickup_branch_id or (order.product.branch_id if order.product else None),
-            change_type="return_refund",
-            quantity_change=order.quantity,
-            stock_before=stock_before,
-            stock_after=order.variant.stock,
-            reference_id=order.invoice_code,
-            notes=f"Pengembalian dana diproses oleh Finance ({user.name}). Alasan: {reason}",
-            logged_by=user.id,
-        ))
-
-    if return_req:
-        return_req.status = "refunded"
-        return_req.refunded_by = user.id
-        return_req.refunded_at = datetime.utcnow()
-        return_req.refund_amount = order.total_price
+    return_req.status = "refunded"
+    return_req.refund_amount = order.total_price
+    return_req.updated_at = datetime.utcnow()
 
     db.session.commit()
 
@@ -174,11 +165,10 @@ def process_order_refund(order_id):
             "total_price": float(order.total_price),
         },
         after={
-            "order_status": "refunded",
+            "order_status": "cancelled",
             "payment_status": "refunded",
             "reason": reason,
-            "restocked_qty": 0 if already_restocked else (order.quantity if order.variant else 0),
-            "return_number": return_req.return_number if return_req else None,
+            "return_number": return_req.return_number,
         },
     )
 
@@ -189,17 +179,16 @@ def process_order_refund(order_id):
             recipient=order.customer,
             type="refund",
             title=f"Dana Refund Telah Dicairkan: {order.invoice_code}",
-            body=f"Pengembalian dana sebesar {formatted_amount} telah berhasil diselesaikan oleh bagian Finance.",
-            link="/returns" if return_req else "/orders",
+            body=f"Pengembalian dana sebesar {formatted_amount} untuk klaim {return_req.return_number} telah diproses Finance.",
+            link="/returns",
             dedupe_key=f"refund-done-{order.id}"
         )
 
     res_data = order_to_dict(order)
-    if return_req:
-        res_data["return_request"] = return_req.to_dict()
+    res_data["return_request"] = return_req.to_dict()
 
     return jsonify({
-        "message": f"Refund untuk pesanan {order.invoice_code} berhasil diproses",
+        "message": f"Refund klaim {return_req.return_number} ({order.invoice_code}) berhasil diproses",
         "data": res_data,
     })
 
@@ -208,53 +197,39 @@ def process_order_refund(order_id):
 # 3. Laporan Keuangan: Pendapatan vs HPP (Cost of Goods Sold & Margin)
 # ===========================================================================
 
+def _resolve_order_unit_cogs(o) -> int:
+    """Samakan rumus HPP dengan ETL EIS (_SALES_SQL)."""
+    if o.bundle_id and o.bundle:
+        return int(o.bundle.total_cogs or 0)
+    if o.variant:
+        return int(o.variant.cost_price or 0)
+    if o.product and o.product.variants:
+        first_var = min(o.product.variants, key=lambda v: v.id)
+        return int(first_var.cost_price or 0)
+    return 0
+
+
 @finance_bp.get("/pnl")
 @roles_required(ROLE_FINANCE, ROLE_SUPER_ADMIN)
 def get_pnl_report():
-    """Laporan Pendapatan Penjualan vs HPP (Harga Pokok Penjualan) & Laba Kotor."""
-    paid_orders = TPSOrder.query.filter(
+    """Laporan Pendapatan Penjualan vs HPP (Harga Pokok Penjualan) & Laba Kotor (identik dengan MIS/EIS)."""
+    period = (request.args.get("period") or "").strip()
+    query = TPSOrder.query.filter(
         TPSOrder.payment_status == "paid",
-        TPSOrder.order_status != "refunded"
-    ).all()
+        TPSOrder.order_status != "cancelled",
+    )
+    if period:
+        query = query.filter(func.date_format(func.coalesce(TPSOrder.paid_at, TPSOrder.created_at), "%Y-%m") == period)
 
-    total_revenue = sum(o.total_price for o in paid_orders)
-    total_items_sold = sum(o.quantity for o in paid_orders)
+    paid_orders = query.all()
+
+    total_revenue = sum(int(o.total_price or 0) - int(o.shipping_cost or 0) for o in paid_orders)
+    total_shipping_revenue = sum(int(o.shipping_cost or 0) for o in paid_orders)
+    total_items_sold = sum(int(o.quantity or 0) for o in paid_orders)
 
     total_cogs = 0
     product_pnl_map = {}
 
-    for o in paid_orders:
-        cost_per_unit = 0
-        if o.variant and o.variant.cost_price > 0:
-            cost_per_unit = o.variant.cost_price
-        elif o.product:
-            cost_per_unit = int(round(o.product.price * 0.65))
-
-        order_cogs = cost_per_unit * o.quantity
-        total_cogs += order_cogs
-
-        prod_name = o.product.name if o.product else "Unknown Instrument"
-        if prod_name not in product_pnl_map:
-            product_pnl_map[prod_name] = {
-                "product_name": prod_name,
-                "category": o.product.category if o.product else "",
-                "units_sold": 0,
-                "revenue": 0,
-                "cogs": 0,
-                "gross_profit": 0,
-            }
-        product_pnl_map[prod_name]["units_sold"] += o.quantity
-        product_pnl_map[prod_name]["revenue"] += o.total_price
-        product_pnl_map[prod_name]["cogs"] += order_cogs
-        product_pnl_map[prod_name]["gross_profit"] += (o.total_price - order_cogs)
-
-    gross_profit = total_revenue - total_cogs
-    gross_margin_pct = round((gross_profit / total_revenue * 100), 2) if total_revenue > 0 else 0.0
-
-    paid_pos = TPSPurchaseOrder.query.filter(TPSPurchaseOrder.status.in_(["paid", "received"])).all()
-    total_po_expenditure = sum(po.total_cost for po in paid_pos)
-
-    # Omnichannel and branch breakdowns
     channels_map = {
         "in_store_pos": {"name": "In-Store POS (Offline Store)", "revenue": 0, "orders": 0, "cogs": 0},
         "pickup": {"name": "Click & Collect (Ambil di Toko)", "revenue": 0, "orders": 0, "cogs": 0},
@@ -263,32 +238,59 @@ def get_pnl_report():
     branch_pnl = {}
 
     for o in paid_orders:
-        unit_c = o.variant.cost_price if (o.variant and o.variant.cost_price > 0) else int(round((o.product.price if o.product else 0) * 0.70))
-        c_cost = unit_c * o.quantity
-        mth = o.fulfillment_method or "delivery"
-        ckey = "in_store_pos" if mth in ["in_store_pos", "pos"] else ("pickup" if mth in ["pickup", "click_and_collect"] else "delivery")
-        channels_map[ckey]["revenue"] += o.total_price
+        order_rev = int(o.total_price or 0) - int(o.shipping_cost or 0)
+        unit_c = _resolve_order_unit_cogs(o)
+        c_cost = unit_c * int(o.quantity or 0)
+        total_cogs += c_cost
+
+        prod_name = o.bundle.name if (o.bundle_id and o.bundle) else (o.product.name if o.product else "Produk Tanpa Referensi")
+        prod_cat = "Rig Bundle" if o.bundle_id else (o.product.category if o.product else "")
+        if prod_name not in product_pnl_map:
+            product_pnl_map[prod_name] = {
+                "product_name": prod_name,
+                "category": prod_cat,
+                "units_sold": 0,
+                "revenue": 0,
+                "cogs": 0,
+                "gross_profit": 0,
+            }
+        product_pnl_map[prod_name]["units_sold"] += int(o.quantity or 0)
+        product_pnl_map[prod_name]["revenue"] += order_rev
+        product_pnl_map[prod_name]["cogs"] += c_cost
+        product_pnl_map[prod_name]["gross_profit"] += (order_rev - c_cost)
+
+        ckey = normalize_fulfillment_method(o.fulfillment_method)
+        channels_map[ckey]["revenue"] += order_rev
         channels_map[ckey]["orders"] += 1
         channels_map[ckey]["cogs"] += c_cost
 
-        if o.pickup_branch:
+        if o.pickup_branch and ckey != "delivery":
             b_name = o.pickup_branch.name.replace("Focalpoint.pro — ", "").replace("Overtone Offline Store — ", "").split(" (")[0]
             if b_name not in branch_pnl:
                 branch_pnl[b_name] = {"branch_name": b_name, "revenue": 0, "orders": 0, "cogs": 0, "margin": 0}
-            branch_pnl[b_name]["revenue"] += o.total_price
+            branch_pnl[b_name]["revenue"] += order_rev
             branch_pnl[b_name]["orders"] += 1
             branch_pnl[b_name]["cogs"] += c_cost
-            branch_pnl[b_name]["margin"] += (o.total_price - c_cost)
+            branch_pnl[b_name]["margin"] += (order_rev - c_cost)
+
+    gross_profit = total_revenue - total_cogs
+    gross_margin_pct = round((gross_profit / total_revenue * 100), 2) if total_revenue > 0 else 0.0
+
+    paid_pos = TPSPurchaseOrder.query.filter(TPSPurchaseOrder.status.in_(["paid", "received"])).all()
+    total_po_expenditure = sum(po.total_cost for po in paid_pos)
 
     top_products = sorted(product_pnl_map.values(), key=lambda x: x["gross_profit"], reverse=True)
 
     return jsonify({
+        "period": period or "all",
         "summary": {
             "total_revenue": total_revenue,
+            "total_shipping_revenue": total_shipping_revenue,
             "total_cogs": total_cogs,
             "gross_profit": gross_profit,
             "gross_margin_pct": gross_margin_pct,
             "total_items_sold": total_items_sold,
+            "total_orders": len(paid_orders),
             "total_po_expenditure": total_po_expenditure,
         },
         "breakdown": top_products[:20],
@@ -314,13 +316,13 @@ def finance_stats():
     """Statistik ringkas dashboard Finance."""
     paid_orders = TPSOrder.query.filter(
         TPSOrder.payment_status == "paid",
-        TPSOrder.order_status != "refunded"
+        TPSOrder.order_status != "cancelled",
     ).all()
-    total_revenue = sum(o.total_price for o in paid_orders)
+    total_revenue = sum(int(o.total_price or 0) - int(o.shipping_cost or 0) for o in paid_orders)
 
     pending_pos = TPSPurchaseOrder.query.filter_by(status="approved").count()
     paid_pos = TPSPurchaseOrder.query.filter(TPSPurchaseOrder.status.in_(["paid", "received"])).count()
-    refunded_count = TPSOrder.query.filter_by(order_status="refunded").count()
+    refunded_count = TPSReturnRequest.query.filter_by(status="refunded").count()
 
     return jsonify({
         "data": {
@@ -328,7 +330,7 @@ def finance_stats():
             "pending_po_payments": pending_pos,
             "completed_pos": paid_pos,
             "refunded_orders": refunded_count,
-            "items_sold": sum(o.quantity for o in paid_orders),
+            "items_sold": sum(int(o.quantity or 0) for o in paid_orders),
         }
     })
 

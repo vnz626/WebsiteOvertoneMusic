@@ -10,6 +10,7 @@ import api from "../../api";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
+import { getOrderStatusMeta } from "../../utils/orderStatus";
 import toast from "react-hot-toast";
 
 export default function WarehouseDeliveryOrders() {
@@ -117,9 +118,9 @@ export default function WarehouseDeliveryOrders() {
       <div className="flex flex-wrap items-center gap-1.5">
         {[
           { id: "all", label: "Semua Pesanan" },
-          { id: "paid", label: "Perlu Dipacking" },
-          { id: "packed", label: "Siap Kirim / Tunggu Kurir" },
+          { id: "processing", label: "Perlu Dipacking / Diproses" },
           { id: "shipped", label: "Sudah Dikirim (Ada Resi)" },
+          { id: "delivered", label: "Terkirim" },
         ].map((f) => (
           <button
             key={f.id}
@@ -228,17 +229,13 @@ export default function WarehouseDeliveryOrders() {
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-center">
-                      {ord.order_status === "shipped" ? (
-                        <Badge variant="success">Dikirim via Ekspedisi</Badge>
-                      ) : ord.order_status === "packed" ? (
-                        <Badge variant="info">Selesai Dipacking</Badge>
-                      ) : (
-                        <Badge variant="warning">Perlu Dipacking</Badge>
-                      )}
+                      <Badge tone={getOrderStatusMeta(ord).tone}>
+                        {getOrderStatusMeta(ord).label}
+                      </Badge>
                     </td>
                     <td className="px-4 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        {ord.order_status === "paid" && (
+                        {ord.order_status === "processing" && (
                           <Button
                             type="button"
                             variant="secondary"

@@ -196,7 +196,7 @@ export default function ExecutiveDrilldown() {
                         width={150}
                         tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
                         tickFormatter={(v) => {
-                          const short = String(v).replace(/^Overtone Pro Cinema Store — /, "");
+                          const short = String(v).replace(/^Focalpoint\.pro\s*[—–-]\s*/i, "");
                           return short.length > 24 ? `${short.slice(0, 23)}…` : short;
                         }}
                         interval={0}

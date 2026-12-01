@@ -10,6 +10,11 @@ import api from "../../api";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import { formatRupiah } from "../../utils/format";
+import {
+  getFulfillmentLabel,
+  getOrderStatusMeta,
+  normalizeFulfillmentMethod,
+} from "../../utils/orderStatus";
 
 export default function FinanceTransactions() {
   const [transactions, setTransactions] = useState([]);
@@ -36,8 +41,9 @@ export default function FinanceTransactions() {
   }, []);
 
   const filtered = transactions.filter((t) => {
+    const normMethod = normalizeFulfillmentMethod(t.fulfillment_method);
     const matchFulfillment =
-      filterFulfillment === "all" || t.fulfillment_method === filterFulfillment;
+      filterFulfillment === "all" || normMethod === filterFulfillment;
     const matchSearch =
       !search ||
       t.invoice_code?.toLowerCase().includes(search.toLowerCase()) ||
@@ -47,15 +53,15 @@ export default function FinanceTransactions() {
   });
 
   const totalRevenue = transactions
-    .filter((t) => t.status === "paid" || t.order_status === "completed")
+    .filter((t) => (t.payment_status === "paid" || t.status === "paid") && t.order_status !== "cancelled")
     .reduce((acc, c) => acc + (c.total_price || 0), 0);
 
   const clickAndCollectCount = transactions.filter(
-    (t) => t.fulfillment_method === "click_and_collect"
+    (t) => normalizeFulfillmentMethod(t.fulfillment_method) === "pickup"
   ).length;
 
   const deliveryCount = transactions.filter(
-    (t) => t.fulfillment_method === "delivery"
+    (t) => normalizeFulfillmentMethod(t.fulfillment_method) === "delivery"
   ).length;
 
   return (
@@ -157,8 +163,8 @@ export default function FinanceTransactions() {
           </button>
           <button
             type="button"
-            onClick={() => setFilterFulfillment("click_and_collect")}
-            className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${filterFulfillment === "click_and_collect"
+            onClick={() => setFilterFulfillment("pickup")}
+            className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${filterFulfillment === "pickup"
                 ? "bg-accent text-white"
                 : "border border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
               }`}
@@ -222,13 +228,13 @@ export default function FinanceTransactions() {
                       )}
                     </td>
                     <td className="px-4 py-3.5">
-                      {t.fulfillment_method === "click_and_collect" ? (
-                        <Badge variant="accent">
+                      {normalizeFulfillmentMethod(t.fulfillment_method) === "pickup" ? (
+                        <Badge tone="accent">
                           <Store size={11} aria-hidden="true" /> Click &amp; Collect
                         </Badge>
                       ) : (
-                        <Badge variant="neutral">
-                          <Truck size={11} aria-hidden="true" /> Ekspedisi
+                        <Badge tone="neutral">
+                          <Truck size={11} aria-hidden="true" /> {getFulfillmentLabel(t.fulfillment_method)}
                         </Badge>
                       )}
                     </td>
@@ -236,17 +242,8 @@ export default function FinanceTransactions() {
                       {formatRupiah(t.total_price)}
                     </td>
                     <td className="px-4 py-3.5 text-center">
-                      <Badge
-                        variant={
-                          t.status === "paid" || t.order_status === "paid"
-                            ? "success"
-                            : t.status === "refunded" ||
-                              t.order_status === "refunded"
-                              ? "danger"
-                              : "warning"
-                        }
-                      >
-                        {(t.order_status || t.status || "pending").toUpperCase()}
+                      <Badge tone={getOrderStatusMeta(t).tone}>
+                        {getOrderStatusMeta(t).label}
                       </Badge>
                     </td>
                   </tr>

@@ -24,12 +24,14 @@ function CategoryTile({ tile }) {
             className="h-full w-full object-cover transition-transform duration-normal group-hover:scale-[1.04]"
           />
         ) : (
-          <Icon
-            size={30}
-            strokeWidth={1.6}
-            className="text-ink-muted group-hover:text-accent transition-colors duration-fast"
-            aria-hidden="true"
-          />
+          <div className="flex flex-col items-center justify-center gap-1.5 px-2 text-center text-ink-muted">
+            <Icon
+              size={34}
+              strokeWidth={1.6}
+              className="group-hover:text-accent transition-colors duration-fast"
+              aria-hidden="true"
+            />
+          </div>
         )}
       </div>
       <div className="flex flex-1 flex-col justify-between p-3.5">

@@ -104,12 +104,12 @@ export default function InternalLogin() {
           </div>
           <div className="flex flex-col gap-1.5">
             {[
-              { label: "Super Admin", username: "admin", email: "admin@overtone.id" },
-              { label: "General Manager", username: "manager", email: "manager@overtone.id" },
-              { label: "Finance Controller", username: "finance", email: "finance@overtone.id" },
-              { label: "Warehouse Lead", username: "warehouse", email: "warehouse@overtone.id" },
-              { label: "Operational Staff", username: "store", email: "store@overtone.id" },
-              { label: "Owner / Executive (EIS)", username: "owner", email: "owner@overtone.id" },
+              { label: "Super Admin", username: "admin", email: "admin@focalpoint.pro" },
+              { label: "General Manager", username: "manager", email: "manager@focalpoint.pro" },
+              { label: "Finance Controller", username: "finance", email: "finance@focalpoint.pro" },
+              { label: "Warehouse Lead", username: "warehouse", email: "warehouse@focalpoint.pro" },
+              { label: "Operational Staff", username: "store", email: "store@focalpoint.pro" },
+              { label: "Owner / Executive (EIS)", username: "owner", email: "owner@focalpoint.pro" },
             ].map((d) => (
               <button
                 key={d.label}

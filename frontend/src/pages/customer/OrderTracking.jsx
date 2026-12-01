@@ -18,6 +18,11 @@ import api from "../../api";
 import Button from "../../components/ui/Button";
 import Badge from "../../components/ui/Badge";
 import { formatRupiah, formatDate, errorMessage } from "../../utils/format";
+import {
+  DELIVERY_TIMELINE_STEPS,
+  PICKUP_TIMELINE_STEPS,
+  normalizeFulfillmentMethod,
+} from "../../utils/orderStatus";
 import { printInvoice } from "../../utils/printInvoice";
 
 export default function OrderTracking({ isGuest = false }) {
@@ -79,58 +84,40 @@ export default function OrderTracking({ isGuest = false }) {
   }
 
   const order = trackingData?.order || trackingData;
-  const isClickAndCollect = order?.fulfillment_method === "click_and_collect";
+  const isClickAndCollect = normalizeFulfillmentMethod(order?.fulfillment_method) === "pickup";
   const timeline = trackingData?.timeline || [];
 
-  // Tahapan Stepper
-  const deliverySteps = [
-    { key: "created", label: "Pesanan Dibuat", desc: "Menunggu pembayaran" },
-    { key: "paid", label: "Pembayaran Lunas", desc: "Menunggu proses gudang" },
-    { key: "packed", label: "Dikemas Gudang", desc: "Cek kelengkapan unit" },
-    { key: "shipped", label: "Dalam Pengiriman", desc: "Kurir ekspedisi" },
-    { key: "delivered", label: "Pesanan Diterima", desc: "Transaksi selesai" },
-  ];
-
-  const pickupSteps = [
-    { key: "created", label: "Pesanan Dibuat", desc: "Reservasi unit" },
-    { key: "paid", label: "Pembayaran Lunas", desc: "Terbit Pickup Pass" },
-    { key: "ready", label: "Siap di Showroom", desc: "Siap diambil di cabang" },
-    { key: "collected", label: "Sudah Diambil", desc: "Serah terima toko" },
-  ];
-
-  const steps = isClickAndCollect ? pickupSteps : deliverySteps;
+  const steps = isClickAndCollect ? PICKUP_TIMELINE_STEPS : DELIVERY_TIMELINE_STEPS;
 
   function getStepStatus(stepKey, stepIdx) {
     if (!order) return "upcoming";
-    const status = (order.status || order.order_status || "").toLowerCase();
-    
-    // Delivery Logic
+    const status = String(order.order_status || order.status || "").toLowerCase();
+
     if (!isClickAndCollect) {
       if (status === "delivered" || status === "completed") return "completed";
       if (status === "shipped") {
         if (stepIdx <= 3) return stepIdx === 3 ? "active" : "completed";
         return "upcoming";
       }
-      if (status === "packed") {
+      if (status === "processing" || status === "packed") {
         if (stepIdx <= 2) return stepIdx === 2 ? "active" : "completed";
         return "upcoming";
       }
-      if (status === "paid" || order.payment_status === "paid") {
+      if (order.payment_status === "paid") {
         if (stepIdx <= 1) return stepIdx === 1 ? "active" : "completed";
         return "upcoming";
       }
       return stepIdx === 0 ? "active" : "upcoming";
     }
 
-    // Click & Collect Logic
     if (order.ticket_status === "used" || order.pickup_status === "collected" || status === "completed") {
       return "completed";
     }
-    if (order.pickup_status === "ready" || status === "packed") {
+    if (status === "ready_for_pickup" || order.pickup_status === "ready") {
       if (stepIdx <= 2) return stepIdx === 2 ? "active" : "completed";
       return "upcoming";
     }
-    if (status === "paid" || order.payment_status === "paid") {
+    if (order.payment_status === "paid") {
       if (stepIdx <= 1) return stepIdx === 1 ? "active" : "completed";
       return "upcoming";
     }
