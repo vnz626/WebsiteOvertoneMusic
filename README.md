@@ -1,306 +1,317 @@
 <div align="center">
 
-<!-- Animated Cinema Viewfinder Banner -->
-<img src="assets/focalpoint-banner-animated.svg" alt="Focalpoint.pro Omnichannel Retail ERP" width="100%" />
+<img src="assets/focalpoint-banner-animated.svg" alt="Focalpoint.pro — Omnichannel Retail ERP" width="100%" />
 
-<br/>
+# Focalpoint.pro
 
-<!-- Realtime Animated Typing Headline -->
-<a href="https://git.io/typing-svg">
-  <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=700&size=19&duration=3200&pause=1100&color=E8622C&center=true&vCenter=true&width=780&lines=Focalpoint.pro+%E2%80%94+Omnichannel+Retail+ERP+Cinema+%26+Broadcast+Gear;7+Enterprise+Subsystems%3A+TPS+%C2%B7+OAS+%C2%B7+KMS+%C2%B7+MIS+%C2%B7+DSS+%C2%B7+ES+%C2%B7+EIS;Forward+Chaining+%26+Certainty+Factor+Gear+Troubleshooter+%26+RMA+Expert+System;Dual-Scope+KMS+%26+Internal+Staff+SOP+Compliance+Matrix;Hybrid+AHP-TOPSIS+Smart+Restock+Decision+Support+System;Showroom+POS+Kasir%2C+Click+%26+Collect+%26+Serial+Number+Tracking;End-to-End+RMA+Warranty+Claims+%26+Deadstock+Clearance+Simulator" alt="Focalpoint.pro Typing Animation" />
-</a>
+**Omnichannel Retail ERP dan E-Commerce Perlengkapan Sinematografi & Broadcast**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Release-v4.0.0--Pro-E8622C?style=for-the-badge&logo=target&logoColor=white" alt="Release v4.0.0" />
-  <img src="https://img.shields.io/badge/Frontend-React_18_+_Vite-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18 + Vite" />
-  <img src="https://img.shields.io/badge/Styling-Tailwind_CSS-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Backend-Python_Flask_REST_API-4B8BBE?style=for-the-badge&logo=python&logoColor=white" alt="Python Flask" />
-  <img src="https://img.shields.io/badge/Database-MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL" />
-  <img src="https://img.shields.io/badge/Decision_Engine-Hybrid_AHP--TOPSIS-A855F7?style=for-the-badge&logo=graphql&logoColor=white" alt="AHP-TOPSIS" />
-  <img src="https://img.shields.io/badge/Expert_Engine-Forward_Chaining_%26_CF-10B981?style=for-the-badge&logo=probot&logoColor=white" alt="Forward Chaining & CF" />
+<p>
+  <img src="https://img.shields.io/badge/React-18.3-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React 18.3" />
+  <img src="https://img.shields.io/badge/Vite-5.4-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 5.4" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3.4-0F172A?style=flat-square&logo=tailwindcss&logoColor=38BDF8" alt="Tailwind CSS 3.4" />
+  <img src="https://img.shields.io/badge/Flask-3.0-0F172A?style=flat-square&logo=flask&logoColor=white" alt="Flask 3.0" />
+  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql&logoColor=white" alt="MySQL" />
+  <img src="https://img.shields.io/badge/Recharts-3.10-E8622C?style=flat-square" alt="Recharts 3.10" />
 </p>
+
+[Ringkasan](#ringkasan-sistem) · [Arsitektur](#arsitektur) · [Subsistem](#subsistem-enterprise) · [Mulai Cepat](#mulai-cepat) · [Akun Demo](#akun-demo) · [Perombakan](#perombakan--penyederhanaan) · [Struktur Proyek](#struktur-proyek)
 
 </div>
 
 ---
 
-## 🎬 Tentang Focalpoint.pro
+## Ringkasan Sistem
 
-**Focalpoint.pro** adalah sistem **Omnichannel Retail ERP (Enterprise Resource Planning)** dan platform e-commerce terpadu untuk industri peralatan sinematografi, kamera bioskop, lensa *prime cine*, stabilizer 4-axis, tata cahaya studio, dan perangkat audio *broadcast* profesional.
+**Focalpoint.pro** adalah aplikasi web **Omnichannel Retail ERP** dan etalase e-commerce untuk operasional ritel peralatan sinematografi, kamera digital, lensa cine, stabilizer, tata cahaya, dan audio broadcast. Platform ini menyatukan kanal belanja pelanggan, kasir showroom (*Showroom POS*), manajemen gudang bernomor seri, pengadaan B2B (*Purchase Order*), pusat pengetahuan dual-scope, pelaporan laba rugi, pendukung keputusan restock (*AHP-TOPSIS*), sistem pakar diagnosis perangkat (*Forward Chaining + Certainty Factor*), serta sistem informasi eksekutif pada data mart terpisah.
 
-Sistem ini mengintegrasikan seluruh mata rantai operasional ritel kamera:
-1. **Pengadaan Resmi (B2B Purchase Order)** dari distributor prinsipal (Sony Cinema Line, RED Digital Cinema, Canon Professional, ARRI, DJI Enterprise, Aputure, RØDE, Atomos).
-2. **Manajemen Inventaris Fisik & Nomor Seri**: Pelacakan nomor seri unik sensor (*Camera Body S/N*) dan optik (*Lens S/N*).
-3. **Showroom Experience & Click & Collect**: Serah-terima unit langsung di fasilitas *Studio Camera Test Bay* dan pengujian *10-Point Sensor Calibration & Cleanroom QC*.
-4. **Kasir Showroom POS**: Transaksi offline dengan auto-deduct komponen paket rig/bundling dan cetak struk transaksi resmi.
-5. **Simulasi Likuidasi Deadstock**: Analisis *aging inventory* berkawal batas margin aman (*Margin Guardrail*).
-6. **Notifikasi Terpadu (WhatsApp & In-App Bell)** dengan antrean *Outbox Asinkron* yang tahan gangguan koneksi.
-7. **Sistem Pendukung Keputusan Pengadaan (Smart Restock DSS)** berbasis algoritma ilmiah *Hybrid AHP-TOPSIS*.
-8. **Sistem Pakar (Expert System - ES)**: Gear Troubleshooter untuk pelanggan berbasis *forward chaining* multi-tahap dan *Certainty Factor (CF)*.
-9. **Executive Information System (EIS)**: scorecard KPI vs target, drill-down, dan peringatan dini untuk pimpinan, di database data mart terpisah.
+Backend dibangun di atas **Flask REST API** dengan kontrol akses berbasis peran (**JWT + RBAC** untuk 7 peran) dan dua skema MySQL terpisah (`overtone_store` untuk transaksi operasional dan `focalpoint_eis` untuk data mart eksekutif). Frontend menggunakan **React 18**, **Vite**, dan **Tailwind CSS** dengan pemisahan tata letak antara etalase publik dan ruang kerja internal berdasarkan 7 subsistem enterprise (**TPS, OAS, KMS, MIS, DSS, ES, EIS**).
+
+### Tech Stack
+
+| Lapisan | Teknologi | Versi (Kode Aktual) | Peran Utama |
+|---|---|---|---|
+| **Frontend** | React, React Router DOM, Vite | `18.3.1` / `6.27.0` / `5.4.10` | SPA publik & workspace internal 7 subsistem |
+| **UI & Visualisasi** | Tailwind CSS, Lucide React, Recharts, Framer Motion | `3.4.14` / `0.454.0` / `3.10.1` / `11.11.9` | Komponen UI seragam, grafik MIS/EIS, transisi |
+| **HTTP & Pemindaian** | Axios, `html5-qrcode` | `1.7.7` / `2.3.8` | Klien API JWT & verifikasi kode Click & Collect |
+| **Backend API** | Flask, Flask-SQLAlchemy, Flask-JWT-Extended, Flask-CORS | `3.0.3` / `3.1.1` / `4.6.0` / `4.0.1` | REST API, ORM, autentikasi & otorisasi peran |
+| **Database & Driver** | MySQL, PyMySQL, Cryptography | `PyMySQL 1.1.1` | OLTP `overtone_store` & Data Mart `focalpoint_eis` |
+| **Penjadwal & Dokumen** | APScheduler, ReportLab, `qrcode`, Pillow | `3.10.4` / `4.2.5` / `7.4.2` | ETL harian EIS (01:00 WIB) & generator dokumen |
 
 ---
 
-## 🏛️ Arsitektur 7 Subsistem Enterprise
+## Arsitektur
 
-Arsitektur basis data relasional dikelompokkan secara terstruktur ke dalam 7 subsistem enterprise:
+Sistem memisahkan beban kerja transaksional harian (**OLTP**) dari beban kerja analitik pimpinan (**OLAP / Data Mart**). Tidak ada *foreign key* lintas database; keterkaitan entitas di `focalpoint_eis` disimpan melalui `source_*_id`.
 
-| Subsistem | Tabel Database Fisik | Ruang Lingkup & Tanggung Jawab Operasional |
-|:---|:---|:---|
-| **TPS (Transaction Processing System)** | `tps__products`, `tps__product_variants`, `tps__bundles`, `tps__customers`, `tps__orders`, `tps__order_status_history`, `tps__store_branches`, `tps__purchase_orders`, `tps__inventory_logs`, `tps__branch_stocks`, `tps__stock_transfers`, `tps__return_requests`, `tps__wishlists` | Katalog hardware, varian SKU sensor/mount, checkout omnichannel, kasir Showroom POS, reservasi Click & Collect, pengiriman hardcase ber-asuransi (JNE Trucking), riwayat timeline pesanan, dan siklus klaim garansi retur (RMA). |
-| **OAS (Office Automation System)** | `oas__staff`, `oas__announcements`, `oas__notifications`, `oas__notification_outbox`, `oas__support_tickets`, `oas__support_messages`, `oas__system_settings`, `oas__audit_logs`, `oas__staff_shifts` | Manajemen staf & RBAC, drawer hamburger internal, antrean outbox pengiriman notifikasi WhatsApp & Email, live concierge chat handover, presensi shift staf toko, dan catatan audit trail append-only seluruh aksi sensitif. |
-| **KMS (Knowledge Management System)** | `kms__brands_suppliers`, `kms__categories`, `kms__articles`, `kms__article_feedback`, `kms__faqs`, `kms__sop_acknowledgements` | **Dual-Scope KMS**: Memisahkan panduan teknis publik (*Filmmaker Knowledge Base*) dengan *Standard Operating Procedures* rahasia internal staf (*SOP Divisi*), persistensi konfirmasi pemahaman, dan **Matriks Kepatuhan Staf (Compliance Matrix)**. |
-| **MIS (Management Information System)** | `mis__daily_metrics`, `mis__executive_reports`, `mis__product_performance`, `mis__sales_summary` | Analitik omset, perbandingan Harga Pokok Penjualan (HPP/COGS), dan margin laba kotor. |
-| **DSS (Decision Support System)** | `dss__criteria`, `dss__subcriteria_ranges`, `dss__ahp_matrices`, `dss__sessions`, `dss__topsis_results` | Sistem pendukung keputusan prioritas restock cinema hardware menggunakan algoritma **Hybrid AHP (Analytic Hierarchy Process)** untuk pembobotan 5 kriteria multi-dimensi dan **TOPSIS** untuk perangkingan preferensi varian dengan optimasi kuota pagu anggaran PO. |
-| **ES (Expert System / Sistem Pakar)** | `es__symptoms_facts`, `es__rules`, `es__conclusions`, `es__consultations` | Mesin inferensi forward chaining (multi-tahap, working memory, fakta antara) + Certainty Factor: Gear Troubleshooter untuk pelanggan serta pengelolaan basis aturannya. |
-| **EIS (Executive Information System)** | database **`focalpoint_eis`**: `eis_dim_*` (date, branch, product, kpi), `eis_fact_*` (sales, inventory, returns, purchase), `eis_kpi_targets`, `eis_kpi_actuals`, `eis_alert_rules`, `eis_alerts`, `eis_etl_runs` | Informasi pimpinan: scorecard KPI vs target, drill-down bertingkat, dan peringatan dini (*exception reporting*) untuk Owner/Direktur. |
-
-### 🗄️ Dua Database: OLTP + Data Mart EIS
-
-Database utama `overtone_store` dipakai untuk transaksi harian (OLTP). EIS memakai database kedua **`focalpoint_eis`** (data mart, *star schema*: 4 dimensi, 4 fakta, 2 tabel KPI, 2 tabel peringatan, 1 log ETL) yang diisi lewat proses ETL.
-
-```
-┌──────────────────────┐   ETL (sync)    ┌──────────────────────────────┐
-│ overtone_store (OLTP)│ ──────────────▶ │ focalpoint_eis (Data Mart)   │
-│ tps__orders          │  extract        │ eis_dim_*   (dimensi)        │
-│ tps__product_variants│  transform      │ eis_fact_*  (fakta agregat)  │
-│ tps__store_branches  │  load           │ eis_kpi_*   (target & hasil) │
-│ tps__return_requests │                 │ eis_alert*  (exception)      │
-│ tps__purchase_orders │                 │ eis_etl_runs (log ETL)       │
-└──────────────────────┘                 └──────────────────────────────┘
-        ▲ ditulis oleh TPS/OAS/...                 ▲ hanya dibaca EIS
+```mermaid
+flowchart LR
+    Client["Frontend SPA (React 18 + Vite)"] -->|HTTP JSON + JWT| API["Flask REST API (RBAC)"]
+    API -->|Tulis / Baca Harian| OLTP[("overtone_store — OLTP (TPS, OAS, KMS, MIS, DSS, ES)")]
+    API -->|Baca Scorecard & Alert| EIS[("focalpoint_eis — Star Schema Data Mart")]
+    OLTP -->|APScheduler 01:00 WIB / Sync Manual| ETL["EIS ETL Pipeline + Alert Scanner"]
+    ETL -->|Load Dimensi & Fakta| EIS
+    API --> Outbox["Outbox Worker (WhatsApp / Email, 3x Retry)"]
+    API --> Audit["Audit Logger (oas__audit_logs)"]
 ```
 
-- Tidak ada foreign key lintas database; relasi disimpan sebagai `source_*_id`.
-- EIS hanya **membaca** `overtone_store`. Selain `focalpoint_eis`, ia hanya menulis notifikasi, outbox WhatsApp, dan audit log.
-- Job otomatis **01:00 WIB**: ETL incremental → hitung KPI → pindai peringatan → kirim notifikasi (matikan dengan `EIS_SCHEDULER_ENABLED=false`).
+- **Isolasi ETL**: EIS hanya membaca tabel operasional `overtone_store`, memproses dimensi (`eis_dim_*`) dan fakta agregat (`eis_fact_*`) ke `focalpoint_eis`, lalu mengevaluasi rule peringatan (`eis_alert_rules`). Penjadwal otomatis 01:00 WIB dapat dinonaktifkan melalui `EIS_SCHEDULER_ENABLED=false`.
+- **MIS vs. EIS**:
 
-### ⚖️ MIS vs EIS
-
-| Aspek | MIS | EIS |
+| Aspek | MIS (`/admin/mis`, `/finance/dashboard`) | EIS (`/executive/*`) |
 |---|---|---|
-| Pengguna | Manajer operasional | Owner / direktur |
-| Pertanyaan | "Apa yang terjadi?" (laporan periodik) | "Apakah target tercapai? Di mana masalahnya?" |
-| Data | Database operasional + tabel ringkasan MIS | Data mart terpisah (star schema) hasil ETL |
-| Ciri | Laporan rinci, tabel | Scorecard vs target, drill-down, exception reporting |
-| Interaksi | Membaca laporan | Menetapkan target, menindaklanjuti peringatan |
+| **Pengguna** | Manajer Operasional & Finance Controller | Owner / Direktur Eksekutif |
+| **Fokus Pertanyaan** | *"Apa yang terjadi?"* (laporan periodik & L/R) | *"Apakah target tercapai? Di mana penyimpangannya?"* |
+| **Sumber Data** | Database operasional + tabel ringkasan `mis__*` | Data mart terpisah `focalpoint_eis` (*star schema*) |
+| **Interaksi Utama** | Membaca grafik omset, L/R, performa cabang | Scorecard vs target, drill-down 5 level, peringatan, penetapan target KPI |
 
 ---
 
-## ⚡ Fitur Utama Berdasarkan Modul
+## Subsistem Enterprise
 
-### 1. Etalase Publik & Pengalaman Belanja Filmmaker (TPS)
-- **Etalase Publik & Pencarian**: Katalog kamera, lensa, gimbal, lighting, dan audio dengan filter kategori/merek/clearance dan placeholder ikon kategori saat foto produk belum tersedia (*fallback* foto eksternal Unsplash telah dihapus; isi `image_url` dengan foto produk asli di Katalog untuk menampilkan gambar unit).
-- **Showcase Paket Rig**: Paket perlengkapan produksi dengan pengurangan stok multi-komponen otomatis.
-- **Dual Fulfillment Option**:
-  - *Click & Collect*: Mengambil pesanan di showroom resmi terdekat dengan verifikasi kode unik *Pickup Pass* dan fasilitas gratis uji di *Studio Camera Test Bay*.
-  - *Pengiriman Ekspedisi*: Proteksi packing hardcase kayu anti-statis berasuransi dengan nomor resi kurir real-time.
-- **Cetak Dokumen Resmi E-Invoice PDF**: Dilengkapi kop surat resmi, stempel lunas, rincian nomor seri fisik (*Camera Body S/N & Lens S/N*), serta sertifikasi kelulusan *10-Point Sensor Calibration QC*.
-- **Portal Pelacakan Pesanan & Status Stepper (`/track`)**: Akses mandiri pelacakan status pesanan dengan visual stepper 5-tahap (dapat diakses tamu tanpa login via Invoice + Email / WhatsApp).
-- **Portal Klaim Retur & Garansi RMA Mandiri (`/returns`)**: Pelanggan dapat mengajukan klaim garansi produk (*sensor defect, optical issue, electronic failure, gimbal drift*) disertai unggah foto bukti kerusakan.
-- **Wishlist (`/wishlist`)**: Menyimpan produk pilihan dan menghapusnya dari daftar simpanan.
-- **Direktori 5 Showroom Resmi (`/offline-stores`)**: Informasi 5 cabang showroom (Jakarta, Tangerang, Bandung, Surabaya, Bali) dengan jam operasional, navigasi Google Maps, dan tautan WhatsApp.
-- **Bantuan & Tiket Pelanggan (`/help#bantuan`)**: Artikel bantuan publik, tombol WhatsApp per cabang showroom, dan form kirim tiket bantuan ke tim toko.
-- **1-Click Quick Demo Login**: Tombol akses cepat di halaman login untuk menguji berbagai peran (Super Admin, Manager, Finance, Warehouse, Store Staff, Customer) tanpa mengetik manual.
+Workspace internal dikelompokkan per subsistem pada sidebar untuk 6 peran staf (ditambah etalase dan portal pelanggan).
 
-### 2. Showroom POS & Konsol Toko (`/store/*`)
-- **Showroom POS Kasir (`/store/pos`)**: Kasir cepat untuk pelanggan walk-in maupun member terdaftar, mendukung pembayaran Tunai atau QRIS, cetak struk resmi, dan auto-deduct inventaris toko.
-- **Tiket Bantuan (`/store/tickets`)**: Daftar tiket bantuan dari halaman `/help`, lengkap dengan catatan internal dan pembaruan status (`open → in_progress → resolved`).
-- **Pemeriksaan & Serah Terima Click & Collect (`/store/pickups`)**: Validasi *Pickup Pass* saat pelanggan tiba di showroom.
-- **Presensi Check-in/Check-out Staf Toko**: Banner check-in non-blocking berdasarkan cabang showroom serta auto clock-out setelah 14 jam.
+| Subsistem | Fitur Inti yang Berjalan | Tabel Database Utama |
+|---|---|---|
+| **TPS** *(Transaction Processing System)* | Katalog publik & Master Katalog internal (+ clearance HPP guardrail), keranjang & checkout, lacak pesanan tamu (`/track`), wishlist (`/wishlist`), Showroom POS kasir, Click & Collect, stok & nomor seri gudang, Purchase Order (pengajuan → approval → bayar → terima), retur & klaim RMA, bundling | `tps__products`, `tps__product_variants`, `tps__bundles`, `tps__customers`, `tps__orders`, `tps__order_status_history`, `tps__store_branches`, `tps__branch_stocks`, `tps__stock_transfers`, `tps__purchase_orders`, `tps__inventory_logs`, `tps__return_requests`, `tps__wishlists` |
+| **OAS** *(Office Automation System)* | Manajemen staf & RBAC, absensi check-in/check-out shift (WIB + deteksi lupa check-out >14 jam), pusat notifikasi + outbox asinkron (3× retry), audit trail append-only (`WIB`), tiket bantuan (`/help` → `/store/tickets`) | `oas__staff`, `oas__staff_shifts`, `oas__notifications`, `oas__notification_outbox`, `oas__support_tickets`, `oas__support_messages`, `oas__audit_logs`, `oas__announcements`, `oas__system_settings` |
+| **KMS** *(Knowledge Management System)* | Artikel bantuan publik terisolasi (`/help`), SOP internal bertarget peran + versi + konfirmasi baca, Matriks Kepatuhan Staf, manajemen merek & supplier (`/manager/suppliers`) | `kms__categories`, `kms__articles`, `kms__article_feedback`, `kms__faqs`, `kms__sop_acknowledgements`, `kms__brands_suppliers` |
+| **MIS** *(Management Information System)* | Dashboard MIS manajer (4 KPI, tren omset vs laba kotor, komposisi kanal, performa cabang, ringkasan ES), laporan Laba Rugi (P&L) & transaksi finance | `mis__daily_metrics`, `mis__executive_reports`, `mis__product_performance`, `mis__sales_summary` |
+| **DSS** *(Decision Support System)* | Smart Restock berbasis **Hybrid AHP-TOPSIS** (5 kriteria, uji konsistensi CR ≤ 0,10, pagu anggaran, konversi item terpilih menjadi Draft PO, panel *"Lihat Perhitungan"* dapat dilipat) | `dss__criteria`, `dss__subcriteria_ranges`, `dss__ahp_matrices`, `dss__sessions`, `dss__topsis_results` |
+| **ES** *(Expert System)* | **Gear Troubleshooter** pelanggan (`/troubleshoot`) dengan *forward chaining* multi-tahap + *Certainty Factor* dan penjelasan penalaran; pengelolaan basis aturan IF-THEN di `/admin/es-rules`; ringkasan diagnosis read-only pada verifikasi retur toko | `es__symptoms_facts`, `es__rules`, `es__conclusions`, `es__consultations` |
+| **EIS** *(Executive Information System)* | Ringkasan eksekutif (scorecard KPI + prorata periode berjalan), drill-down 5 tingkat tersimpan di URL, peringatan dini & aturan alert (tab terpisah), pengelolaan target KPI dengan penguncian periode lama | Database `focalpoint_eis`: `eis_dim_*`, `eis_fact_*`, `eis_kpi_targets`, `eis_kpi_actuals`, `eis_alert_rules`, `eis_alerts`, `eis_etl_runs` |
 
-### 3. Dual-Scope KMS & Matriks Kepatuhan Staf
-- **Isolasi Penuh Dokumen**: Endpoint publik `GET /api/kms/articles` terisolasi ketat dari dokumen SOP internal pegawai.
-- **Distribusi SOP Berbasis Peran**: Staf otomatis menerima SOP divisinya masing-masing (`target_role`) ditambah SOP umum perusahaan (`all_internal`).
-- **Audit Pemahaman Database (`kms__sop_acknowledgements`)**: Staf menandai dokumen sebagai dipahami. Kenaikan versi SOP otomatis mereset status baca dan mewajibkan baca ulang (*Outdated SOP alert*).
-- **Panel Matriks Kepatuhan Staf (`/admin/kms?tab=compliance`)**: Memantau persentase kepatuhan membaca tiap personel staf dan tingkat kepatuhan per dokumen instruksi kerja.
+### Sorotan Teknis per Modul
 
-### 4. Pengaturan Harga Clearance (TPS — Master Katalog) & Pemantauan Deadstock (EIS)
-- **Umur Stok di Master Katalog (`/manager/catalog`)**: Klasifikasi bucket (*Fresh*, *Moderate*, *Slow-moving*, *Deadstock*), filter umur stok, serta modal **Atur Harga Clearance** (slider diskon, perhitungan margin per unit, guardrail menolak harga di bawah HPP, dan batal clearance).
-- **Pemantauan Deadstock di EIS**: Nilai dan rasio deadstock (`DEADSTOCK_VALUE`) dipantau pada Executive Information System (`/executive`).
+<details>
+<summary><strong>1. Smart Restock DSS — Hybrid AHP-TOPSIS (`/manager/dss`)</strong></summary>
 
-### 5. Modul Gudang & Rantai Pasok (`/warehouse/*`)
-- **Kartu Stok & Manajemen Nomor Seri**: Pelacakan nomor seri sensor (*Body S/N*) dan lensa (*Lens S/N*) di `tps__inventory_logs`.
-- **Pengadaan Restock (Purchase Order)**: Pembuatan PO pengadaan barang baru ke prinsipal distributor resmi.
-- **Penerimaan Fisik Retur & Restock (`/warehouse/returns`)**: Verifikasi barang retur, pengujian sensor *dead pixel test*, dan pemulihan mutasi stok fisik.
-- **Mutasi Antar-Cabang (`/warehouse/transfers`)**: Alur transfer barang antar Central Distribution Center Cikarang dengan showroom-showroom daerah.
+1. **Kriteria Multi-Dimensi (C1–C5)**: *Penjualan Historis*, *Margin Keuntungan Kotor*, *Lead Time Supplier*, *Ketersediaan Stok Fisik*, dan *Minat Pelanggan (Wishlist & views)*.
+2. **Pembobotan AHP**: Matriks perbandingan berpasangan Saaty 5×5 dengan validasi rasio konsistensi (*Consistency Ratio* `CR ≤ 0.10`).
+3. **Perangkingan TOPSIS**: Normalisasi matriks keputusan, pembobotan $Y$, penentuan solusi ideal positif ($A^+$) & negatif ($A^-$), jarak Euclidean ($D^+$, $D^-$), serta skor kedekatan ($V_i$).
+4. **Optimasi Plafon Anggaran & Eksekusi PO**: Daftar peringkat default 20 SKU teratas menandai item di luar pagu anggaran secara visual dan memungkinkan konversi item terpilih langsung ke *Draft Purchase Order*. Seluruh langkah matematis tersedia pada bagian **Lihat Perhitungan** (dilipat secara default).
 
-### 6. Sistem Pendukung Keputusan / Smart Restock DSS (Hybrid AHP-TOPSIS)
-- **5 Kriteria Multi-Dimensi (C1–C5)**:
-  1. *C1: Penjualan Historis* (kecepatan perputaran unit).
-  2. *C2: Margin Keuntungan Kotor* (selisih harga jual terhadap HPP).
-  3. *C3: Lead Time Supplier* (waktu pengiriman distributor internasional).
-  4. *C4: Ketersediaan Stok Fisik* (rasio pencegahan stock-out).
-  5. *C5: Minat Filmmaker / Demand* (metrik Wishlist dan pageviews).
-- **Matriks Saaty 5x5 (AHP)**: Perhitungan bobot prioritas kriteria dengan uji konsistensi (*Consistency Ratio / CR ≤ 0.10*).
-- **Perangkingan Preferensi TOPSIS**: Perhitungan solusi ideal positif ($A^+$) dan negatif ($A^-$), jarak Euclidean ($D^+$ & $D^-$), serta koefisien kedekatan ($V_i$).
-- **Optimasi Kuota Pagu Anggaran**: Menyaring rekomendasi produk dalam batas anggaran (*Within Budget* vs *Budget Exceeded*) dan tombol konversi otomatis menjadi Purchase Order resmi.
+</details>
 
-### 7. Sistem Pakar: Gear Troubleshooter (Expert System - ES)
-- **Inference engine forward chaining sungguhan** (`backend/app/services/es_engine.py`): working memory berisi fakta beserta CF; siklus *match → fire → tambah ke WM* diulang sampai fixpoint, setiap rule menyala sekali, dan rule berprioritas lebih tinggi dievaluasi lebih dulu (resolusi konflik).
-- **Tiga lapis fakta**: `G_*` (gejala pelanggan) → `H_*` (hipotesis antara yang memicu rule lain) → `D_*` (diagnosis akhir dengan solusi di `es__conclusions`).
-- **Certainty Factor (MYCIN)**: premis AND = `min(CF)`, premis OR = `max(CF)`, `CF_hasil = CF_premis × CF_rule`. Dua rule yang menyimpulkan fakta yang **sama** digabung dengan $CF_{lama} + CF_{baru} \cdot (1 - CF_{lama})$; CF antar-kesimpulan berbeda tidak pernah digabung. Fakta aktif jika CF ≥ 0.2. Jika tidak ada diagnosis terbentuk, sistem mengembalikan `INCONCLUSIVE` tanpa angka keyakinan karangan.
-- **Explanation facility**: setiap penembakan rule dicatat sebagai jejak penalaran (premis, CF premis × CF rule, kesimpulan) dan ditampilkan sebagai "Bagaimana sistem menyimpulkan ini?".
-- **Gear Troubleshooter pelanggan (`/troubleshoot`)**: pilih keluhan utama → pertanyaan lanjutan adaptif (maks. 8) dijawab dengan skala keyakinan *Pasti / Hampir pasti / Kemungkinan besar / Mungkin / Tidak* → diagnosis terurut CF dengan langkah solusi, artikel KMS publik, dan tombol aksi (*Masalah teratasi?*, servis di showroom, atau **Ajukan Klaim Garansi** yang melampirkan kode sesi ke `/returns`). Ringkasan hasil Troubleshooter tampil read-only di verifikasi retur toko (`/store/returns`).
-- **Manajemen basis aturan (`/admin/es-rules`)**: super admin menambah rule (premis boleh berupa fakta `H_*` hasil rule lain), mengatur CF (0 < CF ≤ 1) dan prioritas, serta mengaktifkan/menonaktifkan rule. Premis divalidasi terhadap katalog fakta.
-- **Keamanan**: endpoint aturan hanya untuk super admin, analitik untuk super admin & manager; Troubleshooter publik.
+<details>
+<summary><strong>2. Expert System — Gear Troubleshooter (`/troubleshoot` & `/admin/es-rules`)</strong></summary>
 
-```
-Contoh rantai inferensi (Troubleshooter)
-G_MATI_SAAT_REKAM (1.00) & G_BODY_PANAS (0.80) ──TS-01 (0.80)──▶ H_THERMAL (0.64)
-H_THERMAL (0.64) & G_REKAM_4K_HFR (1.00)       ──TS-02 (0.85)──▶ D_OVERHEAT_SETTING (0.54)
-```
+- **Mesin Inferensi (`backend/app/services/es_engine.py`)**: Forward chaining berbasis *working memory* (*match → fire → update WM* hingga *fixpoint*), resolusi konflik berdasarkan prioritas aturan, dan jaminan setiap aturan hanya menyala sekali.
+- **Taksonomi Fakta 3 Lapis**: Gejala awal (`G_*`) → Hipotesis antara (`H_*`) → Diagnosis akhir (`D_*`).
+- **Certainty Factor (MYCIN)**: Premis `AND` mengambil `min(CF)`, premis `OR` mengambil `max(CF)`, hasil `CF_premis × CF_rule`. Dua aturan dengan kesimpulan **sama** digabung dengan $CF_{lama} + CF_{baru} \cdot (1 - CF_{lama})$. Ambang aktivasi `CF ≥ 0.2`; bila tidak ada diagnosis memenuhi ambang, hasil dikembalikan sebagai `INCONCLUSIVE`.
+- **Alur Terhubung**: Hasil Troubleshooter dapat ditindaklanjuti ke artikel KMS terkait atau diteruskan ke pengajuan retur (`/returns`) beserta kode sesinya untuk dibaca tim toko di `/store/returns`.
 
-### 8. Pusat Notifikasi Terpadu & Outbox Multi-Channel (WhatsApp + Email)
-- **Asynchronous Decoupled Outbox (`oas__notification_outbox`)**: Operasional checkout dan perubahan status pesanan tidak pernah terhambat oleh koneksi eksternal.
-- **Worker Mandiri**: Dilengkapi logika retry otomatis hingga 3 kali dan logging error lengkap.
-- **Lencana Lonceng Interaktif (`NotificationBell.jsx`)**: Polling otomatis notifikasi internal staf dan filmmaker dengan pemilahan kategori visual.
+</details>
 
-### 9. Executive Information System (EIS) — `/executive`
-- **Ringkasan Eksekutif**: scorecard KPI vs target (hijau/kuning/merah dengan teks), prorata untuk periode berjalan, perubahan vs periode pembanding, tren 12 bulan, dan panel *Butuh Perhatian*.
-- **Drill-down** (`/executive/drilldown`): perusahaan → cabang (termasuk kanal ONLINE) → kategori → brand → SKU untuk omset, laba, margin, order, unit, AOV, rasio retur, dan deadstock. State tersimpan di URL.
-- **Peringatan** (`/executive/alerts`): *exception reporting* berbasis aturan (ambang, tingkat, jeda ulang, kanal lonceng/WhatsApp), tandai diketahui/selesai dengan jejak audit.
-- **Target KPI** (`/executive/targets`): target bulanan perusahaan dan omset per cabang; menyimpan target langsung menghitung ulang status. Periode yang sudah ditutup (lebih lama dari bulan lalu) terkunci.
-- Data histori demo ditandai jelas dengan label **"Termasuk data simulasi"**.
-- Sidebar ruang kerja internal dikelompokkan per subsistem: **TPS · OAS · KMS · MIS · DSS · ES · EIS**.
+<details>
+<summary><strong>3. Executive Information System (`/executive/*`)</strong></summary>
+
+- **Ringkasan (`/executive`)**: Scorecard KPI vs target (indikator teks & status warna), perhitungan prorata untuk bulan berjalan, perbandingan periode sebelumnya, dan tren 12 bulan.
+- **Drill-down (`/executive/drilldown`)**: Penelusuran berjenjang *Perusahaan → Cabang (termasuk kanal ONLINE) → Kategori → Merek → SKU* dengan state tersimpan di URL query string.
+- **Peringatan (`/executive/alerts`)**: Tab **Peringatan** (tandai diketahui/selesai dengan jejak audit) dan tab **Aturan** (`?view=rules`) untuk konfigurasi ambang batas dan kanal notifikasi.
+- **Target KPI (`/executive/targets`)**: Penetapan target bulanan perusahaan dan cabang; penyimpanan target memicu evaluasi ulang status KPI, sementara periode tertutup terkunci otomatis.
+
+</details>
 
 ---
 
-## 👥 Akun Demo untuk Pengujian Sistem
+## Mulai Cepat
 
-Database seeder master (`backend/init_overtone_db.py`) telah menyediakan akun demo siap pakai:
+### Prasyarat
+- **MySQL 8.0+ / MariaDB** (misalnya via XAMPP pada port `3306`)
+- **Python 3.10+**
+- **Node.js 18+** & **npm**
 
-| Peran (Role) | Email / Username Login | Password | Akses Halaman Utama |
-|:---|:---|:---|:---|
-| **Super Administrator** | `admin@overtone.id` (atau `admin`) | `password123` | `/admin/users`, `/admin/kms`, `/admin/es-rules`, `/admin/audit-logs` |
-| **General Manager** | `manager@overtone.id` (atau `manager`) | `password123` | `/admin/mis`, `/manager/dss`, `/manager/bundles`, `/manager/catalog`, `/manager/po` |
-| **Finance Controller** | `finance@overtone.id` (atau `finance`) | `password123` | `/finance/dashboard`, `/finance/po`, `/finance/refunds`, `/finance/transactions` |
-| **Warehouse Lead** | `warehouse@overtone.id` (atau `warehouse`) | `password123` | `/warehouse/inventory`, `/warehouse/po`, `/warehouse/orders`, `/warehouse/returns` |
-| **Store Showroom Staff** | `store@overtone.id` (atau `store`) | `password123` | `/store/pos`, `/store/tickets`, `/store/returns`, `/store/pickups` |
-| **Owner / Executive (EIS)** | `owner@overtone.id` (atau `owner`) | `password123` | `/executive`, `/executive/drilldown`, `/executive/alerts`, `/executive/targets` |
-| **Filmmaker / Customer** | `customer@overtone.id` (atau `customer`) | `password123` | `/`, `/products`, `/products/:id`, `/checkout`, `/orders`, `/wishlist`, `/track` |
-| **Tamu (Guest Track)** | *(Tanpa Login)* | *(Tanpa Login)* | `/track` (Pelacakan pesanan publik via Invoice + Email / No. WhatsApp) |
+### Variabel Lingkungan
 
-> [!NOTE]
-> Portal masuk staf internal dapat diakses melalui `/internal/portal`, sedangkan filmmaker/pelanggan umum masuk melalui `/login`.
+Konfigurasi backend dibaca oleh `backend/app/config.py` dari `backend/.env` (lihat `backend/.env.example`), dan frontend dari `frontend/.env`.
 
----
+| Berkas | Variabel | Default | Keterangan |
+|---|---|---|---|
+| `backend/.env` | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` | `localhost`, `3306`, `root`, `""` | Koneksi server MySQL |
+| `backend/.env` | `DB_NAME`, `EIS_DB_NAME` | `overtone_store`, `focalpoint_eis` | Database OLTP & data mart EIS |
+| `backend/.env` | `JWT_SECRET_KEY`, `SECRET_KEY` | dev defaults | Kunci penandatanganan JWT & sesi Flask |
+| `backend/.env` | `CORS_ORIGINS` | `http://localhost:5173,...` | Origin frontend yang diizinkan |
+| `backend/.env` | `MAIL_SUPPRESS_SEND` | `true` | `true` mencatat email ke log server tanpa SMTP asli |
+| `backend/.env` | `EIS_SCHEDULER_ENABLED` | aktif (`true`) | Set `false` untuk mematikan job ETL harian 01:00 WIB |
+| `frontend/.env` | `VITE_API_BASE_URL` | `http://localhost:5000/api` | Base URL endpoint REST API |
 
-## 🚀 Panduan Instalasi & Menjalankan Sistem
+### 1. Setup Backend & Database
 
-### 1. Prasyarat Lingkungan
-- **MySQL Server**: Tersedia melalui XAMPP atau instalasi MySQL lokal (Port default: `3306`).
-- **Python**: Versi 3.10+ (Direkomendasikan menggunakan Virtualenv di `backend/venv`).
-- **Node.js**: Versi 18.x atau lebih tinggi (disertai `npm`).
-
-### 2. Setup Database & Backend (Flask REST API)
-Buka terminal dan jalankan langkah berikut:
 ```bash
 cd backend
 
-# 1. Buat dan aktifkan virtual environment Python
+# Buat dan aktifkan virtual environment
 python -m venv venv
-
 # Windows (PowerShell):
 .\venv\Scripts\Activate.ps1
-# Windows (Command Prompt):
-.\venv\Scripts\activate.bat
 # Linux / macOS:
 source venv/bin/activate
 
-# 2. Install dependensi modul Python
+# Pasang dependensi Python
 pip install -r requirements.txt
 
-# 3. Jalankan Script Seeder Master (Membangun DB overtone_store & 28+ tabel sinema)
+# Inisialisasi database OLTP (overtone_store) & data demo
 python init_overtone_db.py
 
-# (Opsional) Database yang sudah berjalan: migrasi basis pengetahuan ES v2 tanpa reset data lain
+# Opsional: migrasi basis pengetahuan ES v2 pada database yang sudah berjalan
 python migrate_es_v2.py
 
-# Database kedua untuk EIS (focalpoint_eis). Tidak menghapus apa pun di overtone_store.
-# Pertama kali (dengan histori simulasi 12 bulan untuk demo):
+# Inisialisasi database kedua untuk EIS (focalpoint_eis) beserta histori simulasi 12 bulan
 python init_eis_db.py --demo-history
-# Ulang dari nol, hanya database EIS:
-python init_eis_db.py --reset --demo-history
-# Verifikasi query drill-down/scorecard/alert & rekonsiliasi:
-python verify_eis_db.py
 
-# Uji inference engine ES
-python -m unittest tests.test_es_engine -v
-
-# 4. Jalankan server API backend Flask
+# Jalankan server Flask REST API (http://127.0.0.1:5000)
 python run.py
 ```
-> Server backend akan aktif di: `http://127.0.0.1:5000`
 
-### 3. Setup Frontend (React 18 + Vite + Tailwind CSS)
-Buka terminal baru di folder proyek:
+> [!TIP]
+> Gunakan `python init_eis_db.py --reset --demo-history` bila hanya ingin mengulang database `focalpoint_eis` tanpa menyentuh data operasional di `overtone_store`.
+
+### 2. Setup Frontend
+
+Buka terminal baru dari akar proyek:
+
 ```bash
 cd frontend
-
-# 1. Install seluruh paket dependensi Node.js
 npm install
-
-# 2. Jalankan development server
 npm run dev
 ```
-> Aplikasi web frontend akan aktif di: `http://localhost:5173`
+
+Aplikasi web dapat diakses di `http://localhost:5173`.
+
+### 3. Pengujian & Verifikasi Build
+
+```bash
+# Uji unit mesin inferensi Expert System (chaining, CF, ambang, konflik)
+cd backend
+python -m unittest tests.test_es_engine -v
+
+# Verifikasi query scorecard, drill-down, alert & rekonsiliasi EIS
+python verify_eis_db.py
+
+# Verifikasi build produksi frontend
+cd ../frontend
+npm run build
+```
 
 ---
 
-## 📁 Struktur Direktori Proyek
+## Akun Demo
 
-```
+Database seeder (`backend/init_overtone_db.py`) menyediakan akun siap uji per peran dengan password standar `password123`.
+
+| Peran | Email / Username | Password | Rute Utama |
+|---|---|---|---|
+| **Super Administrator** | `admin@overtone.id` / `admin` | `password123` | `/admin/users`, `/admin/kms`, `/admin/es-rules`, `/admin/audit-logs` |
+| **General Manager** | `manager@overtone.id` / `manager` | `password123` | `/admin/mis`, `/manager/dss`, `/manager/catalog`, `/manager/bundles`, `/manager/po` |
+| **Finance Controller** | `finance@overtone.id` / `finance` | `password123` | `/finance/dashboard`, `/finance/po`, `/finance/refunds`, `/finance/transactions` |
+| **Warehouse Lead** | `warehouse@overtone.id` / `warehouse` | `password123` | `/warehouse/inventory`, `/warehouse/po`, `/warehouse/orders`, `/warehouse/returns` |
+| **Store Showroom Staff** | `store@overtone.id` / `store` | `password123` | `/store/pos`, `/store/tickets`, `/store/returns`, `/store/pickups` |
+| **Owner / Executive (EIS)** | `owner@overtone.id` / `owner` | `password123` | `/executive`, `/executive/drilldown`, `/executive/alerts`, `/executive/targets` |
+| **Filmmaker / Customer** | `customer@overtone.id` / `customer` | `password123` | `/`, `/products`, `/checkout`, `/orders`, `/wishlist`, `/track`, `/troubleshoot` |
+| **Tamu (Guest Track)** | *(Tanpa Login)* | — | `/track` (Invoice + Email / No. WhatsApp) |
+
+> [!NOTE]
+> Staf internal masuk melalui `/internal/portal`, sedangkan pelanggan umum masuk melalui `/login` (keduanya mendukung tombol *1-Click Demo Login*).
+
+---
+
+## Perombakan & Penyederhanaan
+
+Proyek melalui tiga tahap perombakan dengan prinsip **"satu fitur inti yang solid per subsistem"**, memangkas fitur yang *overengineered*, memperbaiki bug interaksi, serta menurunkan kepadatan halaman internal.
+
+### Keputusan per Subsistem (Dipertahankan vs. Dipangkas)
+
+| Subsistem | Fitur Inti Dipertahankan | Dipangkas / Disederhanakan | Alasan Desain |
+|---|---|---|---|
+| **TPS** | Katalog & Master Katalog, checkout, lacak pesanan, retur pelanggan, POS, Click & Collect, gudang, bundling | **Rig Builder** dihapus; **Wishlist** (`/api/wishlist`) diperbaiki; **Simulator Clearance** digabung ke Master Katalog; alur approval produk diringkas | Rig Builder tidak terhubung ke checkout dan memecah fokus belanja; clearance lebih alami dikelola langsung pada baris SKU di Master Katalog |
+| **OAS** | Manajemen staf & RBAC, absensi shift, notifikasi + outbox, audit log, tiket bantuan | **Live Chat & Floating Concierge** diganti form tiket + WhatsApp cabang di `/help`; **Mode shift** disatukan; **Ringkasan Sistem** admin dihapus | Menghapus endpoint terbuka tanpa autentikasi dan mengganti obrolan sinkron dengan tiket terstruktur (`/store/tickets`) |
+| **KMS** | Artikel bantuan publik, SOP internal + konfirmasi baca + matriks kepatuhan, daftar merek & supplier | Tab **Basis Aturan Pakar** dipindahkan ke halaman ES terpisah (`/admin/es-rules`); `QuickSopWidget` dihapus | Memisahkan domain ES dari KMS agar batas antar subsistem konsisten pada navigasi |
+| **MIS** | Dashboard MIS (manajer) + Laporan Laba Rugi (finance) | Angka pertumbuhan statis (`+14.5%`) dihapus; Dashboard MIS dipadatkan menjadi 4 KPI, 2 grafik, 1 tabel cabang, dan 1 kartu ES | Menampilkan hanya metrik hasil kalkulasi nyata dari transaksi tanpa duplikasi tabel |
+| **DSS** | Smart Restock AHP-TOPSIS + konversi Draft PO | Tab **Riwayat Sesi**, ekspor CSV, dan badge *"ES: Reliable"* dihapus; tabel dibatasi **20 baris default** dan *"Lihat Perhitungan"* dilipat default | Menghilangkan pengulangan nama produk 3× per baris dan ratusan badge visual tanpa mengurangi transparansi rumus AHP-TOPSIS |
+| **ES** | **Gear Troubleshooter** pelanggan (`/troubleshoot`) + pengelola aturan (`/admin/es-rules`) | **Diagnosa Garansi RMA** dinonaktifkan (`is_active = 0`), diganti checklist manual di `/store/returns` + tampilan read-only diagnosis Troubleshooter | Menghindari tumpang tindih dua basis aturan berbeda dan menghubungkan Troubleshooter langsung ke KMS serta alur retur |
+| **EIS** | 4 halaman EIS (`Ringkasan`, `Drill-down`, `Peringatan`, `Target KPI`) | Bagian aturan peringatan dipisahkan menjadi tab **Aturan** di samping tab **Peringatan** (`/executive/alerts?view=rules`) | Mempertahankan integritas skema `focalpoint_eis` dan ETL sekaligus merapikan tata letak halaman |
+
+### Perbandingan Sebelum & Sesudah
+
+#### 1. Sisi Publik (Beranda, Header & Footer)
+- **Sebelum**: Hero setinggi viewport penuh (`900 px`) mendorong katalog ke bawah lipatan layar; komponen *BrandTicker* & *Editorial* memuat klaim layanan yang tidak dijalankan backend; bug kondisi respons (`d.status === "success"`) menyembunyikan rail Paket Rig; drawer seluler tidak memiliki tombol keluar.
+- **Sesudah**: Hero ringkas (`min(560px, 62vh)` desktop, `420px` mobile) menampilkan strip layanan dan kartu kategori pada layar awal; rail **Promo Clearance**, **Paket Rig**, **Terbaru**, dan **Terlaris** terisi dari API nyata; kolom pencarian tersedia di seluruh header publik; drawer mobile memuat Profil, Pesanan Saya, Wishlist, Notifikasi, dan Keluar; footer disederhanakan menjadi 4 kolom.
+
+#### 2. Kepadatan Halaman Internal
+Tabel internal diseragamkan menggunakan komponen bersama (`PageHeader`, `DataTable`, `RowActions`, `Drawer`) dengan paginasi 25 baris, maksimal 7 kolom, teks minimal `12 px`, status memakai `Badge` (angka menggunakan `tabular-nums` rata kanan), serta peninjauan detail melalui panel geser (`Drawer`).
+
+| Halaman | Sebelum (Baseline Audit) | Sesudah (Struktur Terbaru) |
+|---|---|---|
+| **Master Katalog** (`/manager/catalog`) | `20.285 px` tinggi, 91 kartu bertumpuk + header tabel berulang, 369 tombol, 275 pill, 4 kartu KPI | 1 `DataTable` datar (7 kolom + aksi `⋯`, paginasi **25 baris/halaman**), tanpa kartu KPI, 1 tombol utama **Tambah Produk**, detail varian & clearance di `Drawer`/modal |
+| **Smart Restock DSS** (`/manager/dss`) | `13.554 px` tinggi, 14 kolom, nama produk berulang 3×, 284 pill, jarak $D^+/D^-$ selalu terbuka, 96 checkbox | 1 halaman terfokus: 5 bobot + CR (modal matriks), default **20 baris teratas** (7 kolom + checkbox) dengan plafon anggaran & 1 tombol utama **Buat Draft PO**, **Lihat Perhitungan** dilipat default |
+| **Merek & Supplier** (`/manager/suppliers`) | `3.260 px` tinggi, grid kartu 27 merek, 58 tombol | 1 `DataTable` datar 6 kolom + aksi `⋯`, paginasi 25 baris, form tambah/ubah via `Drawer` |
+| **Paket Bundling** (`/manager/bundles`) | 4 kartu KPI + grid kartu besar | Tanpa kartu KPI, 1 `DataTable` datar 7 kolom + aksi `⋯`, paginasi 25 baris, detail & guardrail margin di `Drawer` |
+| **Alur PO** *(Approval, Pembayaran, Gudang)* | Kartu KPI di tiap halaman, status kosong (`"-"`), tombol aksi tampil di semua baris | Tanpa kartu KPI, helper status konsisten (`poStatus.js`), aksi terbatas pada status yang valid, filter default ke item perlu tindakan, detail di `Drawer` |
+| **Audit Log & Rekap Shift** | 4 KPI di Audit Log, timestamp UTC, modal diff, mode Online CS tercampur | 2 KPI ringkas di Audit Log, Diff State di `Drawer`; waktu **WIB** seragam; shift `> 14 jam` ditandai *Tidak check-out* dan dikeluarkan dari total jam |
+
+---
+
+## Struktur Proyek
+
+```text
 Ticksy V4/
 ├── assets/
-│   └── focalpoint-banner-animated.svg # Animated SVG Banner untuk GitHub README
+│   └── focalpoint-banner-animated.svg      # Banner SVG untuk README repositori
 ├── backend/
 │   ├── app/
-│   │   ├── api/                       # REST API (admin, auth, clearance, dss, finance, kms, manager, orders, returns, store, warehouse)
-│   │   ├── models/                    # Definisi model ORM 5 subsistem (OAS, KMS, TPS, MIS, DSS)
-│   │   ├── providers/                 # WhatsApp API provider & mock simulator
-│   │   ├── services/                  # Outbox worker, template email/WA, es_engine (inferensi ES) & es_knowledge_base
-│   │   ├── audit.py                   # Append-only audit logger ke oas__audit_logs
-│   │   ├── notifications.py           # Multi-channel notification engine
-│   │   ├── extensions.py              # SQLAlchemy, JWTManager, Mail
-│   │   └── security.py                # RBAC schema & token validation
-│   ├── init_overtone_db.py            # Master Seeder Script: Database overtone_store & 28+ tabel
-│   ├── init_eis_db.py                 # Inisialisasi data mart focalpoint_eis (ETL, KPI, target, alert)
-│   ├── verify_eis_db.py               # Verifikasi query V1–V10 & rekonsiliasi EIS
-│   ├── migrate_es_v2.py               # Migrasi skema & basis pengetahuan ES v2 untuk DB yang sudah ada
-│   ├── tests/test_es_engine.py        # Uji unit inference engine (chaining, CF, ambang, konflik RMA)
-│   ├── requirements.txt               # Dependensi backend Python
-│   └── run.py                         # Server entry point
-│
+│   │   ├── api/                            # 22 modul REST API (admin, auth, clearance, dss, eis, es, finance, kms, manager, mis_*, notifications, orders, po, products, returns, store, uploads, warehouse, wishlist)
+│   │   ├── models/                         # Model ORM (models.py, mis_models.py, eis_models.py)
+│   │   ├── providers/                      # Integrasi WhatsApp API & mock simulator
+│   │   ├── services/                       # Outbox worker, template notifikasi, es_engine, es_knowledge_base, layanan ETL/KPI/Alert EIS
+│   │   ├── audit.py                        # Append-only audit logger (oas__audit_logs)
+│   │   ├── config.py                       # Konfigurasi multi-bind MySQL, JWT, CORS, mail
+│   │   ├── documents.py                    # Utilitas pembuatan dokumen PDF
+│   │   ├── extensions.py                   # Inisialisasi SQLAlchemy & JWTManager
+│   │   ├── mis_service.py                  # Agregasi metrik MIS
+│   │   ├── notifications.py                # Engine notifikasi internal & outbox
+│   │   ├── security.py                     # Dekorator RBAC & validasi token
+│   │   └── serializers.py                  # Serializer payload API
+│   ├── tests/test_es_engine.py             # Unit test mesin inferensi ES (17 skenario)
+│   ├── init_overtone_db.py                 # Seeder utama database overtone_store
+│   ├── init_eis_db.py                      # Seeder & builder data mart focalpoint_eis
+│   ├── migrate_es_v2.py                    # Migrasi basis pengetahuan ES v2 tanpa reset DB
+│   ├── verify_eis_db.py                    # Verifikasi query V1–V10 & rekonsiliasi EIS
+│   ├── verify_database_integrity.py        # Pemeriksaan integritas tabel OLTP
+│   ├── requirements.txt                    # Dependensi Python backend
+│   └── run.py                              # Entry point server Flask
 ├── frontend/
-│   ├── public/
-│   │   └── hero/                      # Asset Hero foto set & frame
+│   ├── public/hero/                        # Aset gambar & frame showcase beranda
 │   ├── src/
-│   │   ├── auth/                      # AuthContext, Token Storage & ProtectedRoute
+│   │   ├── auth/                           # AuthContext, tokenStorage & ProtectedRoute
 │   │   ├── components/
-│   │   │   ├── hero/                  # Hero, HeroContent, HeroNavbar, hero.css
-│   │   │   ├── home/                  # BrandTicker infinite marquee, Editorial
-│   │   │   ├── es/                    # EsShared (skala CF & jejak penalaran)
-│   │   │   ├── layout/                # Footer, InternalLayout (Off-Canvas Drawer)
-│   │   │   └── ui/                    # Badge, Card, Button, Modal, ConfirmDialog, Toast
+│   │   │   ├── es/                         # Skala CF & jejak penalaran ES
+│   │   │   ├── hero/                       # Hero, HeroContent, HeroNavbar, hero.css
+│   │   │   ├── home/                       # TrustStrip, CategoryTiles, ProductRail, BundleShowcase, ShowroomStrip
+│   │   │   ├── kms/                        # Komponen artikel & SOP KMS
+│   │   │   ├── layout/                     # Header, Footer, InternalLayout, NotificationBell, internalNav.js
+│   │   │   ├── profile/                    # ProfileModal
+│   │   │   ├── support/                    # Komponen dukungan pelanggan
+│   │   │   └── ui/                         # Primitif UI (Badge, Button, Card, ConfirmDialog, DataTable, Drawer, EmptyState, Modal, PageHeader, RowActions, Skeleton, ToastProvider)
 │   │   ├── pages/
-│   │   │   ├── admin/                 # AuditLogs, UserManagement, KmsManager, EsRuleManager
-│   │   │   ├── customer/              # Home, Catalog, ProductDetail, Checkout, MyOrders, Showrooms, CustomerReturns, GearTroubleshooter
-│   │   │   ├── dss/                   # SmartRestockDSS: Hybrid AHP-TOPSIS
-│   │   │   ├── finance/               # FinanceReports (P&L PDF), FinancePoPayments, FinanceRefunds, FinanceTransactions
-│   │   │   ├── internal/              # InternalSopPortal (SOP reader & acknowledge)
-│   │   │   ├── manager/               # ManagerBundles, ManagerCatalog, ManagerSuppliers, PoApproval, MISDashboard
-│   │   │   ├── store/                 # ShowroomPOS, StoreTickets, StoreReturns, ClickAndCollect, StaffAttendanceGate
-│   │   │   └── warehouse/             # Inventory (S/N tracking), PurchaseOrders, DeliveryOrders, WarehouseReturns, Transfers
-│   │   ├── utils/
-│   │   │   ├── printInvoice.js        # Generator Cetak PDF E-Invoice Resmi Pelanggan (S/N & Sensor QC)
-│   │   │   └── printPurchaseOrder.js  # Generator Cetak PDF B2B Purchase Order Supplier
-│   │   ├── styles/                    # globals.css & theme.css
-│   │   ├── App.jsx                    # Routing aplikasi
-│   │   └── main.jsx                   # React DOM Entry Point
-│   ├── package.json                   # Dependensi Node.js frontend
-│   └── vite.config.js                 # Konfigurasi bundler Vite
-│
-├── .gitignore                         # Git exclusion (.agents/, design rules, caches, env)
-└── README.md                          # Dokumentasi komprehensif sistem Focalpoint.pro
+│   │   │   ├── admin/                      # AuditLogs, UserManagement, KmsManager, EsRuleManager
+│   │   │   ├── customer/                   # Home, Catalog, ProductDetail, Checkout, MyOrders, OrderTracking, Wishlist, Showrooms, CustomerReturns, GearTroubleshooter, Knowledge
+│   │   │   ├── dss/                        # SmartRestockDSS (Hybrid AHP-TOPSIS)
+│   │   │   ├── executive/                  # ExecutiveOverview, ExecutiveDrilldown, ExecutiveAlerts, ExecutiveTargets, eis_api.js
+│   │   │   ├── finance/                    # FinanceReports (P&L), FinancePoPayments, FinanceRefunds, FinanceTransactions
+│   │   │   ├── internal/                   # InternalSopPortal
+│   │   │   ├── manager/                    # ManagerCatalog, ManagerSuppliers, ManagerBundles, PoApproval, StaffShiftRecap
+│   │   │   ├── MIS/                        # Dashboard, MisRevenueChart, ProductAnalytics, mis_api.js
+│   │   │   ├── notifications/              # Inbox notifikasi internal
+│   │   │   ├── store/                      # ShowroomPOS, StoreTickets, StoreReturns, ClickAndCollect, StoreStockLookup, StaffAttendanceGate
+│   │   │   └── warehouse/                  # Inventory, InventoryLogs, PurchaseOrders, DeliveryOrders, WarehouseReturns, Transfers
+│   │   ├── styles/                         # globals.css & theme.css
+│   │   ├── utils/                          # format.js, poStatus.js, printInvoice.js, printPurchaseOrder.js
+│   │   ├── App.jsx                         # Definisi rute publik & internal
+│   │   └── main.jsx                        # Entry point React DOM
+│   ├── package.json                        # Dependensi Node.js & skrip Vite
+│   └── vite.config.js                      # Konfigurasi bundler Vite
+├── PEROMBAKAN_UX_FITUR.md                  # Spesifikasi & catatan audit 3 tahap perombakan UX
+├── .gitignore                              # Pengecualian file lokal, env, dan cache
+└── README.md                               # Dokumentasi repositori Focalpoint.pro
 ```

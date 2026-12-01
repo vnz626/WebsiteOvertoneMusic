@@ -22,7 +22,11 @@ import {
 import api from "../../api";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
+import DataTable from "../../components/ui/DataTable";
+import Drawer from "../../components/ui/Drawer";
 import Modal from "../../components/ui/Modal";
+import PageHeader from "../../components/ui/PageHeader";
+import RowActions from "../../components/ui/RowActions";
 import { StatCard } from "../../components/ui/Card";
 import { errorMessage, formatDate } from "../../utils/format";
 
@@ -189,20 +193,94 @@ export default function AdminKmsManager() {
     };
   }, [articles]);
 
-  return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-line pb-5">
-        <div>
-          <h1 className="font-display text-2xl md:text-3xl font-bold text-ink tracking-tight flex items-center gap-2.5">
-            <BookOpen size={24} className="text-accent" aria-hidden="true" /> Knowledge Management System (KMS) &amp; SOP
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-ink-secondary">
-            Pusat pengelolaan Dual-Scope KMS: Panduan Publik Pelanggan &amp; Dokumen SOP Khusus Divisi Internal OAS.
+  const articleColumns = [
+    {
+      key: "title",
+      label: "Judul Dokumen",
+      render: (a) => (
+        <div className="min-w-[200px]">
+          <p className="font-semibold text-ink line-clamp-1">{a.title}</p>
+          <p className="text-xs text-ink-muted line-clamp-1">
+            {a.sop_code ? `${a.sop_code} · ` : ""}
+            {a.excerpt || "Tidak ada ringkasan"}
           </p>
         </div>
+      ),
+    },
+    {
+      key: "audience_type",
+      label: "Lingkup",
+      render: (a) =>
+        a.audience_type === "internal" ? (
+          <Badge status="warning">SOP Internal</Badge>
+        ) : (
+          <Badge status="info">Panduan Publik</Badge>
+        ),
+    },
+    {
+      key: "target_role",
+      label: "Divisi",
+      render: (a) => (
+        <span className="text-ink-secondary">{getDivisionLabel(a.target_role)}</span>
+      ),
+    },
+    {
+      key: "priority_level",
+      label: "Prioritas",
+      render: (a) => renderPriorityBadge(a.priority_level),
+    },
+    {
+      key: "is_published",
+      label: "Status",
+      render: (a) => (
+        <Badge status={a.is_published ? "completed" : "neutral"}>
+          {a.is_published ? "Published" : "Draft"}
+        </Badge>
+      ),
+    },
+    {
+      key: "updated_at",
+      label: "Diperbarui",
+      render: (a) => (
+        <span className="text-ink-secondary tabular-nums">
+          {formatDate(a.updated_at || a.created_at)}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      label: "",
+      align: "right",
+      render: (a) => (
+        <RowActions
+          items={[
+            { label: "Pratinjau", icon: Eye, onClick: () => setPreviewArticle(a) },
+            {
+              label: "Edit dokumen",
+              icon: Edit2,
+              onClick: () => {
+                setEditingArticle(a);
+                setShowForm(true);
+              },
+            },
+            {
+              label: "Hapus dokumen",
+              icon: Trash2,
+              danger: true,
+              onClick: () => handleDelete(a.id, a.title),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
 
-        <div className="flex items-center gap-2">
+  return (
+    <div className="space-y-5 pb-6 text-ink">
+      <PageHeader
+        title="KMS & Artikel"
+        description="Kelola artikel panduan pelanggan, kategori, dan dokumen SOP internal."
+        action={
           <Button
             type="button"
             variant="primary"
@@ -211,18 +289,11 @@ export default function AdminKmsManager() {
               setShowForm(true);
             }}
           >
-            <Plus size={15} aria-hidden="true" /> Buat Dokumen Baru
+            <Plus size={15} aria-hidden="true" />
+            <span>Buat Artikel</span>
           </Button>
-        </div>
-      </div>
-
-      {/* 4 Summary KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard label="Total Dokumen" value={metrics.total} />
-        <StatCard label="Customer Guide (Publik)" value={metrics.customer} />
-        <StatCard label="SOP Internal Staf (OAS)" value={metrics.internal} />
-        <StatCard label="SOP Kritis / Mandatori" value={metrics.critical} />
-      </div>
+        }
+      />
 
       {/* Navigation Sections (Articles/SOPs | Categories | Compliance) */}
       <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3" role="tablist" aria-label="Navigasi modul KMS">
@@ -328,7 +399,7 @@ export default function AdminKmsManager() {
           {/* Sub-Filter Pills (Muncul saat memilih Tab SOP Internal Staf) */}
           {scopeFilter === "internal" && (
             <div className="flex flex-wrap items-center gap-1.5 bg-surface-muted p-3 rounded-sm border border-line">
-              <span className="text-[11px] font-bold text-ink px-2 flex items-center gap-1">
+              <span className="text-xs font-bold text-ink px-2 flex items-center gap-1">
                 <Filter size={12} className="text-accent" aria-hidden="true" /> Filter Divisi:
               </span>
               {[
@@ -343,7 +414,7 @@ export default function AdminKmsManager() {
                   key={div.key}
                   type="button"
                   onClick={() => setDivisionFilter(div.key)}
-                  className={`rounded-xs px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`rounded-xs px-3 py-1 text-xs font-semibold transition-colors ${
                     divisionFilter === div.key
                       ? "bg-ink text-canvas"
                       : "bg-surface border border-line text-ink-secondary hover:border-line-strong hover:text-ink"
@@ -355,128 +426,13 @@ export default function AdminKmsManager() {
             </div>
           )}
 
-          {/* Articles Table */}
-          <div className="rounded-md border border-line bg-surface overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr>
-                    <th className="py-3.5 px-4">Lingkup &amp; Kode</th>
-                    <th className="py-3.5 px-4">Judul Dokumen</th>
-                    <th className="py-3.5 px-4">Target Role / Divisi</th>
-                    <th className="py-3.5 px-4">Tingkat Urgensi</th>
-                    <th className="py-3.5 px-4">Status</th>
-                    <th className="py-3.5 px-4">Terakhir Diperbarui</th>
-                    <th className="py-3.5 px-4 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {loadingArticles ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-ink-muted">
-                        Memuat data dokumen KMS...
-                      </td>
-                    </tr>
-                  ) : filteredArticles.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-ink-muted">
-                        Tidak ada dokumen KMS yang sesuai dengan kriteria filter.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredArticles.map((a) => {
-                      const isInternal = a.audience_type === "internal";
-                      return (
-                        <tr key={a.id}>
-                          {/* Lingkup & Kode */}
-                          <td className="py-3.5 px-4">
-                            {isInternal ? (
-                              <div className="space-y-1">
-                                <Badge status="warning">SOP INTERNAL</Badge>
-                                {a.sop_code && (
-                                  <div className="font-mono text-xs font-bold text-ink tabular-nums">
-                                    {a.sop_code}
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <Badge status="info">CUSTOMER GUIDE</Badge>
-                            )}
-                          </td>
-
-                          {/* Judul & Excerpt */}
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold text-ink text-xs line-clamp-1">{a.title}</div>
-                            <div className="text-[11px] text-ink-muted line-clamp-1 mt-0.5">
-                              {a.excerpt || "Tidak ada ringkasan."}
-                            </div>
-                          </td>
-
-                          {/* Target Role / Divisi */}
-                          <td className="py-3.5 px-4">
-                            <span className="inline-flex rounded-xs bg-surface-muted border border-line px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">
-                              {getDivisionLabel(a.target_role)}
-                            </span>
-                          </td>
-
-                          {/* Priority Level */}
-                          <td className="py-3.5 px-4">{renderPriorityBadge(a.priority_level)}</td>
-
-                          {/* Status */}
-                          <td className="py-3.5 px-4">
-                            <Badge status={a.is_published ? "completed" : "neutral"}>
-                              {a.is_published ? "Published" : "Draft"}
-                            </Badge>
-                          </td>
-
-                          {/* Tanggal */}
-                          <td className="py-3.5 px-4 text-[11px] text-ink-muted tabular-nums">
-                            {formatDate(a.updated_at || a.created_at)}
-                          </td>
-
-                          {/* Aksi */}
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setPreviewArticle(a)}
-                                className="rounded-xs border border-line bg-surface p-1.5 text-ink-secondary hover:text-ink hover:border-line-strong transition-colors"
-                                aria-label={`Pratinjau dokumen ${a.title}`}
-                                title="Pratinjau Dokumen"
-                              >
-                                <Eye size={13} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingArticle(a);
-                                  setShowForm(true);
-                                }}
-                                className="rounded-xs border border-line bg-surface p-1.5 text-ink-secondary hover:text-ink hover:border-line-strong transition-colors"
-                                aria-label={`Edit dokumen ${a.title}`}
-                                title="Edit Dokumen"
-                              >
-                                <Edit2 size={13} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(a.id, a.title)}
-                                className="rounded-xs border border-status-danger/30 bg-status-danger-bg p-1.5 text-status-danger hover:opacity-80 transition-opacity"
-                                aria-label={`Hapus dokumen ${a.title}`}
-                                title="Hapus Dokumen"
-                              >
-                                <Trash2 size={13} aria-hidden="true" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable
+            columns={articleColumns}
+            rows={filteredArticles}
+            loading={loadingArticles}
+            pageSize={25}
+            onRowClick={setPreviewArticle}
+          />
         </div>
       )}
 
@@ -492,8 +448,8 @@ export default function AdminKmsManager() {
             {categories.map((c) => (
               <div key={c.id} className="rounded-sm border border-line bg-surface-muted p-4 space-y-1">
                 <div className="font-bold text-xs text-ink">{c.name}</div>
-                <div className="font-mono text-[10px] text-ink-muted">slug: {c.slug}</div>
-                <p className="text-[11px] text-ink-secondary mt-1">{c.description || "Tidak ada deskripsi."}</p>
+                <div className="font-mono text-xs text-ink-muted">slug: {c.slug}</div>
+                <p className="text-xs text-ink-secondary mt-1">{c.description || "Tidak ada deskripsi."}</p>
               </div>
             ))}
           </div>
@@ -547,7 +503,7 @@ export default function AdminKmsManager() {
                     <h2 className="font-display text-sm font-bold text-ink">
                       Matriks Kepatuhan Membaca SOP per Personel
                     </h2>
-                    <p className="text-[11px] text-ink-secondary">
+                    <p className="text-xs text-ink-secondary">
                       Memantau apakah seluruh karyawan telah membaca versi SOP terkini sesuai divisinya.
                     </p>
                   </div>
@@ -582,10 +538,10 @@ export default function AdminKmsManager() {
                             <tr key={s.staff_id}>
                               <td className="px-4 py-3.5">
                                 <div className="font-bold text-ink">{s.name}</div>
-                                <div className="text-[11px] text-ink-muted font-mono">{s.email}</div>
+                                <div className="text-xs text-ink-muted font-mono">{s.email}</div>
                               </td>
                               <td className="px-4 py-3.5">
-                                <span className="font-mono text-[11px] font-semibold text-ink bg-surface-muted border border-line px-2 py-0.5 rounded-xs">
+                                <span className="font-mono text-xs font-semibold text-ink bg-surface-muted border border-line px-2 py-0.5 rounded-xs">
                                   {s.role}
                                 </span>
                               </td>
@@ -600,11 +556,11 @@ export default function AdminKmsManager() {
                               </td>
                               <td className="px-4 py-3.5 max-w-xs">
                                 {rate >= 100 ? (
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-status-success">
+                                  <span className="inline-flex items-center gap-1 text-xs font-bold text-status-success">
                                     <CheckCircle2 size={13} aria-hidden="true" /> Patuh Sempurna
                                   </span>
                                 ) : (
-                                  <div className="space-y-1 text-[11px]">
+                                  <div className="space-y-1 text-xs">
                                     {Array.isArray(s.outdated_sops) && s.outdated_sops.length > 0 && (
                                       <div className="text-status-warning font-semibold flex items-start gap-1">
                                         <AlertTriangle size={12} className="shrink-0 mt-0.5" aria-hidden="true" />
@@ -635,7 +591,7 @@ export default function AdminKmsManager() {
                   <h2 className="font-display text-sm font-bold text-ink">
                     Tingkat Pemahaman per Dokumen SOP Internal
                   </h2>
-                  <p className="text-[11px] text-ink-secondary">
+                  <p className="text-xs text-ink-secondary">
                     Evaluasi persentase personel yang telah mengonfirmasi pemahaman terhadap setiap instruksi kerja.
                   </p>
                 </div>
@@ -668,13 +624,13 @@ export default function AdminKmsManager() {
                                 <span className="font-mono text-xs font-bold text-ink bg-surface-muted border border-line px-2 py-0.5 rounded-xs">
                                   {sop.sop_code || "SOP"}
                                 </span>
-                                <span className="ml-1.5 font-semibold text-[10px] text-ink-muted bg-surface-muted border border-line px-1.5 py-0.5 rounded-xs">
+                                <span className="ml-1.5 font-semibold text-xs text-ink-muted bg-surface-muted border border-line px-1.5 py-0.5 rounded-xs">
                                   v{sop.version}
                                 </span>
                               </td>
                               <td className="px-4 py-3.5 font-bold text-ink">{sop.title}</td>
                               <td className="px-4 py-3.5">
-                                <span className="inline-flex rounded-xs bg-surface-muted border border-line px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">
+                                <span className="inline-flex rounded-xs bg-surface-muted border border-line px-2 py-0.5 text-xs font-semibold text-ink-secondary">
                                   {getDivisionLabel(sop.target_role)}
                                 </span>
                               </td>
@@ -713,13 +669,31 @@ export default function AdminKmsManager() {
         />
       )}
 
-      {/* MODAL PRATINJAU DOKUMEN */}
-      <Modal
-        open={Boolean(previewArticle)}
+      {/* Drawer Pratinjau Dokumen */}
+      <Drawer
+        isOpen={Boolean(previewArticle)}
         onClose={() => setPreviewArticle(null)}
         title={previewArticle?.title || "Pratinjau Dokumen"}
-        description={previewArticle?.sop_code || "CUSTOMER GUIDE"}
-        size="lg"
+        subtitle={previewArticle?.sop_code || "Panduan Publik"}
+        width="max-w-xl"
+        footer={
+          previewArticle && (
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const target = previewArticle;
+                  setPreviewArticle(null);
+                  setEditingArticle(target);
+                  setShowForm(true);
+                }}
+              >
+                <Edit2 size={14} aria-hidden="true" />
+                <span>Edit Dokumen</span>
+              </Button>
+            </div>
+          )
+        }
       >
         {previewArticle && (
           <div className="space-y-4 text-xs text-ink">
@@ -733,7 +707,7 @@ export default function AdminKmsManager() {
             </div>
           </div>
         )}
-      </Modal>
+      </Drawer>
     </div>
   );
 }
@@ -834,7 +808,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
                 <div className="font-bold text-xs text-ink flex items-center gap-1">
                   <Lock size={13} className="text-accent" aria-hidden="true" /> Dokumen SOP Internal Staff
                 </div>
-                <p className="text-[11px] text-ink-secondary mt-0.5 leading-snug">
+                <p className="text-xs text-ink-secondary mt-0.5 leading-snug">
                   Prosedur operasional khusus pegawai OAS (Warehouse, Store, Finance, Manager).
                 </p>
               </div>
@@ -859,7 +833,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
                 <div className="font-bold text-xs text-ink flex items-center gap-1">
                   <Globe size={13} className="text-accent" aria-hidden="true" /> Panduan Publik Pelanggan
                 </div>
-                <p className="text-[11px] text-ink-secondary mt-0.5 leading-snug">
+                <p className="text-xs text-ink-secondary mt-0.5 leading-snug">
                   Artikel tips peralatan kamera, perawatan lensa, dan petunjuk belanja untuk pelanggan di katalog.
                 </p>
               </div>
@@ -872,7 +846,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
           <div className="rounded-sm border border-line bg-surface-muted p-4 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label htmlFor="kms-target-role" className="block text-[11px] font-semibold text-ink mb-1">
+                <label htmlFor="kms-target-role" className="block text-xs font-semibold text-ink mb-1">
                   Target Divisi / Role Pegawai:
                 </label>
                 <select
@@ -890,7 +864,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
               </div>
 
               <div>
-                <label htmlFor="kms-sop-code" className="block text-[11px] font-semibold text-ink mb-1">
+                <label htmlFor="kms-sop-code" className="block text-xs font-semibold text-ink mb-1">
                   Kode Dokumen SOP:
                 </label>
                 <input
@@ -905,7 +879,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
             </div>
 
             <div>
-              <span className="block text-[11px] font-semibold text-ink mb-1.5">
+              <span className="block text-xs font-semibold text-ink mb-1.5">
                 Tingkat Kepentingan Dokumen:
               </span>
               <div className="flex flex-wrap items-center gap-2">

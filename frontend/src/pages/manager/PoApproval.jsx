@@ -1,26 +1,21 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import {
-  FileCheck2,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Truck,
-  Building2,
-  Eye,
-  X,
-  Printer,
-} from "lucide-react";
+import { CheckCircle2, Eye, RefreshCw, XCircle } from "lucide-react";
 import api from "../../api";
-import { formatRupiah, formatDate, errorMessage } from "../../utils/format";
+import { errorMessage, formatDate, formatRupiah } from "../../utils/format";
+import { getPoStatusMeta } from "../../utils/poStatus";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import Modal from "../../components/ui/Modal";
+import DataTable from "../../components/ui/DataTable";
+import Drawer from "../../components/ui/Drawer";
+import PageHeader from "../../components/ui/PageHeader";
+import RowActions from "../../components/ui/RowActions";
 
 export default function PoApproval() {
   const [pos, setPos] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  // Default filter menampilkan yang perlu ditindak terlebih dahulu
+  const [statusFilter, setStatusFilter] = useState("pending");
   const [selectedPo, setSelectedPo] = useState(null);
   const [processing, setProcessing] = useState(false);
 
@@ -35,16 +30,14 @@ export default function PoApproval() {
       const rawList = res.data?.data || [];
       const mapped = rawList.map((po) => ({
         ...po,
-        supplier_name: po.supplier?.name || po.supplier_name || "Official Supplier",
-        created_by: po.requester?.name || po.created_by || "Warehouse Staff",
+        supplier_name: po.supplier?.name || po.supplier_name || "Pemasok",
+        created_by: po.requester?.name || po.created_by || "Staf Gudang",
         items_count: po.items?.length || 1,
         total_amount: Number(po.total_cost || po.total_amount || 0),
-        payment_status:
-          po.status === "paid" || po.status === "received" ? "paid" : "unpaid",
         items: po.items || [
           {
             id: po.id,
-            product_name: po.product?.name || "Cinema Hardware",
+            product_name: po.product?.name || "Peralatan Kamera",
             sku: po.tier?.sku_code || po.tier?.tier_name || "-",
             variant_name: po.tier?.variant_name || po.tier?.tier_name || "Standard",
             qty_ordered: po.quantity || 1,
@@ -61,10 +54,6 @@ export default function PoApproval() {
     }
   }
 
-  function handleViewDetail(po) {
-    setSelectedPo(po);
-  }
-
   async function handleApproveOrReject(poId, action) {
     setProcessing(true);
     try {
@@ -72,9 +61,9 @@ export default function PoApproval() {
         action === "approve"
           ? await api.post(`/po/${poId}/approve`)
           : await api.post(`/po/${poId}/reject`, {
-              reason: "Ditolak oleh Retail General Manager",
+              reason: "Ditolak oleh Manajer",
             });
-      toast.success(res.data?.message || "Purchase Order berhasil diproses");
+      toast.success(res.data?.message || "Purchase Order diperbarui");
       setSelectedPo(null);
       await loadPurchaseOrders();
     } catch (err) {
@@ -84,239 +73,226 @@ export default function PoApproval() {
     }
   }
 
-  const filteredPos = pos.filter((p) => {
-    if (statusFilter === "ALL") return true;
-    if (statusFilter === "draft")
-      return ["draft", "pending_approval", "pending"].includes(p.status);
-    return p.status === statusFilter;
-  });
+  const filteredPos = useMemo(() => {
+    return pos.filter((p) => {
+      const meta = getPoStatusMeta(p.status);
+      if (statusFilter === "all") return true;
+      if (statusFilter === "pending") return meta.isPending;
+      return String(p.status || "").toLowerCase() === statusFilter;
+    });
+  }, [pos, statusFilter]);
 
-  function getStatusVariant(status) {
-    switch (status) {
-      case "draft":
-      case "pending":
-      case "pending_approval":
-        return "warning";
-      case "approved":
-      case "paid":
-      case "sent_to_supplier":
-        return "info";
-      case "received":
-        return "success";
-      case "rejected":
-      case "cancelled":
-        return "danger";
-      default:
-        return "neutral";
-    }
-  }
+  const columns = [
+    {
+      key: "po_number",
+      label: "No. PO",
+      render: (po) => <span className="font-mono font-semibold text-ink">{po.po_number}</span>,
+    },
+    {
+      key: "supplier_name",
+      label: "Supplier",
+      render: (po) => (
+        <div>
+          <p className="font-semibold text-ink">{po.supplier_name}</p>
+          <p className="text-xs text-ink-muted">Oleh: {po.created_by}</p>
+        </div>
+      ),
+    },
+    {
+      key: "created_at",
+      label: "Tanggal",
+      render: (po) => <span className="text-ink-secondary">{formatDate(po.created_at)}</span>,
+    },
+    {
+      key: "quantity",
+      label: "Qty",
+      align: "right",
+      render: (po) => (
+        <span className="font-mono">{po.quantity || po.items_count} unit</span>
+      ),
+    },
+    {
+      key: "total_amount",
+      label: "Total",
+      align: "right",
+      render: (po) => (
+        <span className="font-mono font-semibold text-ink">
+          {formatRupiah(po.total_amount)}
+        </span>
+      ),
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (po) => {
+        const meta = getPoStatusMeta(po.status);
+        return <Badge tone={meta.tone}>{meta.label}</Badge>;
+      },
+    },
+    {
+      key: "actions",
+      label: "",
+      align: "right",
+      render: (po) => {
+        const meta = getPoStatusMeta(po.status);
+        return (
+          <RowActions
+            items={[
+              {
+                label: meta.isPending ? "Periksa & otorisasi" : "Lihat detail",
+                icon: Eye,
+                onClick: () => setSelectedPo(po),
+              },
+              {
+                label: "Setujui PO",
+                icon: CheckCircle2,
+                hidden: !meta.isPending,
+                onClick: () => handleApproveOrReject(po.id, "approve"),
+              },
+              {
+                label: "Tolak PO",
+                icon: XCircle,
+                danger: true,
+                hidden: !meta.isPending,
+                onClick: () => handleApproveOrReject(po.id, "reject"),
+              },
+            ]}
+          />
+        );
+      },
+    },
+  ];
+
+  const selectedMeta = selectedPo ? getPoStatusMeta(selectedPo.status) : null;
 
   return (
-    <div className="space-y-6 pb-6">
-      {/* HEADER */}
-      <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Otorisasi &amp; Persetujuan Purchase Order (PO)
-          </h1>
-          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Tinjau dan setujui pengajuan restock cinema gear dari staf gudang maupun hasil
-            simulasi DSS TOPSIS.
-          </p>
-        </div>
+    <div className="space-y-5 pb-6 text-ink">
+      <PageHeader
+        title="Persetujuan PO"
+        description="Tinjau dan setujui pengajuan Purchase Order restock ke supplier."
+        secondaryActions={
+          <Button variant="secondary" onClick={loadPurchaseOrders}>
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            <span>Segarkan</span>
+          </Button>
+        }
+      />
 
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: "ALL", label: "Semua PO" },
-            { id: "draft", label: "Menunggu Persetujuan" },
-            { id: "approved", label: "Disetujui (Siap Kirim)" },
-            { id: "received", label: "Barang Diterima" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setStatusFilter(tab.id)}
-              className={`rounded-sm px-3.5 py-2 text-xs font-semibold transition-colors ${
-                statusFilter === tab.id
-                  ? "bg-ink text-canvas"
-                  : "border border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter status PO">
+        {[
+          { id: "pending", label: "Menunggu Persetujuan" },
+          { id: "approved", label: "Disetujui" },
+          { id: "paid", label: "Dibayar" },
+          { id: "received", label: "Diterima" },
+          { id: "all", label: "Semua" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={statusFilter === tab.id}
+            onClick={() => setStatusFilter(tab.id)}
+            className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              statusFilter === tab.id
+                ? "border-ink bg-ink text-surface"
+                : "border-line bg-surface text-ink-secondary hover:text-ink"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* TABEL PO */}
-      <div className="overflow-hidden rounded-md border border-line bg-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-line bg-surface-muted text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              <tr>
-                <th className="px-4 py-3.5">Nomor PO</th>
-                <th className="px-4 py-3.5">Supplier / Brand</th>
-                <th className="px-4 py-3.5">Tanggal</th>
-                <th className="px-4 py-3.5 text-center">Jumlah Item</th>
-                <th className="px-4 py-3.5 text-right">Total Nilai PO</th>
-                <th className="px-4 py-3.5 text-center">Status Pembayaran</th>
-                <th className="px-4 py-3.5 text-center">Status PO</th>
-                <th className="px-4 py-3.5 text-center">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {loading ? (
-                <tr>
-                  <td colSpan={8} className="p-8 text-center text-ink-muted">
-                    Memuat dokumen Purchase Order...
-                  </td>
-                </tr>
-              ) : filteredPos.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-8 text-center text-ink-muted">
-                    Tidak ada dokumen Purchase Order pada filter ini.
-                  </td>
-                </tr>
-              ) : (
-                filteredPos.map((po) => (
-                  <tr key={po.id} className="hover:bg-surface-muted/50">
-                    <td className="px-4 py-3.5 font-mono font-bold text-ink tabular-nums">
-                      {po.po_number}
-                    </td>
-                    <td className="px-4 py-3.5 font-bold text-ink">{po.supplier_name}</td>
-                    <td className="px-4 py-3.5 text-ink-secondary tabular-nums">
-                      {formatDate(po.created_at)}
-                    </td>
-                    <td className="px-4 py-3.5 text-center font-bold text-ink tabular-nums">
-                      {po.quantity || po.items_count} unit
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono font-bold text-ink tabular-nums">
-                      {formatRupiah(po.total_amount)}
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <Badge variant={po.payment_status === "paid" ? "success" : "warning"}>
-                        {po.payment_status === "paid" ? "LUNAS" : "BELUM DIBAYAR"}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <Badge variant={getStatusVariant(po.status)}>
-                        {po.status.toUpperCase()}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => handleViewDetail(po)}
-                      >
-                        <Eye size={13} aria-hidden="true" />
-                        Periksa &amp; Otorisasi
-                      </Button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable
+        columns={columns}
+        rows={filteredPos}
+        loading={loading}
+        pageSize={25}
+        onRowClick={setSelectedPo}
+      />
 
-      {/* MODAL DETAIL & APPROVAL PO */}
-      <Modal
-        open={Boolean(selectedPo)}
+      <Drawer
+        isOpen={Boolean(selectedPo)}
         onClose={() => setSelectedPo(null)}
-        title={selectedPo ? selectedPo.po_number : "Detail Purchase Order"}
-        size="lg"
+        title={selectedPo?.po_number || "Detail Purchase Order"}
+        subtitle={selectedPo ? `Supplier: ${selectedPo.supplier_name}` : ""}
+        footer={
+          selectedPo &&
+          selectedMeta?.isPending && (
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                variant="danger"
+                disabled={processing}
+                onClick={() => handleApproveOrReject(selectedPo.id, "reject")}
+              >
+                <XCircle size={14} aria-hidden="true" />
+                <span>Tolak PO</span>
+              </Button>
+              <Button
+                variant="primary"
+                disabled={processing}
+                loading={processing}
+                onClick={() => handleApproveOrReject(selectedPo.id, "approve")}
+              >
+                <CheckCircle2 size={14} aria-hidden="true" />
+                <span>Setujui PO</span>
+              </Button>
+            </div>
+          )
+        }
       >
-        {selectedPo && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3 text-xs text-ink-secondary">
-              <span>
-                Supplier: <b className="text-ink">{selectedPo.supplier_name}</b>
-              </span>
-              <span>
-                Diajukan oleh: <b className="text-ink">{selectedPo.created_by}</b>
-              </span>
+        {selectedPo && selectedMeta && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-md border border-line bg-surface-muted p-4">
+              <div>
+                <span className="text-ink-muted block">Status</span>
+                <div className="mt-1">
+                  <Badge tone={selectedMeta.tone}>{selectedMeta.label}</Badge>
+                </div>
+              </div>
+              <div>
+                <span className="text-ink-muted block">Total PO</span>
+                <span className="mt-1 block font-mono text-base font-bold text-ink tabular-nums">
+                  {formatRupiah(selectedPo.total_amount)}
+                </span>
+              </div>
+              <div>
+                <span className="text-ink-muted block">Pemohon</span>
+                <span className="mt-1 block font-medium text-ink">{selectedPo.created_by}</span>
+              </div>
+              <div>
+                <span className="text-ink-muted block">Tanggal</span>
+                <span className="mt-1 block text-ink">{formatDate(selectedPo.created_at)}</span>
+              </div>
             </div>
 
             {selectedPo.notes && (
-              <div className="rounded-sm border border-line bg-surface-muted p-3 text-xs text-ink-secondary">
-                <b className="text-ink">Catatan Pengajuan:</b> {selectedPo.notes}
+              <div className="rounded-sm border border-line bg-surface-muted p-3 text-ink-secondary">
+                <strong className="text-ink">Catatan:</strong> {selectedPo.notes}
               </div>
             )}
 
-            <div className="max-h-72 overflow-y-auto rounded-sm border border-line">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-line bg-surface-muted text-[11px] font-bold text-ink-muted">
-                  <tr>
-                    <th className="p-3">SKU &amp; Cinema Hardware</th>
-                    <th className="p-3 text-center">Qty Pesan</th>
-                    <th className="p-3 text-right">Harga Beli Unit</th>
-                    <th className="p-3 text-right">Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line tabular-nums">
-                  {(selectedPo.items || []).map((item) => (
-                    <tr key={item.id}>
-                      <td className="p-3">
-                        <p className="font-bold text-ink">{item.product_name}</p>
-                        <p className="font-mono text-[11px] text-ink-muted">
-                          {item.sku} • {item.variant_name}
-                        </p>
-                      </td>
-                      <td className="p-3 text-center font-bold text-ink">
-                        {item.qty_ordered} unit
-                      </td>
-                      <td className="p-3 text-right font-mono text-ink-secondary">
-                        {formatRupiah(item.unit_cost)}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold text-ink">
-                        {formatRupiah(item.subtotal)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="tabular-nums">
-                <span className="text-xs text-ink-muted">Total Nilai Otorisasi PO:</span>
-                <p className="font-display text-xl font-bold text-ink">
-                  {formatRupiah(selectedPo.total_amount)}
-                </p>
-              </div>
-
-              {["draft", "pending", "pending_approval"].includes(selectedPo.status) ? (
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    disabled={processing}
-                    onClick={() => handleApproveOrReject(selectedPo.id, "reject")}
-                  >
-                    <XCircle size={15} aria-hidden="true" />
-                    Tolak PO
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={processing}
-                    onClick={() => handleApproveOrReject(selectedPo.id, "approve")}
-                  >
-                    <CheckCircle2 size={15} aria-hidden="true" />
-                    Setujui &amp; Teruskan ke Finance
-                  </Button>
-                </div>
-              ) : (
-                <Badge variant="info">
-                  Status Saat Ini: {selectedPo.status.toUpperCase()}
-                </Badge>
-              )}
+            <div>
+              <h3 className="font-display text-sm font-bold text-ink mb-2">Rincian Item</h3>
+              <ul className="divide-y divide-line rounded-md border border-line">
+                {(selectedPo.items || []).map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-ink truncate">{item.product_name}</p>
+                      <p className="font-mono text-xs text-ink-muted">
+                        {item.sku} · {item.qty_ordered} × {formatRupiah(item.unit_cost)}
+                      </p>
+                    </div>
+                    <span className="font-mono font-semibold text-ink tabular-nums shrink-0">
+                      {formatRupiah(item.subtotal)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         )}
-      </Modal>
+      </Drawer>
     </div>
   );
 }

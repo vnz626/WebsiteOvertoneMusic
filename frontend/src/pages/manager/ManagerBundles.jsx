@@ -1,34 +1,31 @@
-import React, { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Package,
-  Plus,
-  Sparkles,
   AlertTriangle,
   CheckCircle,
-  Trash2,
+  Eye,
+  Plus,
+  RefreshCw,
   ShieldCheck,
-  TrendingUp,
-  Layers,
-  DollarSign,
+  Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
 import { useConfirm } from "../../components/ui/ConfirmDialog";
+import { formatRupiah } from "../../utils/format";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
+import DataTable from "../../components/ui/DataTable";
+import Drawer from "../../components/ui/Drawer";
 import Modal from "../../components/ui/Modal";
-
-const formatRupiah = (val) =>
-  new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(val || 0);
+import PageHeader from "../../components/ui/PageHeader";
+import RowActions from "../../components/ui/RowActions";
 
 export default function ManagerBundles() {
   const confirm = useConfirm();
   const [bundles, setBundles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [drawerBundle, setDrawerBundle] = useState(null);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [catalogItems, setCatalogItems] = useState([]);
 
@@ -49,8 +46,12 @@ export default function ManagerBundles() {
       const res = await api.get("/manager/bundles");
       const list = res.data?.data || (Array.isArray(res.data) ? res.data : []);
       setBundles(list);
+      setDrawerBundle((prev) =>
+        prev ? list.find((b) => b.id === prev.id) || null : null
+      );
     } catch (err) {
       console.error(err);
+      toast.error("Gagal memuat daftar paket bundling");
     } finally {
       setLoading(false);
     }
@@ -140,23 +141,13 @@ export default function ManagerBundles() {
   if (bundlePriceNum > 0 && totalCogs > 0) {
     if (bundlePriceNum < totalCogs) {
       guardrailStatus = "danger";
-      guardrailMessage = `PELANGGARAN MARGIN GUARDRAIL: Harga paket (${formatRupiah(
-        bundlePriceNum
-      )}) di bawah Total HPP (${formatRupiah(
-        totalCogs
-      )}). Transaksi rugi tidak diizinkan!`;
+      guardrailMessage = `Harga paket (${formatRupiah(bundlePriceNum)}) di bawah Total HPP (${formatRupiah(totalCogs)}).`;
     } else if (profitMarginPercent < 15) {
       guardrailStatus = "warning";
-      guardrailMessage = `PERINGATAN MARGIN TIPIS: Margin laba hanya ${profitMarginPercent.toFixed(
-        1
-      )}%. Disarankan minimal 15% untuk menutup biaya operasional.`;
+      guardrailMessage = `Margin tipis: ${profitMarginPercent.toFixed(1)}%. Disarankan minimal 15%.`;
     } else {
       guardrailStatus = "success";
-      guardrailMessage = `MARGIN SEHAT & AMAN: Margin laba ${profitMarginPercent.toFixed(
-        1
-      )}% (${formatRupiah(
-        profitMarginAmount
-      )} di atas HPP). Memberikan diskon pelanggan ${formatRupiah(savings)}.`;
+      guardrailMessage = `Margin aman: ${profitMarginPercent.toFixed(1)}% (${formatRupiah(profitMarginAmount)} di atas HPP).`;
     }
   }
 
@@ -164,14 +155,14 @@ export default function ManagerBundles() {
     e.preventDefault();
     if (formData.items.length < 2) {
       setMsg({
-        text: "Paket bundling harus terdiri dari minimal 2 cinema gear/komponen.",
+        text: "Paket bundling harus terdiri dari minimal 2 komponen.",
         type: "error",
       });
       return;
     }
     if (bundlePriceNum < totalCogs) {
       setMsg({
-        text: "Harga paket bundling tidak boleh lebih rendah dari total HPP!",
+        text: "Harga paket bundling tidak boleh lebih rendah dari total HPP.",
         type: "error",
       });
       return;
@@ -193,25 +184,18 @@ export default function ManagerBundles() {
       };
 
       const res = await api.post("/manager/bundles", payload);
-      const data = res.data || {};
-      setMsg({
-        text: data.message || "Paket Starter Rig berhasil diterbitkan!",
-        type: "success",
+      toast.success(res.data?.message || "Paket berhasil diterbitkan");
+      setModalOpen(false);
+      setFormData({
+        name: "",
+        bundle_code: "",
+        description: "",
+        bundle_price: "",
+        image_url: "",
+        items: [],
       });
-      toast.success(data.message || "Paket Starter Rig berhasil diterbitkan!");
-      setTimeout(() => {
-        setModalOpen(false);
-        setFormData({
-          name: "",
-          bundle_code: "",
-          description: "",
-          bundle_price: "",
-          image_url: "",
-          items: [],
-        });
-        setMsg({ text: "", type: "" });
-        fetchBundles();
-      }, 900);
+      setMsg({ text: "", type: "" });
+      fetchBundles();
     } catch (err) {
       const errMsg = err.response?.data?.message || err.message || "Gagal menyimpan paket bundling";
       setMsg({ text: errMsg, type: "error" });
@@ -225,281 +209,288 @@ export default function ManagerBundles() {
       await api.put(`/manager/bundles/${bundle.id}`, {
         is_active: !bundle.is_active,
       });
+      toast.success(bundle.is_active ? "Paket dinonaktifkan" : "Paket diaktifkan");
       fetchBundles();
     } catch (err) {
       console.error(err);
+      toast.error("Gagal memperbarui status paket");
     }
   };
 
   const handleDeleteBundle = async (id) => {
     const ok = await confirm({
-      title: "Hapus Paket Bundle",
-      message: "Yakin ingin menghapus paket bundle ini?",
-      confirmText: "Hapus Bundle",
+      title: "Hapus Paket Bundling",
+      message: "Yakin ingin menghapus paket bundling ini?",
+      confirmText: "Hapus",
       isDanger: true,
     });
     if (!ok) return;
 
     try {
       await api.delete(`/manager/bundles/${id}`);
-      toast.success("Paket bundle berhasil dihapus!");
+      toast.success("Paket berhasil dihapus");
+      if (drawerBundle?.id === id) setDrawerBundle(null);
       fetchBundles();
     } catch (err) {
       console.error(err);
-      toast.error("Gagal menghapus bundle");
+      toast.error("Gagal menghapus paket");
     }
   };
 
-  return (
-    <div className="space-y-6 pb-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Product Bundle &amp; Filmmaker Rig Creator
-          </h1>
-          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Rakit paket cinema gear komplit dengan harga khusus, otomatis diproteksi oleh{" "}
-            <strong className="font-semibold text-ink">Margin Guardrail System</strong>.
-          </p>
-        </div>
-
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => {
-            setFormData({
-              name: "",
-              bundle_code: `RIG-${Math.floor(1000 + Math.random() * 9000)}`,
-              description: "",
-              bundle_price: "",
-              image_url: "",
-              items: [],
-            });
-            setModalOpen(true);
-          }}
-        >
-          <Plus size={15} aria-hidden="true" />
-          Buat Paket Baru
-        </Button>
-      </div>
-
-      {/* Summary Metrics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-md border border-line bg-surface p-4">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-muted">
-            <span>Total Paket Rig</span>
-            <Layers size={15} aria-hidden="true" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
-            {bundles.length} Paket
-          </div>
-          <span className="mt-1 block text-xs text-ink-secondary">
-            Aktif di Katalog &amp; POS
-          </span>
-        </div>
-
-        <div className="rounded-md border border-line bg-surface p-4">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-status-success">
-            <span>Rata-Rata Hemat</span>
-            <DollarSign size={15} aria-hidden="true" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-status-success tabular-nums">
-            {formatRupiah(
-              bundles.reduce((acc, b) => acc + (b.savings_amount || 0), 0) /
-                (bundles.length || 1)
+  const columns = useMemo(
+    () => [
+      {
+        key: "bundle_code",
+        label: "Kode",
+        render: (b) => <span className="font-mono font-semibold text-ink">{b.bundle_code}</span>,
+      },
+      {
+        key: "name",
+        label: "Nama Paket",
+        render: (b) => (
+          <div className="min-w-[200px]">
+            <p className="font-semibold text-ink">{b.name}</p>
+            {b.description && (
+              <p className="text-xs text-ink-muted line-clamp-1">{b.description}</p>
             )}
           </div>
-          <span className="mt-1 block text-xs text-ink-secondary">
-            Value bagi filmmaker
+        ),
+      },
+      {
+        key: "items",
+        label: "Isi",
+        align: "right",
+        render: (b) => (
+          <span className="font-mono text-ink-secondary">{b.items?.length || 0} item</span>
+        ),
+      },
+      {
+        key: "normal_total_price",
+        label: "Harga Normal",
+        align: "right",
+        render: (b) => (
+          <span className="font-mono text-ink-secondary">
+            {formatRupiah(b.normal_total_price)}
           </span>
-        </div>
-
-        <div className="rounded-md border border-line bg-surface p-4">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-accent">
-            <span>Margin Guardrail</span>
-            <ShieldCheck size={15} aria-hidden="true" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-ink">100% Lolos</div>
-          <span className="mt-1 block text-xs text-ink-secondary">
-            Semua harga di atas HPP
+        ),
+      },
+      {
+        key: "bundle_price",
+        label: "Harga Paket",
+        align: "right",
+        render: (b) => (
+          <span className="font-mono font-semibold text-ink">
+            {formatRupiah(b.bundle_price)}
           </span>
-        </div>
-
-        <div className="rounded-md border border-line bg-surface p-4">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-muted">
-            <span>Multi-Deduction</span>
-            <TrendingUp size={15} aria-hidden="true" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-ink">
-            Sinkron Otomatis
-          </div>
-          <span className="mt-1 block text-xs text-ink-secondary">
-            Potong stok seluruh komponen
-          </span>
-        </div>
-      </div>
-
-      {/* Bundle Cards Grid */}
-      {loading ? (
-        <div className="py-20 text-center text-xs text-ink-muted">
-          Memuat daftar paket bundle...
-        </div>
-      ) : bundles.length === 0 ? (
-        <div className="rounded-md border border-dashed border-line-strong bg-surface py-16 text-center">
-          <Package
-            size={40}
-            className="mx-auto mb-3 text-ink-muted"
-            aria-hidden="true"
+        ),
+      },
+      {
+        key: "margin",
+        label: "Margin",
+        align: "right",
+        render: (b) => {
+          const marginAmount = Number(b.bundle_price || 0) - Number(b.total_cogs || 0);
+          const marginPct =
+            Number(b.bundle_price || 0) > 0
+              ? (marginAmount / Number(b.bundle_price)) * 100
+              : 0;
+          return <span className="font-mono text-ink">{marginPct.toFixed(1)}%</span>;
+        },
+      },
+      {
+        key: "is_active",
+        label: "Status",
+        render: (b) => (
+          <Badge tone={b.is_active ? "success" : "muted"}>
+            {b.is_active ? "Aktif" : "Nonaktif"}
+          </Badge>
+        ),
+      },
+      {
+        key: "actions",
+        label: "",
+        align: "right",
+        render: (b) => (
+          <RowActions
+            items={[
+              {
+                label: "Lihat detail",
+                icon: Eye,
+                onClick: () => setDrawerBundle(b),
+              },
+              {
+                label: b.is_active ? "Nonaktifkan" : "Aktifkan",
+                icon: CheckCircle,
+                onClick: () => handleToggleBundle(b),
+              },
+              {
+                label: "Hapus paket",
+                icon: Trash2,
+                danger: true,
+                onClick: () => handleDeleteBundle(b.id),
+              },
+            ]}
           />
-          <p className="text-sm font-semibold text-ink">
-            Belum ada paket bundling production kit yang dibuat.
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">
-            Klik tombol &ldquo;Buat Paket Baru&rdquo; untuk mulai menggabungkan cinema gear.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {bundles.map((bundle) => {
-            const marginAmount = bundle.bundle_price - bundle.total_cogs;
-            const marginPct = (marginAmount / bundle.bundle_price) * 100;
+        ),
+      },
+    ],
+    []
+  );
 
-            return (
-              <div
-                key={bundle.id}
-                className={`flex flex-col justify-between overflow-hidden rounded-md border bg-surface transition-colors ${
-                  bundle.is_active
-                    ? "border-line hover:border-line-strong"
-                    : "border-line opacity-65"
-                }`}
+  return (
+    <div className="space-y-5 pb-6 text-ink">
+      <PageHeader
+        title="Paket Bundling"
+        description="Kelola paket peralatan siap pakai dengan harga gabungan dan batas margin."
+        secondaryActions={
+          <Button variant="secondary" onClick={fetchBundles} title="Segarkan data">
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            <span>Segarkan</span>
+          </Button>
+        }
+        action={
+          <Button
+            variant="primary"
+            onClick={() => {
+              setMsg({ text: "", type: "" });
+              setFormData({
+                name: "",
+                bundle_code: `RIG-${Math.floor(1000 + Math.random() * 9000)}`,
+                description: "",
+                bundle_price: "",
+                image_url: "",
+                items: [],
+              });
+              setModalOpen(true);
+            }}
+          >
+            <Plus size={15} aria-hidden="true" />
+            <span>Buat Paket</span>
+          </Button>
+        }
+      />
+
+      <DataTable
+        columns={columns}
+        rows={bundles}
+        loading={loading}
+        pageSize={25}
+        onRowClick={setDrawerBundle}
+      />
+
+      {/* Drawer Detail Paket */}
+      <Drawer
+        isOpen={Boolean(drawerBundle)}
+        onClose={() => setDrawerBundle(null)}
+        title={drawerBundle?.name || "Detail Paket"}
+        subtitle={drawerBundle ? `Kode: ${drawerBundle.bundle_code}` : ""}
+        footer={
+          drawerBundle && (
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                variant="danger"
+                onClick={() => handleDeleteBundle(drawerBundle.id)}
               >
-                <div>
-                  <div className="relative h-44 overflow-hidden border-b border-line bg-surface-muted flex items-center justify-center">
-                    {bundle.image_url ? (
-                      <img
-                        src={bundle.image_url}
-                        alt={bundle.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Layers size={32} className="text-ink-muted" aria-hidden="true" />
-                    )}
-                    <div className="absolute left-3 top-3 rounded-xs bg-ink px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-canvas">
-                      {bundle.bundle_code}
+                Hapus Paket
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => handleToggleBundle(drawerBundle)}
+              >
+                {drawerBundle.is_active ? "Nonaktifkan" : "Aktifkan"}
+              </Button>
+            </div>
+          )
+        }
+      >
+        {drawerBundle &&
+          (() => {
+            const marginAmount =
+              Number(drawerBundle.bundle_price || 0) - Number(drawerBundle.total_cogs || 0);
+            const marginPct =
+              Number(drawerBundle.bundle_price || 0) > 0
+                ? (marginAmount / Number(drawerBundle.bundle_price)) * 100
+                : 0;
+            return (
+              <div className="space-y-5 text-xs">
+                <div className="grid grid-cols-2 gap-3 rounded-md border border-line bg-surface-muted p-4 tabular-nums">
+                  <div>
+                    <span className="text-ink-muted block">Status</span>
+                    <div className="mt-1">
+                      <Badge tone={drawerBundle.is_active ? "success" : "muted"}>
+                        {drawerBundle.is_active ? "Aktif" : "Nonaktif"}
+                      </Badge>
                     </div>
-                    {bundle.savings_amount > 0 && (
-                      <div className="absolute right-3 top-3 rounded-xs bg-accent px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white tabular-nums">
-                        Hemat {formatRupiah(bundle.savings_amount)}
-                      </div>
-                    )}
                   </div>
-
-                  <div className="p-5">
-                    <h3 className="font-display text-base font-bold leading-snug text-ink">
-                      {bundle.name}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-xs text-ink-secondary">
-                      {bundle.description}
-                    </p>
-
-                    {/* Items included */}
-                    <div className="mt-4 border-t border-line pt-3">
-                      <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                        Komponen Rig ({bundle.items?.length || 0} Item):
-                      </div>
-                      <div className="space-y-1.5">
-                        {(bundle.items || []).map((item, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between rounded-xs border border-line bg-surface-muted/60 px-2.5 py-1.5 text-xs text-ink"
-                          >
-                            <span className="truncate pr-2 font-medium">
-                              {item.qty}× {item.product_name} -{" "}
-                              <span className="text-ink-secondary">
-                                {item.variant_name}
-                              </span>
-                            </span>
-                            <span className="whitespace-nowrap font-mono text-[11px] text-ink-secondary tabular-nums">
-                              {formatRupiah(item.price * item.qty)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Pricing Breakdown */}
-                    <div className="mt-4 space-y-1.5 rounded-sm border border-line bg-surface-muted/50 p-3 text-xs tabular-nums">
-                      <div className="flex justify-between text-ink-secondary">
-                        <span>Harga Normal Satuan:</span>
-                        <span className="line-through">
-                          {formatRupiah(bundle.normal_total_price)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-sm font-bold text-ink">
-                        <span>Harga Paket Rig:</span>
-                        <span>{formatRupiah(bundle.bundle_price)}</span>
-                      </div>
-                      <div className="flex justify-between border-t border-line pt-1 text-[11px] text-ink-secondary">
-                        <span>Total HPP / COGS:</span>
-                        <span className="font-mono">{formatRupiah(bundle.total_cogs)}</span>
-                      </div>
-                      <div className="flex justify-between text-[11px] font-bold text-status-success">
-                        <span className="flex items-center gap-1">
-                          <ShieldCheck size={12} aria-hidden="true" /> Margin Laba:
-                        </span>
-                        <span>
-                          {marginPct.toFixed(1)}% ({formatRupiah(marginAmount)})
-                        </span>
-                      </div>
-                    </div>
+                  <div>
+                    <span className="text-ink-muted block">Harga Paket</span>
+                    <span className="mt-1 block font-mono text-base font-bold text-ink">
+                      {formatRupiah(drawerBundle.bundle_price)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-ink-muted block">Harga Normal</span>
+                    <span className="mt-1 block font-mono text-ink-secondary line-through">
+                      {formatRupiah(drawerBundle.normal_total_price)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-ink-muted block">Margin Laba</span>
+                    <span className="mt-1 block font-mono font-bold text-status-success-text">
+                      {marginPct.toFixed(1)}% ({formatRupiah(marginAmount)})
+                    </span>
                   </div>
                 </div>
 
-                {/* Card Footer */}
-                <div className="flex items-center justify-between border-t border-line bg-surface p-4">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleBundle(bundle)}
-                    className={`rounded-sm border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
-                      bundle.is_active
-                        ? "border-status-success/30 bg-status-success/10 text-status-success hover:bg-status-success/20"
-                        : "border-line bg-surface-muted text-ink-muted hover:text-ink"
-                    }`}
-                  >
-                    {bundle.is_active ? "Aktif Dijual" : "Nonaktif"}
-                  </button>
+                {drawerBundle.description && (
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-ink mb-1">Deskripsi</h3>
+                    <p className="text-ink-secondary leading-relaxed">{drawerBundle.description}</p>
+                  </div>
+                )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteBundle(bundle.id)}
-                    aria-label="Hapus Bundle"
-                    className="rounded-xs p-1.5 text-ink-muted transition-colors hover:bg-status-danger/10 hover:text-status-danger"
-                    title="Hapus Bundle"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
+                <div>
+                  <h3 className="font-display text-sm font-bold text-ink mb-2">
+                    Komponen ({drawerBundle.items?.length || 0} item)
+                  </h3>
+                  <ul className="divide-y divide-line rounded-md border border-line">
+                    {(drawerBundle.items || []).map((item, idx) => (
+                      <li
+                        key={item.id || idx}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-ink truncate">{item.product_name}</p>
+                          <p className="font-mono text-xs text-ink-muted">
+                            {item.variant_name} · {item.qty} unit
+                          </p>
+                        </div>
+                        <span className="font-mono font-semibold text-ink tabular-nums shrink-0">
+                          {formatRupiah(item.price * item.qty)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             );
-          })}
-        </div>
-      )}
+          })()}
+      </Drawer>
 
-      {/* Modal Buat Bundle Baru */}
+      {/* Modal Buat Paket Baru */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Rakit Paket Bundle Baru"
+        title="Buat Paket Bundling"
         size="xl"
       >
         <form onSubmit={handleSaveBundle} className="space-y-5 text-xs">
           {msg.text && (
             <div
-              className={`flex items-center gap-2 rounded-sm border p-3 text-xs font-semibold ${
+              className={`flex items-center gap-2 rounded-sm border p-3 font-semibold ${
                 msg.type === "success"
-                  ? "border-status-success/30 bg-status-success/10 text-status-success"
-                  : "border-status-danger/30 bg-status-danger/10 text-status-danger"
+                  ? "border-status-success-border bg-status-success-bg text-status-success-text"
+                  : "border-status-danger-border bg-status-danger-bg text-status-danger-text"
               }`}
             >
               {msg.type === "success" ? (
@@ -507,19 +498,17 @@ export default function ManagerBundles() {
               ) : (
                 <AlertTriangle size={15} aria-hidden="true" />
               )}
-              {msg.text}
+              <span>{msg.text}</span>
             </div>
           )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink">
-                Nama Paket Bundle *
-              </label>
+              <label className="mb-1 block font-bold text-ink">Nama Paket *</label>
               <input
                 type="text"
                 required
-                placeholder="Contoh: Fender Player II Stage Starter Rig"
+                placeholder="Contoh: Paket Syuting Dokumenter"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="ot-input text-xs"
@@ -527,137 +516,102 @@ export default function ManagerBundles() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink">
-                Kode SKU Bundle *
-              </label>
+              <label className="mb-1 block font-bold text-ink">Kode Paket *</label>
               <input
                 type="text"
                 required
-                placeholder="RIG-XXXX"
+                placeholder="RIG-1001"
                 value={formData.bundle_code}
-                onChange={(e) =>
-                  setFormData({ ...formData, bundle_code: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, bundle_code: e.target.value })}
                 className="ot-input font-mono text-xs uppercase"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink">
-              Deskripsi &amp; Manfaat Paket
-            </label>
+            <label className="mb-1 block font-bold text-ink">Deskripsi Paket</label>
             <textarea
               rows={2}
-              placeholder="Jelaskan kombinasi cinema hardware dan keunggulan rig ini..."
               value={formData.description}
-              onChange={(e) =>
-                setFormData({ ...formData, description: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="ot-input text-xs"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink">
-              URL Foto Banner Rig
-            </label>
+            <label className="mb-1 block font-bold text-ink">URL Foto Paket (Opsional)</label>
             <input
               type="text"
-              placeholder="https://..."
+              placeholder="https://contoh.com/foto-paket.jpg"
               value={formData.image_url}
-              onChange={(e) =>
-                setFormData({ ...formData, image_url: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
               className="ot-input text-xs"
             />
           </div>
 
-          {/* Komponen SKU Picker */}
-          <div className="rounded-sm border border-line bg-surface-muted/50 p-4">
-            <div className="mb-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-ink">
-                Pilih Komponen Cinema Gear / Aksesoris (Minimal 2 SKU)
-              </h4>
-              <p className="text-[11px] text-ink-secondary">
-                Pilih dari katalog SKU master untuk digabungkan ke paket.
-              </p>
-            </div>
-
-            <div className="mb-4 flex gap-2">
-              <select
-                id="sku-selector"
-                aria-label="Pilih SKU cinema gear untuk ditambahkan ke paket"
-                className="ot-input flex-1 text-xs"
-                defaultValue=""
-                onChange={(e) => {
-                  if (!e.target.value) return;
-                  const selected = catalogItems.find(
-                    (i) => i.variant_id === parseInt(e.target.value)
-                  );
-                  if (selected) handleAddItemToBundle(selected);
-                  e.target.value = "";
-                }}
-              >
-                <option value="" disabled>
-                  -- Klik untuk Menambahkan Cinema Gear / SKU ke Paket --
+          <div className="rounded-sm border border-line bg-surface-muted/50 p-4 space-y-3">
+            <h4 className="font-bold text-ink">Pilih Komponen (Minimal 2 SKU)</h4>
+            <select
+              aria-label="Pilih SKU untuk ditambahkan ke paket"
+              className="ot-input text-xs"
+              defaultValue=""
+              onChange={(e) => {
+                if (!e.target.value) return;
+                const selected = catalogItems.find(
+                  (i) => i.variant_id === parseInt(e.target.value)
+                );
+                if (selected) handleAddItemToBundle(selected);
+                e.target.value = "";
+              }}
+            >
+              <option value="" disabled>
+                -- Pilih produk &amp; varian --
+              </option>
+              {catalogItems.map((item) => (
+                <option key={item.variant_id} value={item.variant_id}>
+                  {item.product_name} - {item.variant_name} ({item.sku}) |{" "}
+                  {formatRupiah(item.price)}
                 </option>
-                {catalogItems.map((item) => (
-                  <option key={item.variant_id} value={item.variant_id}>
-                    {item.product_name} - {item.variant_name} ({item.sku}) | Harga:{" "}
-                    {formatRupiah(item.price)} (HPP: {formatRupiah(item.cogs)})
-                  </option>
-                ))}
-              </select>
-            </div>
+              ))}
+            </select>
 
             {formData.items.length === 0 ? (
-              <div className="rounded-sm border border-dashed border-line-strong bg-surface py-6 text-center text-xs text-ink-muted">
-                Belum ada cinema gear yang dipilih. Pilih unit dari dropdown di atas.
+              <div className="rounded-sm border border-dashed border-line-strong bg-surface py-5 text-center text-ink-muted">
+                Belum ada komponen dipilih.
               </div>
             ) : (
               <div className="space-y-2">
                 {formData.items.map((item) => (
                   <div
                     key={item.variant_id}
-                    className="flex items-center justify-between rounded-sm border border-line bg-surface p-2.5 text-xs"
+                    className="flex items-center justify-between rounded-sm border border-line bg-surface p-2.5"
                   >
-                    <div className="flex-1 pr-4">
-                      <div className="font-semibold text-ink">{item.product_name}</div>
-                      <div className="font-mono text-[11px] text-ink-muted">
-                        Varian: {item.variant_name} | SKU: {item.sku}
-                      </div>
+                    <div className="flex-1 pr-3 min-w-0">
+                      <p className="font-semibold text-ink truncate">{item.product_name}</p>
+                      <p className="font-mono text-xs text-ink-muted">
+                        {item.variant_name} · {item.sku}
+                      </p>
                     </div>
 
-                    <div className="flex items-center gap-4 tabular-nums">
-                      <div className="text-right">
-                        <div className="font-medium text-ink">
-                          {formatRupiah(item.price)}
-                        </div>
-                        <div className="text-[10px] text-ink-muted">
-                          HPP: {formatRupiah(item.cogs)}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1">
-                        <span className="text-[11px] text-ink-muted">Qty:</span>
-                        <input
-                          type="number"
-                          min="1"
-                          value={item.qty}
-                          aria-label={`Jumlah ${item.product_name}`}
-                          onChange={(e) =>
-                            handleUpdateItemQty(item.variant_id, e.target.value)
-                          }
-                          className="w-14 rounded-xs border border-line bg-canvas p-1 text-center font-mono text-xs"
-                        />
-                      </div>
-
+                    <div className="flex items-center gap-3 tabular-nums">
+                      <span className="font-mono font-medium text-ink">
+                        {formatRupiah(item.price)}
+                      </span>
+                      <input
+                        type="number"
+                        min="1"
+                        value={item.qty}
+                        aria-label={`Jumlah ${item.product_name}`}
+                        onChange={(e) =>
+                          handleUpdateItemQty(item.variant_id, e.target.value)
+                        }
+                        className="w-14 rounded-xs border border-line bg-canvas p-1 text-center font-mono text-xs"
+                      />
                       <button
                         type="button"
                         onClick={() => handleRemoveItem(item.variant_id)}
-                        aria-label={`Hapus ${item.product_name} dari paket`}
-                        className="rounded-xs p-1 text-ink-muted hover:text-status-danger"
+                        aria-label={`Hapus ${item.product_name}`}
+                        className="rounded-xs p-1 text-ink-muted hover:text-status-danger-text"
                       >
                         <Trash2 size={15} aria-hidden="true" />
                       </button>
@@ -668,45 +622,25 @@ export default function ManagerBundles() {
             )}
           </div>
 
-          {/* Pricing & Margin Guardrail Indicator */}
-          <div className="space-y-4 rounded-sm border border-line bg-surface p-4">
-            <div className="flex items-center justify-between border-b border-line pb-2">
-              <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink">
-                <ShieldCheck size={15} className="text-accent" aria-hidden="true" />
-                Penetapan Harga &amp; Margin Guardrail System
-              </h4>
-              <span className="text-[11px] text-ink-muted">
-                Mencegah penetapan harga di bawah modal
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3 tabular-nums">
+          <div className="space-y-3 rounded-sm border border-line bg-surface p-4 tabular-nums">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="rounded-sm border border-line bg-surface-muted p-3">
-                <div className="text-[10px] font-bold uppercase text-ink-muted">
-                  Total Harga Normal Satuan
-                </div>
-                <div className="mt-1 font-display text-base font-bold text-ink">
+                <span className="text-xs font-semibold text-ink-muted block">Total Normal</span>
+                <span className="mt-1 block font-mono text-sm font-bold text-ink">
                   {formatRupiah(normalTotalPrice)}
-                </div>
+                </span>
               </div>
-
               <div className="rounded-sm border border-line bg-surface-muted p-3">
-                <div className="text-[10px] font-bold uppercase text-ink-muted">
-                  Total HPP / COGS (Batas Bawah)
-                </div>
-                <div className="mt-1 font-display text-base font-bold text-ink">
+                <span className="text-xs font-semibold text-ink-muted block">Total HPP</span>
+                <span className="mt-1 block font-mono text-sm font-bold text-ink">
                   {formatRupiah(totalCogs)}
-                </div>
+                </span>
               </div>
-
               <div className="rounded-sm border border-accent/30 bg-accent-subtle/40 p-3">
-                <label className="mb-1 block text-[10px] font-bold uppercase text-accent">
-                  Harga Paket Bundling Ditawarkan *
-                </label>
+                <label className="mb-1 block font-bold text-accent">Harga Paket *</label>
                 <input
                   type="number"
                   required
-                  placeholder="Contoh: 18500000"
                   value={formData.bundle_price}
                   onChange={(e) =>
                     setFormData({ ...formData, bundle_price: e.target.value })
@@ -716,48 +650,16 @@ export default function ManagerBundles() {
               </div>
             </div>
 
-            {/* Guardrail Status Banner */}
-            <div
-              className={`flex items-start gap-2.5 rounded-sm border p-3 text-xs ${
-                guardrailStatus === "danger"
-                  ? "border-status-danger/40 bg-status-danger/10 text-status-danger"
-                  : guardrailStatus === "warning"
-                  ? "border-status-warning/40 bg-status-warning/10 text-status-warning"
-                  : guardrailStatus === "success"
-                  ? "border-status-success/40 bg-status-success/10 text-status-success"
-                  : "border-line bg-surface-muted text-ink-secondary"
-              }`}
-            >
-              {guardrailStatus === "danger" ? (
-                <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
-              ) : guardrailStatus === "warning" ? (
-                <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
-              ) : guardrailStatus === "success" ? (
-                <CheckCircle size={18} className="shrink-0" aria-hidden="true" />
-              ) : (
-                <ShieldCheck size={18} className="shrink-0" aria-hidden="true" />
-              )}
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider">
-                  {guardrailStatus === "danger"
-                    ? "BLOCKED BY GUARDRAIL"
-                    : guardrailStatus === "warning"
-                    ? "CAUTION ADVISED"
-                    : guardrailStatus === "success"
-                    ? "GUARDRAIL APPROVED"
-                    : "STATUS INDIKATOR"}
-                </div>
-                <div className="mt-0.5 text-ink-secondary">{guardrailMessage}</div>
-              </div>
+            <div className="flex items-center gap-2 rounded-sm border border-line bg-surface-muted p-3">
+              <ShieldCheck size={16} className="text-accent shrink-0" aria-hidden="true" />
+              <span className="text-xs text-ink">{guardrailMessage}</span>
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex justify-end gap-3 border-t border-line pt-4">
+          <div className="flex justify-end gap-2 border-t border-line pt-4">
             <Button
               type="button"
               variant="secondary"
-              size="sm"
               onClick={() => setModalOpen(false)}
             >
               Batal
@@ -765,11 +667,10 @@ export default function ManagerBundles() {
             <Button
               type="submit"
               variant="primary"
-              size="sm"
               disabled={saving || guardrailStatus === "danger"}
               loading={saving}
             >
-              Terbitkan Starter Rig
+              Simpan Paket
             </Button>
           </div>
         </form>

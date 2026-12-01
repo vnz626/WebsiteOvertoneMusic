@@ -1,32 +1,25 @@
-import React, { useState, useEffect } from "react";
-import {
-  Building2,
-  Plus,
-  Search,
-  RefreshCw,
-  Edit,
-  Globe,
-  Mail,
-  Phone,
-  ExternalLink,
-} from "lucide-react";
-import api from "../../api";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Edit, Plus, RefreshCw, Search, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
+import api from "../../api";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import Modal from "../../components/ui/Modal";
+import DataTable from "../../components/ui/DataTable";
+import Drawer from "../../components/ui/Drawer";
+import PageHeader from "../../components/ui/PageHeader";
+import RowActions from "../../components/ui/RowActions";
 
 export default function ManagerSuppliers() {
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
-  const [modalOpen, setModalOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
   const [form, setForm] = useState({
     name: "",
     slug: "",
-    country: "United States",
+    country: "Japan",
     description: "",
     website: "",
     contact_email: "",
@@ -42,7 +35,10 @@ export default function ManagerSuppliers() {
       .then((res) => {
         setSuppliers(res.data?.data || []);
       })
-      .catch((err) => console.error(err))
+      .catch((err) => {
+        console.error(err);
+        toast.error("Gagal memuat data merek & supplier");
+      })
       .finally(() => setLoading(false));
   }
 
@@ -50,42 +46,46 @@ export default function ManagerSuppliers() {
     loadSuppliers();
   }, []);
 
-  const filtered = suppliers.filter(
-    (s) =>
-      !search ||
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      (s.country && s.country.toLowerCase().includes(search.toLowerCase())) ||
-      (s.contact_email && s.contact_email.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return suppliers;
+    return suppliers.filter(
+      (s) =>
+        (s.name || "").toLowerCase().includes(q) ||
+        (s.country || "").toLowerCase().includes(q) ||
+        (s.contact_email || "").toLowerCase().includes(q) ||
+        (s.slug || "").toLowerCase().includes(q)
+    );
+  }, [suppliers, search]);
 
   function handleOpenCreate() {
     setEditingSupplier(null);
     setForm({
       name: "",
       slug: "",
-      country: "United States",
+      country: "Japan",
       description: "",
       website: "",
       contact_email: "",
       contact_phone: "",
       logo_url: "",
     });
-    setModalOpen(true);
+    setDrawerOpen(true);
   }
 
   function handleOpenEdit(s) {
     setEditingSupplier(s);
     setForm({
-      name: s.name,
-      slug: s.slug,
-      country: s.country || "United States",
+      name: s.name || "",
+      slug: s.slug || "",
+      country: s.country || "Japan",
       description: s.description || "",
       website: s.website || "",
       contact_email: s.contact_email || "",
       contact_phone: s.contact_phone || "",
       logo_url: s.logo_url || "",
     });
-    setModalOpen(true);
+    setDrawerOpen(true);
   }
 
   function handleSave(e) {
@@ -97,7 +97,10 @@ export default function ManagerSuppliers() {
 
     apiCall
       .then(() => {
-        setModalOpen(false);
+        toast.success(
+          editingSupplier ? "Data merek diperbarui" : "Merek baru ditambahkan"
+        );
+        setDrawerOpen(false);
         loadSuppliers();
       })
       .catch((err) => {
@@ -109,170 +112,135 @@ export default function ManagerSuppliers() {
   function handleToggleActive(s) {
     api
       .put(`/manager/suppliers/${s.id}`, { is_active: !s.is_active })
-      .then(() => loadSuppliers())
+      .then(() => {
+        toast.success(s.is_active ? "Merek dinonaktifkan" : "Merek diaktifkan");
+        loadSuppliers();
+      })
       .catch(() => toast.error("Gagal mengubah status aktif"));
   }
 
-  return (
-    <div className="space-y-6 pb-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
+  const columns = [
+    {
+      key: "name",
+      label: "Merek",
+      render: (s) => (
         <div>
-          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Administrasi Brand &amp; Vendor Supplier Resmi
-          </h1>
-          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Pusat data pemasok kamera sinema, lensa, dan peralatan broadcast (Sony, RED, Canon,
-            DJI, Aputure, Rode, Atomos, Sennheiser)
-          </p>
+          <p className="font-semibold text-ink">{s.name}</p>
+          {s.slug && <p className="font-mono text-xs text-ink-muted">{s.slug}</p>}
         </div>
+      ),
+    },
+    {
+      key: "country",
+      label: "Negara",
+      render: (s) => <span className="text-ink-secondary">{s.country || "-"}</span>,
+    },
+    {
+      key: "contact_email",
+      label: "Kontak",
+      render: (s) => <span className="text-ink-secondary">{s.contact_email || "-"}</span>,
+    },
+    {
+      key: "contact_phone",
+      label: "Telepon",
+      render: (s) => (
+        <span className="font-mono text-ink-secondary tabular-nums">
+          {s.contact_phone || "-"}
+        </span>
+      ),
+    },
+    {
+      key: "products_count",
+      label: "Jumlah Model",
+      align: "right",
+      render: (s) => (
+        <span className="font-mono font-semibold text-ink">{s.products_count ?? 0}</span>
+      ),
+    },
+    {
+      key: "is_active",
+      label: "Status",
+      render: (s) => (
+        <Badge tone={s.is_active ? "success" : "muted"}>
+          {s.is_active ? "Aktif" : "Nonaktif"}
+        </Badge>
+      ),
+    },
+    {
+      key: "actions",
+      label: "",
+      align: "right",
+      render: (s) => (
+        <RowActions
+          items={[
+            { label: "Edit merek", icon: Edit, onClick: () => handleOpenEdit(s) },
+            {
+              label: s.is_active ? "Nonaktifkan" : "Aktifkan",
+              icon: s.is_active ? XCircle : CheckCircle2,
+              danger: s.is_active,
+              onClick: () => handleToggleActive(s),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
 
-        <div className="flex items-center gap-2">
-          <Button variant="primary" size="sm" onClick={handleOpenCreate}>
+  return (
+    <div className="space-y-5 pb-6 text-ink">
+      <PageHeader
+        title="Merek & Supplier"
+        description="Daftar merek prinsipal dan kontak pemasok untuk katalog serta pengadaan PO."
+        secondaryActions={
+          <Button variant="secondary" onClick={loadSuppliers} title="Segarkan data">
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            <span>Segarkan</span>
+          </Button>
+        }
+        action={
+          <Button variant="primary" onClick={handleOpenCreate}>
             <Plus size={15} aria-hidden="true" />
-            Daftarkan Brand Baru
+            <span>Tambah Merek</span>
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={loadSuppliers}
-            title="Segarkan Data"
-          >
-            <RefreshCw
-              size={14}
-              className={loading ? "animate-spin" : ""}
-              aria-hidden="true"
-            />
-          </Button>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Search */}
-      <div className="relative max-w-md">
+      <div className="relative max-w-sm">
         <Search
-          size={15}
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
+          size={14}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
           aria-hidden="true"
         />
         <input
-          type="text"
-          placeholder="Cari Brand, Principal Supplier, Negara..."
+          type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="Cari Brand, Principal Supplier, atau Negara"
-          className="w-full rounded-sm border border-line bg-surface py-2 pl-9 pr-4 text-xs text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
+          placeholder="Cari nama merek, negara, atau email..."
+          aria-label="Cari merek atau supplier"
+          className="ot-input pl-9 text-xs"
         />
       </div>
 
-      {/* Suppliers Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {loading ? (
-          <div className="col-span-full rounded-md border border-line bg-surface p-12 text-center text-xs text-ink-muted">
-            Memuat daftar brand &amp; supplier resmi...
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="col-span-full rounded-md border border-line bg-surface p-12 text-center text-xs text-ink-muted">
-            Tidak ada brand yang sesuai dengan pencarian.
-          </div>
-        ) : (
-          filtered.map((s) => (
-            <div
-              key={s.id}
-              className="flex flex-col justify-between rounded-md border border-line bg-surface p-5 transition-colors hover:border-line-strong"
-            >
-              <div>
-                <div className="mb-2 flex items-start justify-between gap-2">
-                  <span className="rounded-xs border border-line bg-surface-muted px-2 py-0.5 font-mono text-[10px] font-bold text-ink-secondary">
-                    {s.slug}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleActive(s)}
-                    className={`inline-flex items-center gap-1 rounded-xs border px-2 py-0.5 text-[10px] font-bold transition-colors ${s.is_active
-                      ? "border-status-success/30 bg-status-success/10 text-status-success"
-                      : "border-line bg-surface-muted text-ink-muted"
-                      }`}
-                  >
-                    {s.is_active ? "Aktif" : "Non-Aktif"}
-                  </button>
-                </div>
+      <DataTable
+        columns={columns}
+        rows={filtered}
+        loading={loading}
+        pageSize={25}
+        onRowClick={handleOpenEdit}
+      />
 
-                <h3 className="font-display text-sm font-bold text-ink">{s.name}</h3>
-                <p className="mt-0.5 text-[11px] font-medium text-ink-muted">
-                  {s.country || "Internasional"}
-                </p>
-                <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-                  {s.description}
-                </p>
-
-                <div className="mt-3.5 space-y-1.5 border-t border-line pt-3 text-[11px] text-ink-secondary">
-                  {s.website && (
-                    <a
-                      href={s.website}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-1.5 transition-colors hover:text-accent"
-                    >
-                      <Globe size={13} className="text-ink-muted" aria-hidden="true" />
-                      <span className="truncate">{s.website}</span>
-                      <ExternalLink
-                        size={10}
-                        className="text-ink-muted"
-                        aria-hidden="true"
-                      />
-                    </a>
-                  )}
-                  {s.contact_email && (
-                    <div className="flex items-center gap-1.5">
-                      <Mail size={13} className="text-ink-muted" aria-hidden="true" />
-                      <span className="truncate">{s.contact_email}</span>
-                    </div>
-                  )}
-                  {s.contact_phone && (
-                    <div className="flex items-center gap-1.5 tabular-nums">
-                      <Phone size={13} className="text-ink-muted" aria-hidden="true" />
-                      <span>{s.contact_phone}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted tabular-nums">
-                  {s.products_count || 0} Model Terdaftar
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="xs"
-                  onClick={() => handleOpenEdit(s)}
-                >
-                  <Edit size={12} aria-hidden="true" />
-                  Edit Data
-                </Button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* MODAL BRAND/SUPPLIER */}
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={
-          editingSupplier
-            ? "Edit Brand / Supplier"
-            : "Daftarkan Brand / Supplier Baru"
-        }
-        size="md"
+      <Drawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={editingSupplier ? `Edit: ${editingSupplier.name}` : "Tambah Merek"}
+        subtitle={editingSupplier ? "Perbarui profil & kontak pemasok" : "Daftarkan merek baru"}
       >
-        <form onSubmit={handleSave} className="space-y-3.5 text-xs">
+        <form id="supplier-form" onSubmit={handleSave} className="space-y-4 text-xs">
           <div>
-            <label className="font-bold text-ink">Nama Resmi Brand / Perusahaan</label>
+            <label className="font-bold text-ink">Nama Merek / Perusahaan</label>
             <input
               type="text"
-              placeholder="Contoh: Sony Cinema Line / RED Digital Cinema Inc."
+              placeholder="Contoh: Sony Cinema Line"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="ot-input mt-1 text-xs"
@@ -282,20 +250,20 @@ export default function ManagerSuppliers() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-bold text-ink">Slug Identitas</label>
+              <label className="font-bold text-ink">Slug</label>
               <input
                 type="text"
-                placeholder="fender"
+                placeholder="sony"
                 value={form.slug}
                 onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                className="ot-input mt-1 text-xs lowercase"
+                className="ot-input mt-1 font-mono text-xs lowercase"
               />
             </div>
             <div>
-              <label className="font-bold text-ink">Negara Asal</label>
+              <label className="font-bold text-ink">Negara</label>
               <input
                 type="text"
-                placeholder="United States / Japan"
+                placeholder="Japan"
                 value={form.country}
                 onChange={(e) => setForm({ ...form, country: e.target.value })}
                 className="ot-input mt-1 text-xs"
@@ -304,12 +272,9 @@ export default function ManagerSuppliers() {
           </div>
 
           <div>
-            <label className="font-medium text-ink-secondary">
-              Deskripsi / Portofolio Brand
-            </label>
+            <label className="font-medium text-ink-secondary">Deskripsi Singkat</label>
             <textarea
-              rows={2}
-              placeholder="Deskripsi singkat lini cinema camera bodies, cine prime lenses, gimbal, atau pro broadcast audio..."
+              rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="ot-input mt-1 text-xs"
@@ -317,10 +282,10 @@ export default function ManagerSuppliers() {
           </div>
 
           <div>
-            <label className="font-medium text-ink-secondary">Website Resmi</label>
+            <label className="font-medium text-ink-secondary">Website</label>
             <input
               type="url"
-              placeholder="https://www.fender.com"
+              placeholder="https://example.com"
               value={form.website}
               onChange={(e) => setForm({ ...form, website: e.target.value })}
               className="ot-input mt-1 text-xs"
@@ -329,22 +294,20 @@ export default function ManagerSuppliers() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-medium text-ink-secondary">
-                Email Korespondensi B2B
-              </label>
+              <label className="font-medium text-ink-secondary">Email Kontak</label>
               <input
                 type="email"
-                placeholder="b2b@brand.com"
+                placeholder="contact@brand.com"
                 value={form.contact_email}
                 onChange={(e) => setForm({ ...form, contact_email: e.target.value })}
                 className="ot-input mt-1 text-xs"
               />
             </div>
             <div>
-              <label className="font-medium text-ink-secondary">Telepon Kontak</label>
+              <label className="font-medium text-ink-secondary">Telepon</label>
               <input
                 type="text"
-                placeholder="+1-800-xxx"
+                placeholder="+81-3-xxx"
                 value={form.contact_phone}
                 onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}
                 className="ot-input mt-1 text-xs"
@@ -352,21 +315,16 @@ export default function ManagerSuppliers() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setModalOpen(false)}
-            >
+          <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
+            <Button type="button" variant="secondary" onClick={() => setDrawerOpen(false)}>
               Batal
             </Button>
-            <Button type="submit" variant="primary" size="sm" loading={submitting}>
-              Simpan Brand Supplier
+            <Button type="submit" variant="primary" loading={submitting}>
+              Simpan
             </Button>
           </div>
         </form>
-      </Modal>
+      </Drawer>
     </div>
   );
 }
