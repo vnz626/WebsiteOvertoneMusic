@@ -32,7 +32,7 @@ function getDivisionLabel(targetRole) {
   if (targetRole === "finance") return "Finance & P&L";
   if (targetRole === "manager") return "Retail Manager";
   if (targetRole === "all_internal") return "Semua Staf OAS";
-  return "Publik / Musisi";
+  return "Publik / Pelanggan";
 }
 
 function renderPriorityBadge(priority) {
@@ -198,7 +198,7 @@ export default function AdminKmsManager() {
             <BookOpen size={24} className="text-accent" aria-hidden="true" /> Knowledge Management System (KMS) &amp; SOP
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-ink-secondary">
-            Pusat kurasi Dual-Scope KMS: Panduan Publik Musisi (Customer Knowledge Base) &amp; Dokumen SOP Khusus Divisi Internal OAS.
+            Pusat pengelolaan Dual-Scope KMS: Panduan Publik Pelanggan &amp; Dokumen SOP Khusus Divisi Internal OAS.
           </p>
         </div>
 
@@ -860,7 +860,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
                   <Globe size={13} className="text-accent" aria-hidden="true" /> Panduan Publik Pelanggan
                 </div>
                 <p className="text-[11px] text-ink-secondary mt-0.5 leading-snug">
-                  Artikel tips gear, perawatan gitar, dan petunjuk belanja untuk musisi di katalog.
+                  Artikel tips peralatan kamera, perawatan lensa, dan petunjuk belanja untuk pelanggan di katalog.
                 </p>
               </div>
             </label>

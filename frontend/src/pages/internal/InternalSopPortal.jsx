@@ -136,7 +136,7 @@ export default function InternalSopPortal() {
             SOP &amp; Panduan Kerja Operasional
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-ink-secondary max-w-3xl">
-            Portal dokumen resmi Standard Operating Procedure (SOP) internal OAS Overtone Music Store. Menampilkan prosedur kerja baku yang wajib dipahami dan ditandatangani oleh seluruh personel sesuai divisi.
+            Portal dokumen Standard Operating Procedure (SOP) internal Focalpoint.pro. Menampilkan prosedur kerja baku yang wajib dipahami dan ditandatangani oleh seluruh personel sesuai divisi.
           </p>
         </div>
 
@@ -328,7 +328,7 @@ export default function InternalSopPortal() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted border-b border-line pb-3 tabular-nums">
               <span>
-                Diterbitkan oleh: <strong className="text-ink">{selectedSop.author_name || "Overtone Management"}</strong>
+                Diterbitkan oleh: <strong className="text-ink">{selectedSop.author_name || "Manajemen Focalpoint"}</strong>
               </span>
               <span aria-hidden="true">&bull;</span>
               <span>Diperbarui: {formatDate(selectedSop.updated_at || selectedSop.created_at)}</span>

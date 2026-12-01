@@ -204,7 +204,7 @@ export default function WarehouseReturns() {
                         {item.invoice_code}
                       </div>
                       <div className="text-ink-secondary">
-                        {item.customer_name || "Pelanggan Overtone"}
+                        {item.customer_name || "Pelanggan Focalpoint"}
                       </div>
                     </td>
 

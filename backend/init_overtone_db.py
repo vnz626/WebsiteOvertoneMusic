@@ -55,30 +55,30 @@ DB_NAME = os.environ.get("DB_NAME", "overtone_store")
 from parse_products_md import parse_md
 from generate_catalog_data import BRANDS_METADATA, PRODUCT_IMAGE_MAP, PRODUCT_PRICING_SPEC
 
-# Data 7 Dokumen SOP Internal Resmi Overtone Pro Cinema & Broadcast
+# Data 7 Dokumen SOP Internal Focalpoint.pro
 INTERNAL_SOPS = [
     {
         "sop_code": "SOP-GEN-001",
         "title": "Standar Etika Operasional Toko & Keamanan Sistem OAS Broadcast",
         "target_role": "all_internal",
         "priority_level": "mandatory",
-        "excerpt": "Panduan kepatuhan jam kerja, penggunaan seragam cleanroom/showroom/gudang, kerahasiaan data filmmaker pelanggan, dan protokol keamanan akun OAS.",
+        "excerpt": "Panduan kepatuhan jam kerja, penggunaan seragam showroom/gudang, kerahasiaan data pelanggan, dan protokol keamanan akun OAS.",
         "content": """### 1. TUJUAN & RUANG LINGKUP
-Dokumen SOP ini mengatur tata tertib perilaku profesional, jam kehadiran kerja, dan keamanan akses sistem terintegrasi (OAS, TPS, KMS, MIS) bagi seluruh staf PT Overtone Retail Nusantara (Divisi Cinema & Broadcast).
+Dokumen SOP ini mengatur tata tertib perilaku profesional, jam kehadiran kerja, dan keamanan akses sistem terintegrasi (OAS, TPS, KMS, MIS) bagi seluruh staf PT Focalpoint Retail Nusantara.
 
 ---
 
 ### 2. PROTOKOL KEAMANAN AKUN & SISTEM
 1. **Kerahasiaan Kredensial**: Setiap staf wajib menjaga kerahasiaan password akun OAS masing-masing. Dilarang meminjamkan akun login kepada rekan kerja atau pihak ketiga.
-2. **Kepatuhan Data Pribadi**: Data filmmaker (nama, rumah produksi, nomor telepon, alamat kirim, invoice transaksi hardware) dilindungi undang-undang dan dilarang disebarluaskan untuk kepentingan non-pekerjaan.
-3. **Penyimpanan Dokumen**: Seluruh dokumen serah-terima fisik hardware dan kartu garansi resmi distributor harus disimpan di lemari terkunci dan di-scan ke arsip cloud internal sebelum jam operasional tutup.
+2. **Kepatuhan Data Pribadi**: Data pelanggan (nama, nomor telepon, alamat kirim, invoice transaksi) wajib dijaga kerahasiaannya untuk kepentingan operasional.
+3. **Penyimpanan Dokumen**: Seluruh dokumen serah-terima fisik dan kartu garansi resmi merek harus disimpan di lemari terkunci sebelum jam operasional tutup.
 
 ---
 
 ### 3. JAM OPERASIONAL & LAYANAN
-- **Showroom Staff**: Hadir 30 menit sebelum buka toko (09:30 WIB) untuk inspeksi suhu display optik (20-22°C, humidity 40-45% RH) dan uji lampu cleanroom test bench.
-- **Warehouse Staff**: Jam operasional penerimaan barang ekspedisi dan inspeksi kargo kayu pukul 08:30 - 17:00 WIB.
-- **Finance Staff**: Proses verifikasi transfer dan approval pembayaran PO principal dilakukan pada cutoff pukul 11:00 WIB dan 15:00 WIB setiap hari kerja.
+- **Showroom Staff**: Hadir 30 menit sebelum buka toko (09:30 WIB) untuk pengecekan area display dan meja uji sensor.
+- **Warehouse Staff**: Jam operasional penerimaan barang ekspedisi pukul 08:30 - 17:00 WIB.
+- **Finance Staff**: Proses verifikasi transfer dan approval pembayaran PO pemasok dilakukan pada cutoff pukul 11:00 WIB dan 15:00 WIB setiap hari kerja.
 """,
     },
     {
@@ -86,24 +86,24 @@ Dokumen SOP ini mengatur tata tertib perilaku profesional, jam kehadiran kerja, 
         "title": "Prosedur Packing Kayu Berasuransi & Pengecekan Nomor Seri Sensor Kamera",
         "target_role": "warehouse_staff",
         "priority_level": "critical",
-        "excerpt": "Standar baku proteksi packing kayu berlapis, bantalan anti-statis pelindung sensor kamera & elemen optik lensa, asuransi penuh ekspedisi, dan pencatatan serial number fisik (Body S/N & Lens S/N).",
+        "excerpt": "Standar baku proteksi packing kayu berlapis, bantalan pelindung sensor kamera & elemen optik lensa, dan pencatatan serial number fisik (Body S/N & Lens S/N).",
         "content": """### 1. TUJUAN
-Memastikan setiap unit kamera cinema, lensa anamorphic/prime, gimbal, dan monitor recorder yang dikirim melalui kurir ekspedisi (JNE Trucking / SiCepat Cargo) tiba di tangan filmmaker dalam kondisi presisi sempurna tanpa risiko pergeseran sensor (sensor shift), jamur optik, atau benturan kargo.
+Memastikan setiap unit kamera sinema, lensa, gimbal, dan monitor yang dikirim melalui kurir ekspedisi (JNE Trucking / SiCepat Cargo) tiba di tangan pelanggan dalam kondisi baik.
 
 ---
 
 ### 2. PERSIAPAN SEBELUM PACKING
-1. **Inspeksi Visual Fisik & Sensor**: Periksa body finishing, segel port HDMI/SDI, mount flange, kebersihan sensor cover glass dari debu mikro, dan kelengkapan aksesoris (top handle XLR, battery plate, adapter RF/E mount).
-2. **Pencatatan Serial Number Fisik**: Scan atau input nomor seri body (Camera Body S/N) dan lensa (Lens S/N) ke field `serial_number` pada kartu pesanan sistem TPS.
-3. **Proteksi Desiccant**: Masukkan silica gel anti-kelembapan aktif ke dalam hardcase atau kotak primer kamera guna mencegah kondensasi optik akibat fluktuasi suhu kargo udara.
+1. **Inspeksi Visual Fisik**: Periksa body finishing, segel port HDMI/SDI, mount flange, dan kelengkapan aksesoris.
+2. **Pencatatan Serial Number Fisik**: Input nomor seri body (Camera Body S/N) dan lensa (Lens S/N) ke field `serial_number` pada pesanan sistem TPS.
+3. **Proteksi Desiccant**: Masukkan silica gel ke dalam kotak primer kamera guna mencegah kelembapan selama perjalanan.
 
 ---
 
 ### 3. LANGKAH-LANGKAH PACKING KAYU
-1. Masukkan kamera ke dalam hardcase busa kustom presisi (Pelican/Nanuk case) atau boks resmi pabrik.
-2. Bungkus kardus primer menggunakan **Double Bubble Wrap Anti-Statis** minimal 3 lapis tebal.
-3. Rakit rangka peti kayu (kayu pinus kering) dengan jarak renggang maksimal 6 cm antar bilah kayu.
-4. Tempelkan stiker peringatan: **FRAGILE — PERALATAN SENSOR KAMERA KELAS BIOSKOP — HINDARI BENTURAN / JANGAN DITINDIH**.
+1. Masukkan kamera ke dalam hardcase atau boks resmi pabrik.
+2. Bungkus kardus primer menggunakan **Bubble Wrap Pelindung** minimal 3 lapis.
+3. Rakit rangka peti kayu apabila diperlukan untuk pengiriman luar kota.
+4. Tempelkan stiker peringatan: **FRAGILE — PERALATAN KAMERA — HINDARI BENTURAN / JANGAN DITINDIH**.
 """,
     },
     {
@@ -111,13 +111,13 @@ Memastikan setiap unit kamera cinema, lensa anamorphic/prime, gimbal, dan monito
         "title": "Penerimaan Barang Supplier (PO Receiving) & Verifikasi Sensor Optik Gudang",
         "target_role": "warehouse_staff",
         "priority_level": "mandatory",
-        "excerpt": "Prosedur checklist fisik barang datang dari distributor resmi kamera (Sony, Canon, Nikon, Blackmagic), pencocokan surat jalan vs PO di sistem, dan alokasi rak ber-dehumidifier gudang.",
-        "content": """### 1. ALUR PENERIMAAN UNIT DARI PRINCIPAL DISTRIBUTOR
+        "excerpt": "Prosedur checklist fisik barang datang dari pemasok resmi kamera (Sony, Canon, Nikon, Blackmagic), pencocokan surat jalan vs PO di sistem, dan alokasi rak gudang.",
+        "content": """### 1. ALUR PENERIMAAN UNIT DARI PEMASOK
 1. Cocokkan dokumen Surat Jalan (Delivery Note) dari supplier dengan dokumen **Purchase Order (PO)** pada modul Warehouse OAS.
-2. Periksa segel hologram distributor resmi (Sony Indonesia, Datascrip Canon, Nikon Indonesia, DJI Pro).
-3. Buka sampel acak 10% unit untuk uji coba visual kebersihan sensor, shutter count 0, dan port daya DC.
+2. Periksa segel kemasan resmi (Sony Indonesia, Datascrip Canon, Nikon Indonesia, DJI Pro).
+3. Periksa kelengkapan unit dan kondisi fisik sebelum diterima ke stok gudang.
 4. Masukkan nomor seri masing-masing unit ke database stok melalui tombol **Terima Fisik & Input Serial Number**.
-5. Tempatkan unit di rak penyimpanan bersuhu sejuk terkontrol (Dry Cabinet Storage Warehouse) dengan humidity 40% RH.
+5. Tempatkan unit di rak penyimpanan gudang sesuai kategori.
 6. Laporkan ke manajer dan finance jika terdapat unit cacat pabrik (*Factory Defect*) dalam tempo 1x24 jam.
 """,
     },
@@ -126,33 +126,29 @@ Memastikan setiap unit kamera cinema, lensa anamorphic/prime, gimbal, dan monito
         "title": "Layanan Click & Collect Showroom, Verifikasi Kode Ambil & QC Unboxing",
         "target_role": "store_staff",
         "priority_level": "mandatory",
-        "excerpt": "Tata cara melayani pelanggan sutradara/DOP yang mengambil pesanan Click & Collect di toko cabang, verifikasi OTP 6 digit, dan unboxing bersama di Cleanroom Tech Bench.",
-        "content": """### 1. PROSEDUR PENERIMAAN FILMMAKER DI SHOWROOM
-1. Sambut klien dengan ramah dan tanyakan Nomor Invoice atau 6-Digit **Kode Pickup Pass** mereka.
+        "excerpt": "Tata cara melayani pelanggan yang mengambil pesanan Click & Collect di toko cabang, verifikasi kode ambil 6 digit, dan unboxing bersama di Meja Uji Showroom.",
+        "content": """### 1. PROSEDUR PENERIMAAN PELANGGAN DI SHOWROOM
+1. Sambut pelanggan dengan ramah dan tanyakan Nomor Invoice atau 6-Digit **Kode Pickup Pass**.
 2. **Validasi Sistem**: Buka menu *Store > Click & Collect*, masukkan kode verifikasi, pastikan status pesanan adalah `Ready for Pickup`.
-3. **Unboxing Bersama di Cleanroom Tech Bench**:
-   - Buka segel kardus di hadapan filmmaker di area meja servis laminar flow bersih debu.
+3. **Unboxing Bersama di Meja Uji Showroom**:
+   - Buka segel kardus di hadapan pelanggan.
    - Tunjukkan nomor seri body kamera dan lensa, lalu cocokkan dengan nomor seri pada e-Invoice.
-4. **Protokol 10-Point Sensor Calibration & Firmware QC**:
-   - Inspeksi kebersihan sensor CMOS/Global Shutter pada aperture f/22.
-   - Pengecekan dead pixel / hot pixel pada ISO tinggi.
-   - Uji mekanisme electronic shutter, rolling shutter, dan kipas pendingin internal.
-   - Uji komunikasi mount lensa, aperture stepping, autofocus tracking, dan back-focus.
-   - Verifikasi firmware teranyar dan instalasi LUT color profile sinematik jika diminta klien.
-5. **Penyelesaian**: Klik tombol **Konfirmasi Serah Terima Barang** di sistem, serahkan kartu garansi resmi distributor dan invoice cetak bertanda tangan staf.
+4. **Pemeriksaan Kelengkapan & Fungsi**:
+   - Periksa kelengkapan isi boks sesuai daftar produk.
+   - Uji menyalakan unit, mount lensa, dan tampilan layar.
+5. **Penyelesaian**: Klik tombol **Konfirmasi Serah Terima Barang** di sistem, serahkan kartu garansi resmi merek dan invoice cetak bertanda tangan staf.
 """,
     },
     {
         "sop_code": "SOP-STR-002",
-        "title": "Standar Kalibrasi Sensor Optik (Cleanroom Tech Bench) & Handling Komplain Kamera",
+        "title": "Standar Kalibrasi Sensor Optik (Meja Uji Sensor Showroom) & Handling Komplain Kamera",
         "target_role": "store_staff",
         "priority_level": "standard",
-        "excerpt": "Standar kebersihan ruang kedap debu (cleanroom class ISO 7), penanganan debu sensor CMOS, uji aperture iris lensa, dan etika penanganan keluhan filmmaker.",
-        "content": """### 1. STANDAR KALIBRASI SENSOR & LENSA DI CLEANROOM BENCH
-- **Lingkungan Bersih**: Nyalakan Hepa Filter Blower meja servis minimal 15 menit sebelum kalibrasi sensor dilakukan.
-- **Pembersihan Sensor**: Gunakan swab sensor bersertifikasi lint-free berukuran tepat (Full-Frame atau Super35) dengan cairan sensor optical grade. Dilarang menekan sensor secara berlebihan.
-- **Flange Depth & Back-Focus**: Gunakan collimator uji untuk memastikan titik fokus infinit lensa cine prime tepat presisi pada sensor plane.
-- **Handling Komplain**: Dengarkan kendala klien dengan teliti. Apabila terdapat defect sensor bawaan pabrik, fasilitasi klaim garansi 1-to-1 replacement dalam tempo 7 hari masa garansi toko.
+        "excerpt": "Standar kebersihan ruang uji tertutup, penanganan debu sensor CMOS, uji aperture iris lensa, dan etika penanganan keluhan pelanggan.",
+        "content": """### 1. STANDAR PEMERIKSAAN SENSOR & LENSA DI MEJA UJI
+- **Lingkungan Bersih**: Pastikan meja uji bebas debu sebelum membuka body cap atau sensor.
+- **Pembersihan Sensor**: Gunakan swab sensor berukuran tepat (Full-Frame atau Super35) dengan cairan khusus sensor kamera. Dilarang menekan sensor secara berlebihan.
+- **Handling Komplain**: Dengarkan kendala klien dengan teliti. Apabila terdapat defect sensor bawaan pabrik, fasilitasi pengajuan retur dalam masa 7 hari penerimaan.
 """,
     },
     {
@@ -857,7 +853,7 @@ def init_database():
         print("  -> Menambahkan Cabang Pro Cinema Showroom & Gudang Pusat...")
         branches = [
             TPSStoreBranch(
-                name="Overtone Central Distribution Center - Cikarang",
+                name="Focalpoint.pro — Gudang Pusat Cikarang",
                 branch_type="warehouse",
                 city="Bekasi (Cikarang)",
                 address="Kawasan Industri MM2100 Blok C-10, Cikarang Barat, Bekasi",
@@ -865,7 +861,7 @@ def init_database():
                 map_url="https://maps.google.com/?q=MM2100+Cikarang",
             ),
             TPSStoreBranch(
-                name="Overtone Pro Cinema Store — Senayan City (Jakarta Pusat)",
+                name="Focalpoint.pro — Senayan City",
                 branch_type="flagship",
                 city="Jakarta Pusat",
                 address="Senayan City Mall Lt. 3, Jl. Asia Afrika No. 19, Jakarta Pusat",
@@ -873,7 +869,7 @@ def init_database():
                 map_url="https://maps.google.com/?q=Senayan+City",
             ),
             TPSStoreBranch(
-                name="Overtone Pro Cinema Store — PIK Avenue (Jakarta Utara)",
+                name="Focalpoint.pro — PIK Avenue",
                 branch_type="showroom",
                 city="Jakarta Utara",
                 address="PIK Avenue Mall Lt. 1, Pantai Indah Kapuk, Jakarta Utara",
@@ -881,7 +877,7 @@ def init_database():
                 map_url="https://maps.google.com/?q=PIK+Avenue",
             ),
             TPSStoreBranch(
-                name="Overtone Pro Cinema Store — Dago (Bandung)",
+                name="Focalpoint.pro — Dago Bandung",
                 branch_type="showroom",
                 city="Bandung",
                 address="Jl. Ir. H. Juanda (Dago) No. 88, Coblong, Bandung",
@@ -889,7 +885,7 @@ def init_database():
                 map_url="https://maps.google.com/?q=Dago+Bandung",
             ),
             TPSStoreBranch(
-                name="Overtone Pro Cinema Store — Tunjungan Plaza 6 (Surabaya)",
+                name="Focalpoint.pro — Tunjungan Plaza 6",
                 branch_type="showroom",
                 city="Surabaya",
                 address="Tunjungan Plaza 6 Level 2, Jl. Embong Malang No. 32-36, Surabaya",
@@ -897,7 +893,7 @@ def init_database():
                 map_url="https://maps.google.com/?q=Tunjungan+Plaza",
             ),
             TPSStoreBranch(
-                name="Overtone Pro Cinema Store — Seminyak (Bali)",
+                name="Focalpoint.pro — Seminyak Bali",
                 branch_type="showroom",
                 city="Denpasar (Bali)",
                 address="Sunset Point Shopping Centre Lt. 1, Jl. Sunset Road No. 88, Seminyak, Bali",
@@ -1328,11 +1324,11 @@ def init_database():
         db.session.add_all(shifts_data)
         db.session.flush()
 
-        # F. Akun Pelanggan Filmmaker Ritel (@overtone.id)
-        print("  -> Menambahkan Akun Sutradara & Filmmaker (@overtone.id)...")
+        # F. Akun Pelanggan Ritel (@overtone.id)
+        print("  -> Menambahkan Akun Pelanggan (@overtone.id)...")
         customers = [
             TPSCustomer(
-                name="Joko Anwar Director",
+                name="Raka Pratama",
                 username="customer",
                 email="customer@overtone.id",
                 phone="081234567890",
@@ -1341,7 +1337,7 @@ def init_database():
                 notify_whatsapp=True,
             ),
             TPSCustomer(
-                name="Angga Dwimas Sasongko",
+                name="Dimas Mahendra",
                 username="angga",
                 email="angga@overtone.id",
                 phone="081298765432",
@@ -1350,7 +1346,7 @@ def init_database():
                 notify_whatsapp=True,
             ),
             TPSCustomer(
-                name="Fajar Nugros",
+                name="Fajar Santoso",
                 username="fajar",
                 email="fajar@overtone.id",
                 phone="081987654321",
@@ -1359,7 +1355,7 @@ def init_database():
                 notify_whatsapp=True,
             ),
             TPSCustomer(
-                name="Yandy Laurens",
+                name="Yuda Wicaksono",
                 username="yandy",
                 email="yandy@overtone.id",
                 phone="081377889900",
@@ -1368,7 +1364,7 @@ def init_database():
                 notify_whatsapp=True,
             ),
             TPSCustomer(
-                name="Timo Tjahjanto",
+                name="Tama Wijaya",
                 username="timo",
                 email="timo@overtone.id",
                 phone="081822334455",
@@ -1390,20 +1386,20 @@ def init_database():
             (1, 0, 1, 28, "delivery", None, "paid", "delivered", "Bank Transfer (BCA)"),                # Sony FX3 (Online Delivery)
             (41, 1, 1, 26, "in_store_pos", 1, "paid", "completed", "In-Store POS (EDC BCA)"),           # DJI RS 4 Pro (Senayan City POS)
             (65, 3, 2, 25, "delivery", None, "paid", "delivered", "Credit Card (Visa)"),                # Rode Wireless PRO (Online Delivery)
-            (11, 2, 1, 23, "pickup", 1, "paid", "picked_up", "QRIS Overtone"),                          # Canon C70 (Senayan City Pickup)
+            (11, 2, 1, 23, "pickup", 1, "paid", "picked_up", "QRIS Focalpoint"),                          # Canon C70 (Senayan City Pickup)
             (80, 4, 1, 21, "in_store_pos", 2, "paid", "completed", "In-Store POS (QRIS)"),              # Atomos Ninja V+ (PIK Avenue POS)
             (50, 0, 1, 20, "delivery", None, "paid", "delivered", "Bank Transfer (Mandiri)"),          # Aputure LS 600d (Online Delivery)
             (70, 1, 1, 18, "pickup", 2, "paid", "picked_up", "Bank Transfer (BCA)"),                    # Sennheiser MKH 416 (PIK Avenue Pickup)
             (21, 3, 1, 16, "in_store_pos", 3, "paid", "completed", "In-Store POS (Debit Mandiri)"),     # Sony FE 24-70 GM II (Bandung POS)
             (13, 2, 1, 14, "delivery", None, "paid", "delivered", "Bank Transfer (BCA)"),              # Nikon Z8 (Online Delivery)
-            (37, 4, 1, 12, "pickup", 3, "paid", "picked_up", "QRIS Overtone"),                          # Sigma Cine FF 50mm (Bandung Pickup)
+            (37, 4, 1, 12, "pickup", 3, "paid", "picked_up", "QRIS Focalpoint"),                          # Sigma Cine FF 50mm (Bandung Pickup)
             (70, 0, 1, 10, "in_store_pos", 4, "paid", "completed", "In-Store POS (EDC Mandiri)"),       # Sennheiser MKH 416 (Tunjungan Plaza Surabaya POS)
-            (1, 2, 1, 9, "pickup", 4, "paid", "picked_up", "QRIS Overtone"),                            # Sony FX3 (Tunjungan Plaza Surabaya Pickup)
+            (1, 2, 1, 9, "pickup", 4, "paid", "picked_up", "QRIS Focalpoint"),                            # Sony FX3 (Tunjungan Plaza Surabaya Pickup)
             (27, 4, 1, 7, "delivery", None, "paid", "delivered", "Bank Transfer (BCA)"),               # Canon RF 24-70 (Online Delivery)
             (20, 0, 1, 6, "in_store_pos", 5, "paid", "completed", "In-Store POS (EDC BCA)"),           # BMPCC 6K Pro (Seminyak Bali POS)
-            (11, 1, 1, 5, "pickup", 5, "paid", "picked_up", "QRIS Overtone"),                           # Canon C70 (Seminyak Bali Pickup)
+            (11, 1, 1, 5, "pickup", 5, "paid", "picked_up", "QRIS Focalpoint"),                           # Canon C70 (Seminyak Bali Pickup)
             (65, 3, 2, 4, "in_store_pos", 1, "paid", "completed", "In-Store POS (QRIS)"),               # Rode Wireless PRO (Senayan City POS)
-            (41, 0, 1, 3, "pickup", 1, "paid", "completed", "QRIS Overtone"),                           # DJI RS 4 Pro (Senayan City Pickup)
+            (41, 0, 1, 3, "pickup", 1, "paid", "completed", "QRIS Focalpoint"),                           # DJI RS 4 Pro (Senayan City Pickup)
             (1, 2, 1, 2, "delivery", None, "paid", "delivered", "Credit Card (Mastercard)"),            # Sony FX3 (Online Delivery)
             (2, 3, 1, 1, "in_store_pos", 2, "paid", "completed", "In-Store POS (EDC BCA)"),             # Sony FX30 (PIK Avenue POS)
             (81, 4, 1, 0, "pickup", 4, "paid", "ready_for_pickup", "Bank Transfer (BCA)"),              # Atomos Ninja Ultra (Tunjungan Plaza Surabaya Pickup)
@@ -1505,10 +1501,10 @@ def init_database():
         faq_arts = [
             KMSArticle(
                 category_id=cat_faq.id,
-                title="Kebijakan Garansi Resmi Distributor Cinema & Broadcast 1-2 Tahun",
+                title="Kebijakan Garansi Resmi Merek Cinema & Broadcast 1-2 Tahun",
                 slug="kebijakan-garansi-resmi",
-                content="Setiap kamera cinema, lensa sinematik, gimbal stabilizer, dan perangkat broadcast yang dibeli di Overtone Store dilindungi garansi resmi distributor 1 hingga 2 tahun untuk sensor, motherboard, dan kelistrikan. Dilengkapi gratis 10-Point Sensor Calibration & Firmware QC di seluruh showroom resmi Overtone.",
-                excerpt="Penjelasan garansi resmi distributor untuk kamera cinema, lensa prime, gimbal, dan audio.",
+                content="Setiap kamera cinema, lensa sinematik, gimbal stabilizer, dan perangkat broadcast yang dibeli di Focalpoint.pro dilindungi garansi resmi merek 1 hingga 2 tahun untuk sensor, motherboard, dan kelistrikan.",
+                excerpt="Penjelasan garansi resmi merek untuk kamera cinema, lensa prime, gimbal, dan audio.",
                 author_staff_id=staff_list[0].id,
                 is_published=True,
                 audience_type="customer",
@@ -1517,10 +1513,10 @@ def init_database():
             ),
             KMSArticle(
                 category_id=cat_faq.id,
-                title="Cara Pengambilan Pesanan Click & Collect di Showroom & Cleanroom Testing",
+                title="Cara Pengambilan Pesanan Click & Collect di Showroom",
                 slug="cara-pengambilan-click-and-collect",
-                content="Bawa Kode Pengambilan unik 6-digit dan identitas ke showroom cabang yang Anda pilih saat checkout. Tim teknisi sensor kami akan mendampingi unboxing, pemeriksaan dead pixel, kalibrasi back-focus lensa, dan update firmware di Cleanroom Sensor Tech Bench.",
-                excerpt="Panduan langkah demi langkah serah terima unit di Cleanroom Bench showroom Overtone.",
+                content="Bawa Kode Pengambilan unik 6-digit dan identitas ke showroom cabang yang Anda pilih saat checkout. Tim showroom akan mendampingi pemeriksaan fisik kelengkapan unit bersama Anda sebelum serah terima.",
+                excerpt="Panduan langkah demi langkah serah terima unit di showroom Focalpoint.pro.",
                 author_staff_id=staff_list[0].id,
                 is_published=True,
                 audience_type="customer",
@@ -1538,7 +1534,7 @@ def init_database():
         # J. Pengaturan Sistem & Pengumuman OAS
         print("  -> Menambahkan Pengaturan Sistem & Pengumuman OAS...")
         settings = [
-            OASSystemSetting(setting_key="store_name", setting_value="Overtone Pro Cinema Store - PT Overtone Retail Nusantara", description="Nama resmi entitas bisnis"),
+            OASSystemSetting(setting_key="store_name", setting_value="Focalpoint.pro — PT Focalpoint Retail Nusantara", description="Nama resmi entitas bisnis"),
             OASSystemSetting(setting_key="currency", setting_value="IDR", description="Mata uang toko"),
             OASSystemSetting(setting_key="tax_percentage", setting_value="11", description="Tarif PPN Indonesia"),
             OASSystemSetting(setting_key="click_collect_expiry_days", setting_value="7", description="Masa berlaku kode ambil"),
@@ -1547,21 +1543,21 @@ def init_database():
         db.session.add_all(settings)
 
         ann = OASAnnouncement(
-            title="Sistem Terintegrasi Overtone Pro Cinema & Broadcast Gear Aktif",
-            content="Selamat datang di platform OAS, KMS, TPS, MIS, dan DSS terpadu PT Overtone Retail Nusantara (Divisi Cinema Cameras & Broadcast Gear).",
+            title="Sistem Terintegrasi Focalpoint.pro Aktif",
+            content="Selamat datang di platform OAS, KMS, TPS, MIS, dan DSS terpadu PT Focalpoint Retail Nusantara.",
             audience_role="all",
             created_by=staff_list[0].id,
             is_active=True,
         )
         db.session.add(ann)
 
-        # K. Ulasan Filmmaker & Rating Bintang Produk (tps__product_reviews)
-        print("  -> Menambahkan 26 Ulasan Filmmaker & Star Rating (tps__product_reviews)...")
+        # K. Ulasan Pelanggan & Rating Bintang Produk (tps__product_reviews)
+        print("  -> Menambahkan Ulasan Pelanggan & Star Rating (tps__product_reviews)...")
         reviews_data_spec = [
             # Prod 1: Sony FX3
-            (1, 1, "Sony FX3 (Body Only)", 5, "Kamera Bioskop Solo Shooter Terbaik", "S-Cinetone menghasilkan skin tone sangat natural. Dual native ISO 12800 benar-benar menyelamatkan syuting malam tanpa noise mengganggu."),
-            (1, 0, "Sony FX3 (Creator Kit)", 5, "Autofokus & Eye AF Super Akurat", "Kombinasi FX3 dengan GM II sangat tajam di bukaan f/2.8. Active cooling fan bekerja hening saat rekaman 4K 120p non-stop."),
-            (1, 3, "Sony FX3 (Director Rig)", 5, "Rigging Modular Sangat Fleksibel", "Sangat mudah dipasangkan ke gimbal maupun tripod studio. QC kalibrasi sensor dari Overtone bersih tanpa setitik debu pun."),
+            (1, 1, None, 5, "Kamera Bioskop Solo Shooter Terbaik", "S-Cinetone menghasilkan skin tone sangat natural. Dual native ISO 12800 benar-benar menyelamatkan syuting malam tanpa noise mengganggu."),
+            (1, 0, None, 5, "Autofokus & Eye AF Super Akurat", "Kombinasi FX3 dengan GM II sangat tajam di bukaan f/2.8. Active cooling fan bekerja hening saat rekaman 4K 120p non-stop."),
+            (1, 3, None, 5, "Rigging Modular Sangat Fleksibel", "Sangat mudah dipasangkan ke gimbal maupun tripod studio. Unit kamera diterima dalam kondisi baik dan siap digunakan."),
             # Prod 2: Sony FX30
             (2, 2, "Sony FX30 (Standard Unit)", 5, "Entry Terbaik Cinema Line APS-C", "Sensor 26MP dan dual base ISO 800/2500 sangat powerful untuk indie filmmaker. Bodi ringkas dan fitur pro sama persis FX3."),
             # Prod 4: Sony A7 IV

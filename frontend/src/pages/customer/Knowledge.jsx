@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Search,
   BookOpen,
@@ -8,10 +9,32 @@ import {
   Send,
   CheckCircle2,
   MapPin,
+  Stethoscope,
+  ArrowRight,
+  Info,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
 import { errorMessage } from "../../utils/format";
+
+const INFO_PAGES = {
+  "tentang-kami": {
+    title: "Tentang Focalpoint.pro",
+    body: "Focalpoint.pro menyediakan kamera sinema, lensa prime, stabilizer, pencahayaan studio, monitor lapangan, dan audio produksi untuk kreator maupun tim produksi. Selain pemesanan online, pelanggan dapat mencoba unit langsung atau mengambil pesanan di lima showroom kami (Senayan City, PIK Avenue, Bandung, Surabaya, dan Bali).",
+  },
+  "syarat-ketentuan": {
+    title: "Syarat & Ketentuan",
+    body: "Seluruh harga pada katalog tampil dalam Rupiah (IDR). Pesanan diproses setelah pembayaran tercatat lunas melalui metode pembayaran yang dipilih saat checkout. Untuk pesanan Ambil di Toko, harap menunjukkan Kode Pengambilan (Pickup Pass) saat datang ke cabang.",
+  },
+  "retur-garansi": {
+    title: "Kebijakan Retur & Garansi",
+    body: "Produk baru dilengkapi kartu garansi resmi merek selama 12 bulan sesuai ketentuan pabrikan. Pengajuan retur dapat dilakukan dalam 7 hari setelah pesanan diterima melalui halaman Riwayat Pesanan jika unit mengalami kendala fungsi atau cacat fisik saat penerimaan.",
+  },
+  privasi: {
+    title: "Kebijakan Privasi",
+    body: "Data akun, alamat pengiriman, dan riwayat pesanan pelanggan hanya digunakan untuk pemrosesan transaksi, penerbitan bukti ambil toko, layanan retur, dan notifikasi status pesanan di Focalpoint.pro.",
+  },
+};
 
 const BRANCH_WHATSAPP = [
   { name: "Showroom Senayan City", city: "Jakarta Pusat", phone: "6281119002821" },
@@ -22,10 +45,15 @@ const BRANCH_WHATSAPP = [
 ];
 
 export default function Knowledge() {
+  const [searchParams] = useSearchParams();
   const [articles, setArticles] = useState([]);
   const [faqs, setFaqs] = useState([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
+  const [expandedArticleId, setExpandedArticleId] = useState(null);
+
+  const infoSlug = searchParams.get("info");
+  const activeInfo = infoSlug ? INFO_PAGES[infoSlug] : null;
 
   const [ticketForm, setTicketForm] = useState({
     name: "",
@@ -93,12 +121,12 @@ export default function Knowledge() {
       <div className="mx-auto max-w-[1440px]">
 
         {/* Header Frosted Glass Box */}
-        <div className="fp-glass-card !p-8 sm:!p-10 mb-10">
+        <div className="fp-glass-card !p-8 sm:!p-10 mb-8">
           <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0F1B2D] mt-1.5">
-            Pusat Panduan &amp; FAQ Focalpoint Pro
+            Pusat Bantuan &amp; Panduan Focalpoint.pro
           </h1>
           <p className="mt-2 text-xs sm:text-sm text-[#3A4A63] max-w-2xl leading-relaxed">
-            Temukan panduan lengkap seputar pembelian kamera bioskop, layanan Click &amp; Collect di Showroom, kalibrasi sensor di Cleanroom Bench, garansi distributor resmi, hingga prosedur klaim retur 7 hari.
+            Panduan pembelian kamera dan perlengkapan produksi, pengambilan di showroom, garansi resmi 12 bulan, hingga pengajuan retur 7 hari.
           </p>
 
           {/* Search Box */}
@@ -121,6 +149,52 @@ export default function Knowledge() {
           </form>
         </div>
 
+        {/* Kartu Informasi / Kebijakan (dari link Footer ?info=...) */}
+        {activeInfo && (
+          <section
+            aria-label={activeInfo.title}
+            className="fp-glass-card !p-6 sm:!p-7 mb-8 border-[#E8622C]/30"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FDEEE7] text-[#C94F1D]">
+                <Info size={18} aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#0F1B2D]">
+                  {activeInfo.title}
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#3A4A63] max-w-3xl">
+                  {activeInfo.body}
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Kartu Pintas: Cek Masalah Gear (Troubleshooter ES) */}
+        <div className="mb-8 rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-accent">
+              <Stethoscope size={20} aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-bold text-ink">
+                Cek masalah gear
+              </h2>
+              <p className="mt-0.5 text-xs sm:text-sm text-ink-secondary">
+                Diagnosa kendala kamera, lensa, gimbal, atau audio Anda sebelum membawa unit ke showroom.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/troubleshoot"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-on hover:bg-accent-hover transition-colors"
+          >
+            <span>Buka Troubleshooter</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+
         {/* 2-Column Content: Articles & FAQ */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
@@ -129,7 +203,7 @@ export default function Knowledge() {
             <div className="flex items-center gap-2 border-b border-[#0F1B2D]/10 pb-3">
               <BookOpen size={18} className="text-[#E8622C]" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold text-[#0F1B2D]">
-                Artikel &amp; Panduan Cinema Gear
+                Artikel &amp; Panduan Penggunaan
               </h2>
             </div>
 
@@ -145,27 +219,47 @@ export default function Knowledge() {
               </div>
             ) : (
               <div className="space-y-4">
-                {articles.map((a) => (
-                  <article
-                    key={a.id}
-                    className="fp-glass-card !p-5 hover:border-[#E8622C]/40 transition-all cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#E8622C]">
-                          {a.category || "Panduan Resmi"}
-                        </span>
-                        <h3 className="font-display font-bold text-[#0F1B2D] text-sm mt-0.5">
-                          {a.title}
-                        </h3>
-                      </div>
-                      <ChevronRight size={16} className="text-[#3A4A63] shrink-0 mt-1" aria-hidden="true" />
-                    </div>
-                    <p className="mt-2 text-xs text-[#3A4A63] leading-relaxed max-w-[65ch]">
-                      {a.content?.slice(0, 220)}{a.content?.length > 220 ? "..." : ""}
-                    </p>
-                  </article>
-                ))}
+                {articles.map((a) => {
+                  const isOpen = expandedArticleId === a.id;
+                  return (
+                    <article
+                      key={a.id}
+                      className="fp-glass-card !p-5 hover:border-[#E8622C]/40 transition-all"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setExpandedArticleId(isOpen ? null : a.id)}
+                        aria-expanded={isOpen}
+                        className="w-full text-left"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#E8622C]">
+                              {a.category || "Panduan"}
+                            </span>
+                            <h3 className="font-display font-bold text-[#0F1B2D] text-sm mt-0.5">
+                              {a.title}
+                            </h3>
+                          </div>
+                          <ChevronRight
+                            size={16}
+                            className={`text-[#3A4A63] shrink-0 mt-1 transition-transform ${
+                              isOpen ? "rotate-90 text-[#E8622C]" : ""
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <p className="mt-2 whitespace-pre-line text-xs text-[#3A4A63] leading-relaxed max-w-[65ch]">
+                          {isOpen
+                            ? a.content
+                            : `${a.content?.slice(0, 220) || ""}${
+                                (a.content?.length || 0) > 220 ? "..." : ""
+                              }`}
+                        </p>
+                      </button>
+                    </article>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -225,7 +319,7 @@ export default function Knowledge() {
             {/* Tombol WhatsApp per Cabang */}
             <div className="lg:col-span-5 space-y-3">
               <h3 className="font-display text-sm font-bold text-[#0F1B2D]">
-                WhatsApp Showroom Resmi
+                WhatsApp Showroom
               </h3>
               <div className="space-y-2.5">
                 {BRANCH_WHATSAPP.map((br) => (

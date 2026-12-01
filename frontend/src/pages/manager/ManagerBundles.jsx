@@ -273,8 +273,7 @@ export default function ManagerBundles() {
               bundle_code: `RIG-${Math.floor(1000 + Math.random() * 9000)}`,
               description: "",
               bundle_price: "",
-              image_url:
-                "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80",
+              image_url: "",
               items: [],
             });
             setModalOpen(true);
@@ -376,15 +375,16 @@ export default function ManagerBundles() {
                 }`}
               >
                 <div>
-                  <div className="relative h-44 overflow-hidden border-b border-line bg-surface-muted">
-                    <img
-                      src={
-                        bundle.image_url ||
-                        "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80"
-                      }
-                      alt={bundle.name}
-                      className="h-full w-full object-cover"
-                    />
+                  <div className="relative h-44 overflow-hidden border-b border-line bg-surface-muted flex items-center justify-center">
+                    {bundle.image_url ? (
+                      <img
+                        src={bundle.image_url}
+                        alt={bundle.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Layers size={32} className="text-ink-muted" aria-hidden="true" />
+                    )}
                     <div className="absolute left-3 top-3 rounded-xs bg-ink px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-canvas">
                       {bundle.bundle_code}
                     </div>

@@ -89,7 +89,7 @@ export default function ProductDetail() {
     fetch("/api/store/bundles")
       .then((r) => r.json())
       .then((d) => {
-        if (d.status === "success" && Array.isArray(d.data)) {
+        if (Array.isArray(d?.data)) {
           setBundles(d.data.slice(0, 2));
         }
       })
@@ -336,16 +336,16 @@ export default function ProductDetail() {
 
               <div className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white px-3.5 py-1 text-[11px] font-bold text-[#0F1B2D] shadow-xs">
                 <ShieldCheck size={14} className="text-emerald-600" aria-hidden="true" />
-                <span>Unit Orisinal &amp; Terinspeksi Sensor QC</span>
+                <span>Unit Baru Bergaransi Resmi</span>
               </div>
             </div>
 
             {/* Deskripsi & Fakta Spesifik Hardware */}
             <section className="fp-glass-card p-6 lg:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-[#0F1B2D]/10 pb-3">
-                <h2 className="font-display font-bold text-base text-[#0F1B2D] flex items-center gap-2 uppercase tracking-wider">
+                <h2 className="font-display font-bold text-base text-[#0F1B2D] flex items-center gap-2">
                   <Sparkles size={16} className="text-[#E8622C]" aria-hidden="true" />
-                  <span>Deskripsi &amp; Karakter Cinema Gear</span>
+                  <span>Deskripsi Produk</span>
                 </h2>
                 <div className="flex items-center gap-1.5 text-xs text-emerald-800 bg-emerald-500/12 border border-emerald-500/25 px-3 py-1 rounded-full font-bold tabular-nums">
                   <Award size={13} aria-hidden="true" />
@@ -354,29 +354,29 @@ export default function ProductDetail() {
               </div>
               <p className="whitespace-pre-line text-sm leading-relaxed text-[#3A4A63] editorial-measure">
                 {instrument.description ||
-                  "Kamera bioskop & perangkat broadcast dengan konstruksi presisi pabrik dan kalibrasi sensor oleh teknisi Focalpoint Pro."}
+                  "Peralatan kamera dan produksi resmi di Focalpoint.pro."}
               </p>
 
               <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 shadow-xs">
                   <Award className="text-[#E8622C] mb-2" size={18} aria-hidden="true" />
-                  <p className="text-xs font-bold text-[#0F1B2D]">Kondisi: 100% Baru (BNIB)</p>
+                  <p className="text-xs font-bold text-[#0F1B2D]">Kondisi Baru (BNIB)</p>
                   <p className="text-[11px] text-[#3A4A63] mt-0.5">
-                    Garansi distributor resmi {instrument.warranty_months || 12} bulan
+                    Garansi resmi merek {instrument.warranty_months || 12} bulan
                   </p>
                 </div>
                 <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 shadow-xs">
                   <Store className="text-[#E8622C] mb-2" size={18} aria-hidden="true" />
-                  <p className="text-xs font-bold text-[#0F1B2D]">Click &amp; Collect 5 Cabang</p>
+                  <p className="text-xs font-bold text-[#0F1B2D]">Ambil di 5 Showroom</p>
                   <p className="text-[11px] text-[#3A4A63] mt-0.5">
-                    Uji coba fisik di Cleanroom Bench dengan Pickup Pass
+                    Cek kelengkapan unit langsung di cabang pilihan Anda
                   </p>
                 </div>
                 <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 shadow-xs">
                   <Truck className="text-[#E8622C] mb-2" size={18} aria-hidden="true" />
-                  <p className="text-xs font-bold text-[#0F1B2D]">Packing Kayu Anti-Statis</p>
+                  <p className="text-xs font-bold text-[#0F1B2D]">Pengiriman Terlindungi</p>
                   <p className="text-[11px] text-[#3A4A63] mt-0.5">
-                    Estimasi tiba 1–4 hari kerja dengan asuransi penuh
+                    Estimasi tiba 1–4 hari kerja ke alamat tujuan
                   </p>
                 </div>
               </div>
@@ -384,18 +384,18 @@ export default function ProductDetail() {
 
             {/* Spesifikasi Teknis Sensor & Hardware */}
             <section className="fp-glass-card p-6 lg:p-7">
-              <h2 className="font-display font-bold text-base text-[#0F1B2D] mb-4 flex items-center gap-2 uppercase tracking-wider">
+              <h2 className="font-display font-bold text-base text-[#0F1B2D] mb-4 flex items-center gap-2">
                 <Layers size={16} className="text-[#E8622C]" aria-hidden="true" />
-                <span>Spesifikasi Teknis &amp; Sensor</span>
+                <span>Spesifikasi Teknis</span>
               </h2>
               <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 shadow-xs">
                 <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#3A4A63] leading-relaxed">
                   {instrument.specifications ||
                     `Merek: ${brandName}\nKategori: ${
-                      instrument.category || instrument.instrument_type || "Cinema Equipment"
+                      instrument.category || instrument.instrument_type || "Peralatan Kamera"
                     }\nKode SKU: ${
                       selectedVariant?.sku_code || instrument.sku_prefix || "-"
-                    }\nBobot Pengiriman: ${selectedVariant?.weight_kg || 2.5} kg\nInspeksi QC: Kalibrasi Sensor, Uji Back-Focus, & Firmware Terverifikasi`}
+                    }\nBobot Pengiriman: ${selectedVariant?.weight_kg || 2.5} kg`}
                 </pre>
               </div>
             </section>
@@ -531,7 +531,7 @@ export default function ProductDetail() {
                       href="#reviews-section"
                       className="text-xs font-bold text-[#3A4A63] hover:text-[#E8622C] underline underline-offset-2 transition-colors"
                     >
-                      Lihat {reviewsList.length} Ulasan Terverifikasi
+                      Lihat {reviewsList.length} Ulasan Pelanggan
                     </a>
                   </div>
                 )}
@@ -779,7 +779,7 @@ export default function ProductDetail() {
           </div>
         </div>
 
-        {/* SEKSI ULASAN & RATING FILMMAKER TERVERIFIKASI */}
+        {/* SEKSI ULASAN PELANGGAN */}
         <section
           id="reviews-section"
           aria-labelledby="reviews-heading"
@@ -982,12 +982,8 @@ export default function ProductDetail() {
             {/* Kolom Kanan: Daftar Ulasan */}
             <div className="lg:col-span-7 space-y-4">
               <div className="flex items-center justify-between pb-2.5 border-b border-[#0F1B2D]/10">
-                <span className="font-display text-xs font-bold uppercase tracking-wider text-[#0F1B2D]">
-                  Daftar Ulasan Filmmaker ({reviewsList.length})
-                </span>
-                <span className="text-[11px] text-emerald-800 font-bold inline-flex items-center gap-1">
-                  <CheckCircle2 size={12} aria-hidden="true" />
-                  <span>Terverifikasi Sistem</span>
+                <span className="font-display text-xs font-bold text-[#0F1B2D]">
+                  Daftar Ulasan Pelanggan ({reviewsList.length})
                 </span>
               </div>
 
@@ -1020,7 +1016,7 @@ export default function ProductDetail() {
                               </p>
                               {rev.is_verified_purchase && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-800 font-bold text-[10px] border border-emerald-400/25">
-                                  Pembelian Terverifikasi
+                                  Pembeli Tercatat
                                 </span>
                               )}
                             </div>

@@ -91,7 +91,7 @@ export default function StoreClickAndCollect() {
                 </h1>
               </div>
               <p className="mt-1 text-xs sm:text-sm text-ink-secondary">
-                Verifikasi kode unik pengambilan pelanggan, cek 10-point sensor calibration &amp; kelengkapan cinema gear, dan konfirmasi serah-terima di showroom.
+                Verifikasi kode unik pengambilan pelanggan, cek kelengkapan unit, dan konfirmasi serah-terima di showroom.
               </p>
             </div>
             <Button
@@ -201,7 +201,7 @@ export default function StoreClickAndCollect() {
                       Showroom Pengambilan:
                     </span>
                     <p className="font-bold text-ink">
-                      {verifiedOrder.pickup_venue?.name || "Overtone Flagship Showroom"}
+                      {verifiedOrder.pickup_venue?.name || "Showroom Focalpoint.pro"}
                     </p>
                     <p className="text-accent font-mono font-bold mt-1 tabular-nums">
                       Kode Ambil: {verifiedOrder.ticket_code}

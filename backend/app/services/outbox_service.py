@@ -25,7 +25,7 @@ def record_order_status_history(order_id: int, status: str, note: str = None, ac
             order_id=order_id,
             status=status,
             note=note,
-            actor=actor or "Sistem Overtone",
+            actor=actor or "Sistem Focalpoint.pro",
             created_at=datetime.utcnow()
         )
         db.session.add(history)
@@ -79,7 +79,7 @@ def trigger_order_notifications(order: TPSOrder, template_key: str, actor: str =
     )
 
     # Siapkan payload
-    product_name = getattr(order.product, "name", None) or getattr(order.product, "title", "Instrumen Musik")
+    product_name = getattr(order.product, "name", None) or getattr(order.product, "title", "Peralatan Produksi")
     if order.variant and getattr(order.variant, "variant_name", None):
         product_name += f" ({order.variant.variant_name})"
 
@@ -96,7 +96,7 @@ def trigger_order_notifications(order: TPSOrder, template_key: str, actor: str =
         "courier": order.shipping_courier or "JNE Express",
         "tracking_number": order.tracking_number or "-",
         "pickup_code": order.pickup_code or "-",
-        "branch_name": order.pickup_branch.name if order.pickup_branch else "Showroom Overtone",
+        "branch_name": order.pickup_branch.name if order.pickup_branch else "Showroom Focalpoint.pro",
         "branch_address": order.pickup_branch.address if order.pickup_branch else "",
         "tracking_url": f"http://localhost:5173/orders/{order.invoice_code}",
         "guest_tracking_url": f"http://localhost:5173/track?invoice={order.invoice_code}",

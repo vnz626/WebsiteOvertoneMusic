@@ -122,7 +122,7 @@ export default function ManagerSuppliers() {
             Administrasi Brand &amp; Vendor Supplier Resmi
           </h1>
           <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Pusat data distributor resmi cinema cameras, lenses &amp; broadcast gear (Sony, RED, Canon,
+            Pusat data pemasok kamera sinema, lensa, dan peralatan broadcast (Sony, RED, Canon,
             DJI, Aputure, Rode, Atomos, Sennheiser)
           </p>
         </div>

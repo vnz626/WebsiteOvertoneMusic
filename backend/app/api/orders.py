@@ -26,7 +26,7 @@ orders_bp = Blueprint("orders", __name__)
 
 
 def _new_invoice_code():
-    return "SWL-" + datetime.utcnow().strftime("%Y%m%d") + "-" + uuid.uuid4().hex[:6].upper()
+    return "FP-" + datetime.utcnow().strftime("%Y%m%d") + "-" + uuid.uuid4().hex[:6].upper()
 
 
 def _new_pickup_code():
@@ -129,7 +129,7 @@ def create_order():
         shipping_address=shipping_address,
         shipping_courier=shipping_courier,
         shipping_cost=shipping_cost,
-        payment_method=data.get("payment_method") or "Swee Lee Pay (Simulasi)",
+        payment_method=data.get("payment_method") or "Focalpoint Pay (Simulasi)",
         payment_status=payment_status,
         order_status=order_status,
         buyer_name=buyer_name,
@@ -271,7 +271,7 @@ def get_order_timeline(invoice_code):
             "order_id": order.id,
             "status": order.order_status,
             "note": f"Pesanan dibuat dan tercatat dalam sistem ({order.order_status})",
-            "actor": "Sistem Overtone",
+            "actor": "Sistem Focalpoint",
             "created_at": order.created_at.isoformat() if order.created_at else None
         }]
 
@@ -331,7 +331,7 @@ def track_guest_order():
             "order_id": order.id,
             "status": order.order_status,
             "note": f"Pesanan dibuat dan tercatat dalam sistem ({order.order_status})",
-            "actor": "Sistem Overtone",
+            "actor": "Sistem Focalpoint",
             "created_at": order.created_at.isoformat() if order.created_at else None
         }]
 

@@ -60,7 +60,7 @@ export default function MisEventTable({
         <thead>
           <tr>
             <th className="px-4 py-3 text-left">#</th>
-            <th className="px-4 py-3 text-left">Instrumen Musik &amp; Brand</th>
+            <th className="px-4 py-3 text-left">Produk &amp; Brand</th>
             <th className="px-4 py-3 text-right">
               <span className="flex items-center justify-end gap-1">
                 Unit Terjual

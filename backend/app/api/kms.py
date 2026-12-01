@@ -58,7 +58,7 @@ def _article_dict(a: KMSArticle, detail: bool = False, staff_id: int = None) -> 
         "created_at": a.created_at.isoformat() if a.created_at else None,
         "updated_at": a.updated_at.isoformat() if a.updated_at else None,
         "author_staff_id": a.author_staff_id,
-        "author_name": a.author.name if a.author else "Overtone Gear Specialist",
+        "author_name": a.author.name if a.author else "Tim Focalpoint.pro",
     }
     if staff_id and d["audience_type"] == "internal":
         ack = KMSSopAcknowledgement.query.filter_by(
@@ -152,7 +152,7 @@ def article_detail(article_id):
             verify_jwt_in_request()
             user = current_user()
             if not isinstance(user, OASStaff):
-                return jsonify({"message": "Akses dokumen internal terbatas untuk staf OAS Overtone"}), 403
+                return jsonify({"message": "Akses dokumen internal terbatas untuk staf Focalpoint.pro"}), 403
         except Exception:
             return jsonify({"message": "Dokumen SOP internal memerlukan autentikasi staf"}), 401
 

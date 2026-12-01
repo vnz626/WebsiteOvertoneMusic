@@ -121,7 +121,7 @@ export default function FinanceTransactions() {
             </span>
           </p>
           <span className="text-[11px] font-medium text-ink-secondary">
-            Kirim langsung ke musisi
+            Kirim langsung ke pelanggan
           </span>
         </div>
       </div>
@@ -136,10 +136,10 @@ export default function FinanceTransactions() {
           />
           <input
             type="text"
-            placeholder="Cari kode invoice, nama musisi, atau instrumen..."
+            placeholder="Cari kode invoice, nama pelanggan, atau produk..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Cari kode invoice, nama musisi, atau instrumen"
+            aria-label="Cari kode invoice, nama pelanggan, atau produk"
             className="w-full rounded-sm border border-line bg-surface py-2 pl-9 pr-4 text-xs text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
           />
         </div>

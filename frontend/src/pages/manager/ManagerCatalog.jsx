@@ -267,8 +267,7 @@ export default function ManagerCatalog() {
       warranty_months: 24,
       is_featured: false,
       is_active: true,
-      image_url:
-        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=80",
+      image_url: "",
       description: "",
       sku: `SNY-FX3-${Math.floor(100 + Math.random() * 900)}`,
       variant_name: "Body Only / Full-Frame",
@@ -609,14 +608,17 @@ export default function ManagerCatalog() {
               {/* Product Header Row */}
               <div className="flex flex-col gap-4 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3.5">
-                  <img
-                    src={
-                      item.image_url ||
-                      "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=400&q=80"
-                    }
-                    alt={item.name}
-                    className="h-14 w-14 rounded-sm border border-line bg-surface-muted object-cover"
-                  />
+                  {item.image_url ? (
+                    <img
+                      src={item.image_url}
+                      alt={item.name}
+                      className="h-14 w-14 rounded-sm border border-line bg-surface-muted object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-sm border border-line bg-surface-muted text-ink-muted">
+                      <Package size={20} aria-hidden="true" />
+                    </div>
+                  )}
                   <div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded-xs bg-ink px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-canvas">
@@ -913,7 +915,7 @@ export default function ManagerCatalog() {
               <label className="font-medium text-ink-secondary">URL Foto Hardware / Kamera</label>
               <input
                 type="url"
-                placeholder="https://images.unsplash.com/..."
+                placeholder="https://contoh.com/foto-produk.jpg"
                 value={productForm.image_url}
                 onChange={(e) =>
                   setProductForm({ ...productForm, image_url: e.target.value })

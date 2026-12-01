@@ -104,7 +104,7 @@ def create_catalog_product():
         description=description,
         specifications=specifications,
         warranty_months=warranty_months,
-        image_url=image_url or "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80",
+        image_url=image_url or None,
         status=status,
         created_by=user.id if user else None,
     )
@@ -426,7 +426,7 @@ def create_bundle():
     description = (data.get("description") or "").strip()
     bundle_code = (data.get("bundle_code") or f"BNDL-{datetime.utcnow().strftime('%Y%m')}-{data.get('items', [{}])[0].get('variant_id', 1)}").strip().upper()
     bundle_price = int(data.get("bundle_price") or 0)
-    image_url = data.get("image_url") or "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80"
+    image_url = data.get("image_url") or None
     items_data = data.get("items") or []
 
     if not name or not items_data or len(items_data) < 2:

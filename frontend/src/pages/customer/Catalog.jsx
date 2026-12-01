@@ -12,6 +12,7 @@ import {
   X,
   Sparkles,
   ArrowRight,
+  Layers,
 } from "lucide-react";
 import api from "../../api";
 import { fileUrl, formatRupiah } from "../../utils/format";
@@ -48,10 +49,18 @@ export default function Catalog() {
     return b ? b.split(",").filter(Boolean) : [];
   });
   const [availability, setAvailability] = useState(searchParams.get("availability") || "all");
+  const [clearanceOnly, setClearanceOnly] = useState(searchParams.get("clearance") === "1");
   const [minPrice, setMinPrice] = useState(searchParams.get("min_price") || "");
   const [maxPrice, setMaxPrice] = useState(searchParams.get("max_price") || "");
-  const [sortBy, setSortBy] = useState(searchParams.get("sort") || "relevance");
+  const [sortBy, setSortBy] = useState(searchParams.get("sort") || "newest");
   const [viewMode, setViewMode] = useState("grid");
+
+  useEffect(() => {
+    setSearchQuery(searchParams.get("q") || "");
+    setClearanceOnly(searchParams.get("clearance") === "1");
+    setSortBy(searchParams.get("sort") || "newest");
+    setAvailability(searchParams.get("availability") || "all");
+  }, [searchParams]);
 
   const [accordionOpen, setAccordionOpen] = useState({
     category: true,
@@ -66,18 +75,22 @@ export default function Catalog() {
 
   useEffect(() => {
     setLoading(true);
+    const params = { limit: 100 };
+    if (sortBy === "best_selling") params.sort = "best_selling";
     api
-      .get("/products")
+      .get("/products", { params })
       .then((res) => {
         setAllProducts(Array.isArray(res?.data?.data) ? res.data.data : []);
       })
       .catch(() => setAllProducts([]))
       .finally(() => setLoading(false));
+  }, [sortBy]);
 
+  useEffect(() => {
     fetch("/api/store/bundles")
       .then((r) => r.json())
       .then((d) => {
-        if (d.status === "success" && Array.isArray(d.data)) {
+        if (Array.isArray(d?.data)) {
           setBundles(d.data);
         }
       })
@@ -126,9 +139,10 @@ export default function Catalog() {
     setSearchQuery("");
     setSelectedBrands([]);
     setAvailability("all");
+    setClearanceOnly(false);
     setMinPrice("");
     setMaxPrice("");
-    setSortBy("relevance");
+    setSortBy("newest");
     setSearchParams({});
   }
 
@@ -198,6 +212,10 @@ export default function Catalog() {
       result = result.filter((p) => (p.remaining_quota ?? p.stock ?? 0) <= 0);
     }
 
+    if (clearanceOnly) {
+      result = result.filter((p) => Boolean(p.has_clearance || p.is_clearance_active));
+    }
+
     if (minPrice) {
       const min = Number(minPrice);
       if (!isNaN(min)) {
@@ -219,9 +237,9 @@ export default function Catalog() {
     }
 
     if (sortBy === "price_asc") {
-      result.sort((a, b) => (a.min_price || a.price || 0) - (b.min_price || b.price || 0));
+      result.sort((a, b) => (a.effective_min_price || a.min_price || a.price || 0) - (b.effective_min_price || b.min_price || b.price || 0));
     } else if (sortBy === "price_desc") {
-      result.sort((a, b) => (b.min_price || b.price || 0) - (a.min_price || a.price || 0));
+      result.sort((a, b) => (b.effective_min_price || b.min_price || b.price || 0) - (a.effective_min_price || a.min_price || a.price || 0));
     } else if (sortBy === "newest") {
       result.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }
@@ -233,6 +251,7 @@ export default function Catalog() {
     selectedCategory,
     selectedBrands,
     availability,
+    clearanceOnly,
     minPrice,
     maxPrice,
     sortBy,
@@ -242,6 +261,7 @@ export default function Catalog() {
     selectedCategory !== "all" ||
     selectedBrands.length > 0 ||
     availability !== "all" ||
+    clearanceOnly ||
     Boolean(minPrice) ||
     Boolean(maxPrice) ||
     Boolean(searchQuery);
@@ -262,10 +282,14 @@ export default function Catalog() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
             <div>
               <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#0F1B2D] tracking-tight">
-                {selectedCategory === "all" ? "Katalog Cinema Cameras & Broadcast Gear" : selectedCategory}
+                {selectedCategory === "all"
+                  ? clearanceOnly
+                    ? "Promo Clearance Peralatan"
+                    : "Katalog Kamera & Perlengkapan Produksi"
+                  : selectedCategory}
               </h1>
               <p className="mt-1.5 text-xs sm:text-sm text-[#3A4A63] max-w-2xl leading-relaxed">
-                Unit 100% orisinal bergaransi resmi distributor internasional dengan kalibrasi sensor 10-point &amp; sertifikasi QC studio.
+                Kamera sinema, lensa, lighting, dan audio produksi dengan garansi resmi merek 12 bulan.
               </p>
             </div>
 
@@ -571,19 +595,15 @@ export default function Catalog() {
           {/* 2. AREA UTAMA DAFTAR PRODUK */}
           <div className="lg:col-span-9">
             {/* Curated Rig Bundles Showcase */}
-            {bundles.length > 0 && selectedCategory === "all" && !searchQuery && (
+            {bundles.length > 0 && selectedCategory === "all" && !searchQuery && !clearanceOnly && (
               <section
-                aria-label="Paket Bundling Kurasi"
+                aria-label="Paket Rig Siap Pakai"
                 className="mb-8 fp-dark-glass-section !rounded-3xl p-6 sm:p-7 border border-white/10"
               >
                 <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-white/10 mb-5 gap-2">
                   <div>
-                    <div className="flex items-center gap-1.5 text-[#E8622C] text-[11px] font-bold uppercase tracking-wider">
-                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Curated Indie Filmmaker Production Kits</span>
-                    </div>
-                    <h2 className="text-xl font-display font-extrabold text-white tracking-tight mt-0.5">
-                      Paket Rig Lengkap Pilihan Focalpoint Pro
+                    <h2 className="text-xl font-display font-extrabold text-white tracking-tight">
+                      Paket Rig Siap Pakai Focalpoint.pro
                     </h2>
                   </div>
                 </div>
@@ -595,16 +615,17 @@ export default function Catalog() {
                       className="fp-glass-card-dark p-4 flex flex-col justify-between"
                     >
                       <div>
-                        <div className="relative aspect-[16/10] bg-black/40 overflow-hidden mb-3 border border-white/15 rounded-xl">
-                          <img
-                            src={
-                              bundle.image_url ||
-                              "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80"
-                            }
-                            alt={`Paket rig ${bundle.name}`}
-                            loading="lazy"
-                            className="w-full h-full object-cover"
-                          />
+                        <div className="relative aspect-[16/10] bg-black/40 overflow-hidden mb-3 border border-white/15 rounded-xl flex items-center justify-center">
+                          {bundle.image_url ? (
+                            <img
+                              src={fileUrl(bundle.image_url)}
+                              alt={`Paket rig ${bundle.name}`}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Layers size={32} className="text-white/50" aria-hidden="true" />
+                          )}
                           {bundle.savings_amount > 0 && (
                             <span className="absolute top-2 right-2 bg-[#E8622C] text-white text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">
                               Hemat {formatRupiah(bundle.savings_amount)}
@@ -685,10 +706,10 @@ export default function Catalog() {
                     }}
                     className="rounded-full border border-white/80 bg-white/70 backdrop-blur-md px-3.5 py-1.5 text-xs font-bold text-[#0F1B2D] cursor-pointer focus:outline-none focus:border-[#E8622C] shadow-xs"
                   >
-                    <option value="relevance">Relevansi Kurasi</option>
+                    <option value="newest">Terbaru</option>
+                    <option value="best_selling">Terlaris</option>
                     <option value="price_asc">Harga: Rendah ke Tinggi</option>
                     <option value="price_desc">Harga: Tinggi ke Rendah</option>
-                    <option value="newest">Rilisan Terbaru</option>
                   </select>
                 </div>
 
@@ -759,6 +780,19 @@ export default function Catalog() {
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/80 backdrop-blur-md px-3 py-1 text-xs font-bold text-[#0F1B2D] hover:border-[#E8622C] shadow-xs cursor-pointer"
                   >
                     <span>{availability === "in_stock" ? "Stok Tersedia" : "Stok Habis"}</span>
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                )}
+                {clearanceOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClearanceOnly(false);
+                      updateParams({ clearance: null });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/80 backdrop-blur-md px-3 py-1 text-xs font-bold text-[#E8622C] hover:border-[#E8622C] shadow-xs cursor-pointer"
+                  >
+                    <span>Promo Clearance</span>
                     <X size={12} aria-hidden="true" />
                   </button>
                 )}
@@ -897,7 +931,7 @@ export default function Catalog() {
                         )}
                         <p className="text-xs text-[#3A4A63] line-clamp-2 mt-1 leading-relaxed">
                           {p.description ||
-                            "Peralatan cinema & broadcast bergaransi distributor resmi Focalpoint Pro."}
+                            "Peralatan kamera dan produksi bergaransi resmi merek di Focalpoint.pro."}
                         </p>
                       </div>
 

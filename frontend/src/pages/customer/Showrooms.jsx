@@ -1,102 +1,96 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import {
   MapPin, Clock, Phone, MessageCircle, ExternalLink, Sparkles,
-  Camera, Eye, Sun, Compass, Video, Wrench, Coffee, CheckCircle2, Search, ArrowRight, ShieldCheck
+  Camera, Eye, Sun, Compass, Video, Wrench, Coffee, CheckCircle2, Search, Store
 } from "lucide-react";
 
 const SHOWROOMS_DATA = [
   {
     id: "jkt-senayan",
-    name: "Focalpoint.pro Flagship — Senayan City (Jakarta Pusat)",
+    name: "Focalpoint.pro — Senayan City (Jakarta Pusat)",
     city: "Jakarta Pusat",
     address: "Senayan City Mall, Ground Floor #G-18, Jl. Asia Afrika No. 19, Gelora, Tanah Abang, Jakarta Pusat 10270",
     hours: "Setiap Hari (10:00 - 22:00 WIB)",
     phone: "(021) 7278-1999",
     whatsapp: "+62 811-1900-2821",
     googleMapsUrl: "https://maps.google.com/?q=Senayan+City+Jakarta",
-    image: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80",
     facilities: [
-      { name: "Studio Camera Test Bay", icon: Camera },
-      { name: "Cleanroom Sensor Tech Bench", icon: Wrench },
-      { name: "Cine Lens Projection Wall", icon: Eye },
-      { name: "Espresso Filmmaker Lounge", icon: Coffee },
-      { name: "Click & Collect Pickup Pass", icon: CheckCircle2 },
+      { name: "Area Uji Kamera & Rig", icon: Camera },
+      { name: "Meja Pemeriksaan Sensor", icon: Wrench },
+      { name: "Area Uji Lensa Sinema", icon: Eye },
+      { name: "Ruang Konsultasi Pelanggan", icon: Coffee },
+      { name: "Layanan Ambil di Toko", icon: CheckCircle2 },
     ],
-    highlight: "Flagship Pro Cinema Store terbesar di Indonesia dengan jajaran lengkap Sony Cinema Line, RED Komodo-X & Canon Cinema EOS",
+    highlight: "Showroom utama di Jakarta Pusat untuk uji coba kamera sinema, lensa prime, dan pengambilan pesanan online.",
   },
   {
     id: "jkt-pik",
-    name: "Focalpoint.pro Experience Hub — PIK Avenue (Jakarta Utara)",
+    name: "Focalpoint.pro — PIK Avenue (Jakarta Utara)",
     city: "Jakarta Utara",
     address: "PIK Avenue Mall, Lantai 1 Unit 1F-02, Jl. Pantai Indah Kapuk, Penjaringan, Jakarta Utara 14470",
     hours: "Setiap Hari (10:00 - 22:00 WIB)",
     phone: "(021) 5088-7200",
     whatsapp: "+62 811-1900-2822",
     googleMapsUrl: "https://maps.google.com/?q=PIK+Avenue+Jakarta",
-    image: "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&w=800&q=80",
     facilities: [
-      { name: "Gimbal & Motion Rig Arena", icon: Compass },
-      { name: "Field Monitor HDR Suite", icon: Video },
-      { name: "Wireless Audio Isolation Booth", icon: Sparkles },
-      { name: "Click & Collect Pickup Pass", icon: CheckCircle2 },
+      { name: "Area Uji Gimbal & Stabilizer", icon: Compass },
+      { name: "Area Monitor Lapangan", icon: Video },
+      { name: "Ruang Uji Audio Wireless", icon: Sparkles },
+      { name: "Layanan Ambil di Toko", icon: CheckCircle2 },
     ],
-    highlight: "Pusat Gimbal DJI Ronin 4D, Wireless Video Transmitters, Monitor Atomos HDR & Field Audio 32-bit Float",
+    highlight: "Fokus perlengkapan stabilizer gimbal, monitor lapangan, transmisi video nirkabel, dan mikrofon produksi.",
   },
   {
     id: "bdg-dago",
-    name: "Focalpoint.pro Boutique Store — Dago (Bandung)",
+    name: "Focalpoint.pro — Dago (Bandung)",
     city: "Bandung",
     address: "Jl. Ir. H. Juanda (Dago) No. 88, Coblong, Kota Bandung, Jawa Barat 40135",
     hours: "Senin - Minggu (09:30 - 21:00 WIB)",
     phone: "(022) 250-8819",
     whatsapp: "+62 811-1900-2823",
     googleMapsUrl: "https://maps.google.com/?q=Jl.+Ir.+H.+Juanda+Dago+Bandung",
-    image: "https://images.unsplash.com/photo-1525201548942-d8732f6617a0?auto=format&fit=crop&w=800&q=80",
     facilities: [
-      { name: "Sensor Cleaning & Calibration Lab", icon: Wrench },
-      { name: "Anamorphic & Cine Prime Gallery", icon: Eye },
-      { name: "Lighting & Modifiers Test Studio", icon: Sun },
-      { name: "Garden Community Terrace", icon: Coffee },
-      { name: "Click & Collect Pickup Pass", icon: CheckCircle2 },
+      { name: "Meja Servis & Pembersihan Sensor", icon: Wrench },
+      { name: "Galeri Lensa Prime & Sinema", icon: Eye },
+      { name: "Area Uji Pencahayaan Studio", icon: Sun },
+      { name: "Teras Diskusi Komunitas", icon: Coffee },
+      { name: "Layanan Ambil di Toko", icon: CheckCircle2 },
     ],
-    highlight: "Toko butik sinematografi dengan Cleanroom sensor bench dan workshop kalibrasi optik bergaransi resmi",
+    highlight: "Showroom wilayah Bandung untuk uji lensa, pencahayaan studio, dan pengambilan pesanan langsung.",
   },
   {
     id: "sby-tp6",
-    name: "Focalpoint.pro Cinema Store — Tunjungan Plaza 6 (Surabaya)",
+    name: "Focalpoint.pro — Tunjungan Plaza 6 (Surabaya)",
     city: "Surabaya",
     address: "Tunjungan Plaza 6, Level 2 Unit TP6-202, Jl. Embong Malang No. 32-36, Surabaya, Jawa Timur 60261",
     hours: "Setiap Hari (10:00 - 22:00 WIB)",
     phone: "(031) 534-8890",
     whatsapp: "+62 811-1900-2824",
     googleMapsUrl: "https://maps.google.com/?q=Tunjungan+Plaza+6+Surabaya",
-    image: "https://images.unsplash.com/photo-1520523839898-50712825e3a7?auto=format&fit=crop&w=800&q=80",
     facilities: [
-      { name: "Cinema Production Rig Hub", icon: Camera },
-      { name: "Aputure Studio Lighting Bay", icon: Sun },
-      { name: "Wireless Video Testing Room", icon: Video },
-      { name: "Click & Collect Pickup Pass", icon: CheckCircle2 },
+      { name: "Area Uji Kamera & Rig", icon: Camera },
+      { name: "Area Pencahayaan Aputure", icon: Sun },
+      { name: "Ruang Uji Audio & Video", icon: Video },
+      { name: "Layanan Ambil di Toko", icon: CheckCircle2 },
     ],
-    highlight: "Pusat kamera cinema & broadcast terlengkap di Jawa Timur dengan studio uji coba pencahayaan Aputure",
+    highlight: "Showroom wilayah Jawa Timur dengan layanan uji kamera, pencahayaan studio, dan pengambilan pesanan toko.",
   },
   {
     id: "bali-sunset",
-    name: "Focalpoint.pro Production Hub — Seminyak (Bali)",
+    name: "Focalpoint.pro — Seminyak (Bali)",
     city: "Bali",
     address: "Sunset Point Shopping Centre Lt. 1, Jl. Sunset Road No. 88, Seminyak, Kuta, Kabupaten Badung, Bali 80361",
     hours: "Setiap Hari (10:00 - 21:30 WITA)",
     phone: "(0361) 847-5500",
     whatsapp: "+62 811-1900-2825",
     googleMapsUrl: "https://maps.google.com/?q=Sunset+Road+Seminyak+Bali",
-    image: "https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&w=800&q=80",
     facilities: [
-      { name: "Travel & Outdoor Cinema Rig Hub", icon: Camera },
-      { name: "Underwater & Drone Gear Bay", icon: Compass },
-      { name: "Cleanroom Sensor Service Station", icon: Wrench },
-      { name: "Click & Collect Pickup Pass", icon: CheckCircle2 },
+      { name: "Area Perlengkapan Lapangan", icon: Camera },
+      { name: "Area Gimbal & Kamera Aksi", icon: Compass },
+      { name: "Meja Servis Sensor", icon: Wrench },
+      { name: "Layanan Ambil di Toko", icon: CheckCircle2 },
     ],
-    highlight: "Pusat gear produksi film pulau tropis, perlengkapan outdoor broadcast, dan layanan antar cepat area Denpasar/Badung",
+    highlight: "Showroom wilayah Bali untuk perlengkapan kamera lapangan, stabilizer, dan pengambilan pesanan area Denpasar/Badung.",
   },
 ];
 
@@ -123,10 +117,10 @@ export default function Showrooms() {
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12">
           <div className="max-w-3xl">
             <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#0F1B2D]">
-              Focalpoint.pro Experience Showrooms
+              Showroom Focalpoint.pro
             </h1>
             <p className="mt-3 text-sm sm:text-base text-[#3A4A63] leading-relaxed max-w-2xl">
-              Rasakan pengalaman langsung menguji puluhan kamera bioskop dan lensa autentik di studio test bay kami. Konsultasikan setup gear Anda bersama teknisi spesialis in-house, atau ambil pesanan online via layanan <strong className="text-[#0F1B2D]">Click &amp; Collect</strong>.
+              Coba langsung kamera sinema, lensa, gimbal, dan pencahayaan di cabang kami atau ambil pesanan online Anda dengan <strong className="text-[#0F1B2D]">Click &amp; Collect</strong>.
             </p>
           </div>
 
@@ -176,17 +170,14 @@ export default function Showrooms() {
               className="fp-glass-card !p-0 overflow-hidden flex flex-col justify-between"
             >
               <div>
-                {/* Photo & City Pill */}
-                <div className="relative h-60 sm:h-72 w-full overflow-hidden bg-black/10 border-b border-[#0F1B2D]/10">
-                  <img
-                    src={showroom.image}
-                    alt={`Suasana showroom ${showroom.name}`}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-                  />
-                  <div className="absolute top-4 left-4 rounded-full bg-[#0F1B2D]/90 backdrop-blur-md border border-white/20 px-3.5 py-1 text-[11px] font-bold text-white uppercase tracking-wider shadow-sm">
-                    {showroom.city}
+                <div className="flex items-center justify-between gap-4 border-b border-[#0F1B2D]/10 bg-surface-muted px-6 py-4 sm:px-8">
+                  <div className="inline-flex items-center gap-2 text-xs font-bold text-[#0F1B2D]">
+                    <Store size={16} className="text-[#E8622C]" aria-hidden="true" />
+                    <span>Showroom &amp; Pengambilan Toko</span>
                   </div>
+                  <span className="rounded-full bg-[#0F1B2D] px-3 py-1 text-[11px] font-bold text-white">
+                    {showroom.city}
+                  </span>
                 </div>
 
                 {/* Content Details */}

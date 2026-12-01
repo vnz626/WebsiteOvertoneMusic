@@ -1,21 +1,66 @@
 """
-Katalog instrumen musik publik Swee Lee Store & metadata master (Brands & Showroom Branches).
-Mendukung endpoint modern /api/products dan kompatibilitas /api/events.
+Katalog produk kamera & peralatan produksi Focalpoint.pro serta metadata master (Brands & Showroom Branches).
 """
+import math
 from flask import Blueprint, jsonify, request
+from sqlalchemy import case, func
 
-from ..models.models import TPSProduct, TPSBrandSupplier, TPSStoreBranch, TPSProductVariant
-from ..security import INSTRUMENT_CATEGORIES, INDONESIAN_CITIES
+from ..extensions import db
+from ..models.models import (
+    TPSProduct,
+    TPSBrandSupplier,
+    TPSStoreBranch,
+    TPSProductVariant,
+    TPSProductReview,
+    TPSOrder,
+)
+from ..security import CINEMA_CATEGORIES, INSTRUMENT_CATEGORIES, INDONESIAN_CITIES
 from ..serializers import product_to_dict, brand_to_dict, branch_to_dict, variant_to_dict
 
 products_bp = Blueprint("products", __name__)
+
+HOME_CATEGORIES = CINEMA_CATEGORIES[:6]
 
 
 def _meta_handler():
     brands = TPSBrandSupplier.query.filter_by(is_active=True).order_by(TPSBrandSupplier.name.asc()).all()
     branches = TPSStoreBranch.query.filter_by(is_active=True).order_by(TPSStoreBranch.name.asc()).all()
+
+    cat_rows = (
+        db.session.query(TPSProduct.category, func.count(TPSProduct.id))
+        .filter(TPSProduct.status == "published")
+        .group_by(TPSProduct.category)
+        .all()
+    )
+    count_map = {cat: int(cnt or 0) for cat, cnt in cat_rows}
+
+    first_imgs = (
+        db.session.query(TPSProduct.category, TPSProduct.image_url)
+        .filter(
+            TPSProduct.status == "published",
+            TPSProduct.image_url.isnot(None),
+            TPSProduct.image_url != "",
+        )
+        .order_by(TPSProduct.id.asc())
+        .all()
+    )
+    img_map = {}
+    for cat, img in first_imgs:
+        if cat not in img_map and img:
+            img_map[cat] = img
+
+    category_tiles = [
+        {
+            "name": cat_name,
+            "count": count_map.get(cat_name, 0),
+            "image_url": img_map.get(cat_name),
+        }
+        for cat_name in HOME_CATEGORIES
+    ]
+
     return jsonify({
         "categories": INSTRUMENT_CATEGORIES,
+        "category_tiles": category_tiles,
         "cities": INDONESIAN_CITIES,
         "brands": [brand_to_dict(b) for b in brands],
         "venues": [branch_to_dict(v) for v in branches],
@@ -36,9 +81,12 @@ def _branches_handler():
 def _list_products_handler():
     q = (request.args.get("q") or "").strip()
     category = (request.args.get("category") or "").strip()
-    city = (request.args.get("city") or "").strip()
     brand_id = request.args.get("brand_id")
     instrument_type = request.args.get("instrument_type")
+    clearance_param = (request.args.get("clearance") or "").strip().lower()
+    sort_param = (request.args.get("sort") or "newest").strip().lower()
+    raw_limit = request.args.get("limit")
+    raw_page = request.args.get("page")
 
     query = TPSProduct.query.filter_by(status="published")
 
@@ -53,18 +101,112 @@ def _list_products_handler():
     if category:
         query = query.filter_by(category=category)
     if brand_id:
-        query = query.filter_by(brand_id=int(brand_id))
+        try:
+            query = query.filter_by(brand_id=int(brand_id))
+        except (TypeError, ValueError):
+            pass
     if instrument_type:
         query = query.filter_by(instrument_type=instrument_type)
+    if clearance_param in ("1", "true", "yes"):
+        clearance_pids = (
+            db.session.query(TPSProductVariant.product_id)
+            .filter(
+                TPSProductVariant.is_active == True,
+                TPSProductVariant.is_clearance_active == True,
+            )
+            .distinct()
+        )
+        query = query.filter(TPSProduct.id.in_(clearance_pids))
 
-    items = query.order_by(TPSProduct.created_at.desc()).all()
-    return jsonify({"data": [product_to_dict(p) for p in items], "total": len(items)})
+    total = query.count()
+
+    # Sorting
+    if sort_param in ("price_asc", "price_desc"):
+        eff_price_expr = case(
+            (
+                (TPSProductVariant.is_clearance_active == True) & (TPSProductVariant.clearance_price.isnot(None)),
+                TPSProductVariant.clearance_price,
+            ),
+            else_=TPSProductVariant.price,
+        )
+        price_subq = (
+            db.session.query(
+                TPSProductVariant.product_id.label("pid"),
+                func.min(eff_price_expr).label("min_eff_price"),
+            )
+            .filter(TPSProductVariant.is_active == True)
+            .group_by(TPSProductVariant.product_id)
+            .subquery()
+        )
+        ordered_query = query.outerjoin(price_subq, TPSProduct.id == price_subq.c.pid)
+        sort_col = func.coalesce(price_subq.c.min_eff_price, TPSProduct.price)
+        ordered_query = ordered_query.order_by(
+            sort_col.asc() if sort_param == "price_asc" else sort_col.desc(),
+            TPSProduct.id.desc(),
+        )
+    elif sort_param == "best_selling":
+        sales_subq = (
+            db.session.query(
+                TPSOrder.product_id.label("pid"),
+                func.coalesce(func.sum(TPSOrder.quantity), 0).label("sold_qty"),
+            )
+            .filter(TPSOrder.payment_status == "paid")
+            .group_by(TPSOrder.product_id)
+            .subquery()
+        )
+        ordered_query = (
+            query.outerjoin(sales_subq, TPSProduct.id == sales_subq.c.pid)
+            .order_by(func.coalesce(sales_subq.c.sold_qty, 0).desc(), TPSProduct.id.asc())
+        )
+    else:
+        ordered_query = query.order_by(TPSProduct.created_at.desc(), TPSProduct.id.desc())
+
+    # Pagination
+    limit = None
+    page = 1
+    pages = 1
+    if raw_limit is not None and str(raw_limit).strip() != "":
+        try:
+            limit = max(1, min(100, int(raw_limit)))
+        except (TypeError, ValueError):
+            limit = 20
+        try:
+            page = max(1, int(raw_page or 1))
+        except (TypeError, ValueError):
+            page = 1
+        pages = max(1, math.ceil(total / limit))
+        items = ordered_query.offset((page - 1) * limit).limit(limit).all()
+    else:
+        items = ordered_query.all()
+
+    # Single aggregate query for reviews across all fetched products
+    rating_map = {}
+    if items:
+        pids = [p.id for p in items]
+        rev_rows = (
+            db.session.query(
+                TPSProductReview.product_id,
+                func.count(TPSProductReview.id),
+                func.avg(TPSProductReview.rating),
+            )
+            .filter(TPSProductReview.product_id.in_(pids))
+            .group_by(TPSProductReview.product_id)
+            .all()
+        )
+        rating_map = {pid: (avg, cnt) for pid, cnt, avg in rev_rows}
+
+    return jsonify({
+        "data": [product_to_dict(p, detail=False, rating_info=rating_map.get(p.id, (None, 0))) for p in items],
+        "total": total,
+        "page": page,
+        "pages": pages,
+    })
 
 
 def _detail_product_handler(product_id):
     product = TPSProduct.query.get(product_id)
     if not product or product.status != "published":
-        return jsonify({"message": "Produk cinema gear tidak ditemukan atau belum dipublikasikan"}), 404
+        return jsonify({"message": "Produk tidak ditemukan atau belum dipublikasikan"}), 404
     return jsonify({"data": product_to_dict(product, detail=True)})
 
 
@@ -77,24 +219,22 @@ def _product_variants_handler(product_id):
 
 
 def _product_reviews_handler(product_id):
-    from ..models.models import TPSProductReview
     product = TPSProduct.query.get(product_id)
     if not product:
         return jsonify({"message": "Produk tidak ditemukan"}), 404
     reviews = TPSProductReview.query.filter_by(product_id=product.id).order_by(TPSProductReview.created_at.desc()).all()
     count = len(reviews)
-    avg = round(sum(r.rating for r in reviews) / count, 1) if count > 0 else 5.0
+    avg = round(sum(r.rating for r in reviews) / count, 1) if count > 0 else None
     return jsonify({
         "data": [r.to_dict() for r in reviews],
         "avg_rating": avg,
-        "review_count": count
+        "review_count": count,
     })
 
 
 def _create_review_handler(product_id):
     from flask_jwt_extended import verify_jwt_in_request
-    from ..extensions import db
-    from ..models.models import TPSProductReview, TPSCustomer, TPSOrder
+    from ..models.models import TPSCustomer
     from ..security import current_user
 
     product = TPSProduct.query.get(product_id)
@@ -111,7 +251,7 @@ def _create_review_handler(product_id):
 
     data = request.get_json(silent=True) or {}
     rating = int(data.get("rating") or 5)
-    title = (data.get("title") or "Ulasan Cinema Gear").strip()
+    title = (data.get("title") or "Ulasan Produk").strip()
     comment = (data.get("comment") or "").strip()
     variant_name = (data.get("variant_name") or "").strip() or None
 
@@ -137,12 +277,11 @@ def _create_review_handler(product_id):
 
     return jsonify({
         "status": "success",
-        "message": "Terima kasih! Ulasan filmmaker Anda berhasil diterbitkan.",
-        "data": new_rev.to_dict()
+        "message": "Terima kasih! Ulasan Anda berhasil diterbitkan.",
+        "data": new_rev.to_dict(),
     }), 201
 
 
-# Route bindings for products_bp
 products_bp.get("/meta")(_meta_handler)
 products_bp.get("/brands")(_brands_handler)
 products_bp.get("/venues")(_branches_handler)

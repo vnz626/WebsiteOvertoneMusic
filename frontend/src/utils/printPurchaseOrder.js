@@ -3,23 +3,23 @@ import { formatRupiah, formatDate } from "./format";
 
 /**
  * Membuka jendela print browser dengan tata letak dokumen formal
- * Purchase Order (PO) B2B Resmi PT Overtone Retail Nusantara.
+ * Purchase Order (PO) B2B Resmi PT Focalpoint Retail Nusantara.
  */
 export function printPurchaseOrder(po) {
   if (!po) return;
 
-  const poNumber = po.po_number || `PO-OVT-202610-${po.id || "001"}`;
+  const poNumber = po.po_number || `PO-FP-202610-${po.id || "001"}`;
   const dateStr = formatDate(po.created_at || new Date().toISOString());
-  const supplierName = po.supplier?.name || "Official Cinema Brand Principal / Distributor";
-  const supplierDesc = po.supplier?.description || "Authorized Cinema Cameras & Broadcast Equipment Distributor";
+  const supplierName = po.supplier?.name || "Pemasok Resmi Peralatan Kamera";
+  const supplierDesc = po.supplier?.description || "Pemasok Kamera Sinema & Peralatan Produksi";
   const supplierEmail = po.supplier?.contact_email || "supply@distributor.com";
-  const supplierPhone = po.supplier?.contact_phone || "+62-21-500-CINEMA";
-  const destBranch = po.destination_branch?.name || "Overtone Central Distribution Center - Cikarang";
+  const supplierPhone = po.supplier?.contact_phone || "+62-21-500-2800";
+  const destBranch = po.destination_branch?.name || "Focalpoint.pro — Gudang Pusat Cikarang";
   const destAddress = po.destination_branch?.address || "Kawasan Industri MM2100 Blok C-10, Cikarang Barat, Bekasi";
 
-  const productName = po.product?.name || "Kamera & Cinema Hardware";
+  const productName = po.product?.name || "Peralatan Kamera & Produksi";
   const variantName = po.variant?.variant_name || "Standard Production SKU";
-  const skuCode = po.variant?.sku_code || po.product?.sku_prefix || "SKU-OVERTONE-01";
+  const skuCode = po.variant?.sku_code || po.product?.sku_prefix || "SKU-FOCALPOINT-01";
   const qty = po.quantity || 1;
   const unitCost = po.unit_cost || 0;
   const totalCost = po.total_cost || (qty * unitCost);
@@ -43,7 +43,7 @@ export function printPurchaseOrder(po) {
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Purchase Order - ${poNumber} - PT Overtone Retail Nusantara</title>
+  <title>Purchase Order - ${poNumber} - PT Focalpoint Retail Nusantara</title>
   <style>
     @page { size: A4 portrait; margin: 15mm 20mm; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -95,11 +95,11 @@ export function printPurchaseOrder(po) {
 
   <div class="header">
     <div>
-      <div class="brand-title">PT OVERTONE RETAIL NUSANTARA</div>
+      <div class="brand-title">PT FOCALPOINT RETAIL NUSANTARA</div>
       <div class="brand-sub">PROCUREMENT &amp; SUPPLY CHAIN DEPARTMENT</div>
       <div class="corp-info">
         Headquarters: Senayan City Mall Lt. 3, Jl. Asia Afrika No. 19, Jakarta Pusat 10270<br>
-        NPWP: 01.345.678.9-021.000 | Email: procurement@overtone.id | Telp: (021) 7278-1001
+        NPWP: 01.345.678.9-021.000 | Email: procurement@focalpoint.pro | Telp: (021) 7278-1001
       </div>
     </div>
     <div class="doc-meta">
@@ -184,9 +184,9 @@ export function printPurchaseOrder(po) {
 
   <div class="notes-box">
     <strong>Instruksi &amp; Ketentuan Pengiriman Barang:</strong><br>
-    1. Surat Jalan &amp; Faktur Tagihan asli wajib dilampirkan bersama unit fisik instrumen saat tiba di gerbang logistik gudang.<br>
-    2. Seluruh unit instrumen wajib menggunakan kemasan karton asli pabrikan lengkap dengan serial number yang terbaca jelas.<br>
-    3. Penerimaan resmi (Goods Receipt) hanya diakui setelah tim QC Warehouse Overtone menandatangani berita acara serah terima.<br>
+    1. Surat Jalan &amp; Faktur Tagihan asli wajib dilampirkan bersama unit fisik saat tiba di gerbang logistik gudang.<br>
+    2. Seluruh unit wajib menggunakan kemasan karton asli pabrikan lengkap dengan nomor seri yang terbaca jelas.<br>
+    3. Penerimaan resmi (Goods Receipt) diakui setelah tim Gudang Focalpoint.pro menandatangani berita acara serah terima.<br>
     ${po.notes ? `4. Catatan Khusus Pengadaan: <em>${po.notes}</em>` : ""}
   </div>
 

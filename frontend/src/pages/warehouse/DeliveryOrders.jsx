@@ -302,8 +302,8 @@ export default function WarehouseDeliveryOrders() {
               >
                 <option value="JNE Trucking">JNE Trucking (JTR)</option>
                 <option value="SiCepat Cargo">SiCepat Cargo</option>
-                <option value="Overtone Logistics">
-                  Overtone Express Dedicated
+                <option value="Focalpoint Logistics">
+                  Focalpoint Express Dedicated
                 </option>
                 <option value="Wahana Express">Wahana Express</option>
               </select>

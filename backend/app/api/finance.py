@@ -272,7 +272,7 @@ def get_pnl_report():
         channels_map[ckey]["cogs"] += c_cost
 
         if o.pickup_branch:
-            b_name = o.pickup_branch.name.replace("Overtone Offline Store — ", "").split(" (")[0]
+            b_name = o.pickup_branch.name.replace("Focalpoint.pro — ", "").replace("Overtone Offline Store — ", "").split(" (")[0]
             if b_name not in branch_pnl:
                 branch_pnl[b_name] = {"branch_name": b_name, "revenue": 0, "orders": 0, "cogs": 0, "margin": 0}
             branch_pnl[b_name]["revenue"] += o.total_price

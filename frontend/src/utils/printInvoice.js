@@ -3,14 +3,14 @@ import { formatRupiah, formatDate } from "./format";
 
 /**
  * Membuka jendela print browser dengan tata letak dokumen formal
- * Faktur Penjualan / E-Invoice Resmi Overtone Music Store.
+ * Faktur Penjualan / E-Invoice Resmi Focalpoint.pro.
  */
 export function printInvoice(order) {
   if (!order) return;
 
-  const invoiceCode = order.invoice_code || "INV-SWL-000";
+  const invoiceCode = order.invoice_code || "FP-INV-000";
   const dateStr = formatDate(order.paid_at || order.created_at || new Date().toISOString());
-  const buyerName = order.buyer_name || order.customer?.name || "Pelanggan Filmmaker";
+  const buyerName = order.buyer_name || order.customer?.name || "Pelanggan Focalpoint";
   const buyerEmail = order.buyer_email || order.customer?.email || "-";
   const buyerPhone = order.buyer_phone || order.customer?.phone || "-";
   const isPaid = order.payment_status === "paid";
@@ -18,18 +18,18 @@ export function printInvoice(order) {
 
   const isDelivery = order.fulfillment_method === "delivery";
   const pickupCode = order.pickup_code || order.ticket_code || "-";
-  const branchName = order.pickup_branch?.name || order.branch?.name || "Overtone Pro Cinema Store — Senayan City";
+  const branchName = order.pickup_branch?.name || order.branch?.name || "Focalpoint.pro — Senayan City";
   const branchAddress = order.pickup_branch?.address || order.branch?.address || "Senayan City Mall Lt. 3, Jakarta Pusat";
-  const courier = order.shipping_courier || "JNE Trucking (Packing Kayu Anti-Statis & Asuransi)";
-  const resi = order.tracking_number || "Sedang Persiapan / Quality Check";
+  const courier = order.shipping_courier || "JNE Express (Pengiriman Terlindungi)";
+  const resi = order.tracking_number || "Sedang Disiapkan Gudang";
   const address = order.shipping_address || "-";
 
-  const productName = order.product?.name || "Kamera & Cinema Gear Overtone";
-  const brandName = order.product?.brand?.name || order.product?.organizer || "Official Brand Principal";
-  const variantName = order.variant?.variant_name || order.tier_name || order.variant_name || "Standard Production";
+  const productName = order.product?.name || "Peralatan Kamera & Produksi";
+  const brandName = order.product?.brand?.name || order.product?.organizer || "Focalpoint";
+  const variantName = order.variant?.variant_name || order.tier_name || order.variant_name || "Standard";
   const skuCode = order.variant?.sku_code || order.product?.sku_prefix || "-";
   const bodySerial = order.serial_number || `SN-${skuCode.replace(/[^A-Z0-9]/g, "")}-B${Math.floor(1000 + Math.random() * 9000)}`;
-  const lensSerial = `SN-LENS-${Math.floor(10000 + Math.random() * 90000)}`;
+  const lensSerial = `SN-OPT-${Math.floor(10000 + Math.random() * 90000)}`;
   const qty = order.quantity || 1;
   const totalPrice = order.total_price || 0;
   const unitPrice = qty > 0 ? totalPrice / qty : totalPrice;
@@ -44,7 +44,7 @@ export function printInvoice(order) {
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>Invoice Resmi - ${invoiceCode} - Overtone Pro Cinema Store</title>
+  <title>Invoice Resmi - ${invoiceCode} - Focalpoint.pro</title>
   <style>
     @page { size: A4 portrait; margin: 15mm 20mm; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -94,11 +94,11 @@ export function printInvoice(order) {
 
   <div class="header">
     <div>
-      <div class="brand-title">OVERTONE PRO CINEMA</div>
-      <div class="brand-sub">PT OVERTONE RETAIL NUSANTARA — PRO CINEMA &amp; BROADCAST GEAR</div>
+      <div class="brand-title">FOCALPOINT.PRO</div>
+      <div class="brand-sub">PT FOCALPOINT RETAIL NUSANTARA — KAMERA SINEMA &amp; PERALATAN PRODUKSI</div>
       <div class="corp-info">
         Senayan City Mall Lt. 3, Jl. Asia Afrika No. 19, Jakarta Pusat 10270<br>
-        NPWP: 01.345.678.9-021.000 | Email: billing@overtone.id | Telp: (021) 7278-1001
+        NPWP: 01.345.678.9-021.000 | Email: billing@focalpoint.pro | Telp: (021) 7278-1001
       </div>
     </div>
     <div class="doc-meta">
@@ -165,7 +165,7 @@ export function printInvoice(order) {
           <div style="font-size: 10px; font-family: monospace; color: #6B7280; margin-top: 2px;">
             SKU: ${skuCode} &bull; Camera Body S/N: <strong style="color: #111;">${bodySerial}</strong> &bull; Lens S/N: <strong style="color: #111;">${lensSerial}</strong>
           </div>
-          <div style="font-size: 10px; color: #059669; margin-top: 3px;">✓ Dilindungi Garansi Resmi Distributor &amp; Gratis 10-Point Sensor Calibration QC</div>
+          <div style="font-size: 10px; color: #059669; margin-top: 3px;">Dilindungi Garansi Resmi Merek</div>
         </td>
         <td class="text-center" style="font-weight: 600;">${brandName}</td>
         <td class="text-center" style="font-weight: 800;">${qty}</td>
@@ -177,12 +177,12 @@ export function printInvoice(order) {
   <div class="total-box">
     <table class="total-table">
       <tr>
-        <td class="info-label">Subtotal Peralatan Cinema</td>
+        <td class="info-label">Subtotal Peralatan</td>
         <td class="text-right info-value">${formatRupiah(totalPrice)}</td>
       </tr>
       <tr>
-        <td class="info-label">Biaya Proteksi Packing Kayu Anti-Statis &amp; Asuransi</td>
-        <td class="text-right info-value" style="color: #059669;">Rp 0 (Complimentary)</td>
+        <td class="info-label">Biaya Pengemasan &amp; Penanganan</td>
+        <td class="text-right info-value" style="color: #059669;">Rp 0 (Gratis)</td>
       </tr>
       <tr>
         <td class="info-label">PPN 11% (Termasuk)</td>
@@ -197,24 +197,24 @@ export function printInvoice(order) {
 
   <div class="notes-box">
     <strong>Ketentuan Garansi &amp; Pengembalian Barang:</strong><br>
-    1. Seluruh kamera cinema, lensa, gimbal, dan perangkat broadcast yang dibeli di Overtone Store dilindungi garansi resmi distributor 12 hingga 24 bulan untuk komponen sensor, motherboard, motor fokus, dan optik.<br>
-    2. Apabila unit mengalami kendala teknis saat diterima, filmmaker berhak mengajukan klaim garansi / retur dalam kurun waktu <strong>7 hari</strong> setelah barang diterima melalui menu <em>Klaim Retur / Garansi</em> pada akun Anda.<br>
-    3. Simpan dokumen invoice ini sebagai bukti kepemilikan sah saat melakukan kalibrasi sensor atau pembersihan berkala di Cleanroom Tech Bench seluruh jaringan showroom resmi Overtone.
+    1. Seluruh kamera sinema, lensa, gimbal, dan perangkat produksi yang dibeli di Focalpoint.pro dilengkapi garansi resmi merek selama 12 hingga 24 bulan.<br>
+    2. Apabila unit mengalami kendala fungsi saat diterima, pelanggan dapat mengajukan pengembalian dalam kurun waktu <strong>7 hari</strong> setelah barang diterima melalui menu <em>Klaim Retur / Garansi</em> pada akun Anda.<br>
+    3. Simpan dokumen invoice ini sebagai bukti pembelian sah untuk pengajuan retur maupun layanan purnajual di seluruh cabang showroom Focalpoint.pro.
   </div>
 
   <div class="footer-stamps">
     <div>
       <div class="stamp-box">
-        PT OVERTONE RETAIL NUSANTARA<br>
-        ✓ VERIFIED TRANSACTION<br>
+        PT FOCALPOINT RETAIL NUSANTARA<br>
+        TRANSAKSI TERCATAT<br>
         ELECTRONIC BILLING
       </div>
     </div>
     <div class="sign-box">
       <div>Jakarta, ${dateStr}</div>
-      <div>Authorized Finance Controller,</div>
+      <div>Bagian Keuangan,</div>
       <div class="sign-line"></div>
-      <div style="font-weight: bold; color: #111827;">PT Overtone Retail Nusantara</div>
+      <div style="font-weight: bold; color: #111827;">PT Focalpoint Retail Nusantara</div>
     </div>
   </div>
 </body>

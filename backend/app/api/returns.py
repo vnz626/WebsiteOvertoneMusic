@@ -71,7 +71,7 @@ def apply_return_review(return_req, action, review_note, user, audit_action=None
                 recipient=return_req.customer,
                 type="refund",
                 title=f"Retur Disetujui: {return_req.return_number}",
-                body="Pengajuan retur Anda disetujui. Mohon kirimkan instrumen dengan proteksi aman ke alamat gudang pusat Overtone.",
+                body="Pengajuan retur Anda disetujui. Mohon kirimkan unit ke gudang pusat Focalpoint.pro.",
                 link=f"/returns",
                 dedupe_key=f"ret-{return_req.id}-app"
             )
@@ -249,7 +249,7 @@ def create_return_request():
         recipient=user,
         type="refund",
         title=f"Klaim Retur Diterima: {return_req.return_number}",
-        body="Pengajuan retur Anda sedang ditinjau oleh tim spesialis Overtone dalam 1x24 jam.",
+        body="Pengajuan retur Anda sedang ditinjau oleh tim toko Focalpoint.pro.",
         link="/returns",
         dedupe_key=f"ret-{return_req.id}-cust"
     )
@@ -372,7 +372,7 @@ def receive_return(return_id):
         return jsonify({"message": f"Barang retur tidak dapat diterima karena statusnya '{return_req.status}' (wajib approved)"}), 400
 
     data = request.get_json(silent=True) or {}
-    received_note = (data.get("received_note") or "Unit fisik diterima lengkap dan lolos inspeksi QC sensor cleanroom gudang.").strip()
+    received_note = (data.get("received_note") or "Unit fisik diterima lengkap dan lolos inspeksi gudang.").strip()
     serial_number = data.get("serial_number")
 
     user = current_user()

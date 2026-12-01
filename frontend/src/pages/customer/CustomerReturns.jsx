@@ -229,9 +229,9 @@ Detail tambahan: `
               <ShieldCheck size={20} aria-hidden="true" />
             </div>
             <div className="text-xs text-[#3A4A63]">
-              <p className="font-bold text-[#0F1B2D] text-sm">Ketentuan Garansi 7 Hari Focalpoint Pro</p>
+              <p className="font-bold text-[#0F1B2D] text-sm">Ketentuan Retur 7 Hari Focalpoint.pro</p>
               <p className="mt-0.5 leading-relaxed">
-                Produk yang mengalami kendala sensor, cacat optik, kerusakan mainboard, atau error firmware dapat diajukan untuk refund dana penuh atau penggantian unit baru setelah diverifikasi teknisi cleanroom kami.
+                Produk yang mengalami kendala fungsi atau kerusakan saat diterima dapat diajukan untuk pengembalian dana atau penggantian unit setelah diperiksa oleh tim toko dan gudang kami.
               </p>
             </div>
           </div>
@@ -492,7 +492,7 @@ Detail tambahan: `
                   type="url"
                   value={photoInput}
                   onChange={(e) => setPhotoInput(e.target.value)}
-                  placeholder="https://images.unsplash.com/... atau tautan foto bukti"
+                  placeholder="https://contoh.com/foto-bukti.jpg atau tautan foto bukti"
                   className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none flex-1"
                 />
                 <button

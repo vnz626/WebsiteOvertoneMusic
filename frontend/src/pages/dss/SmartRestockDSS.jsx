@@ -71,7 +71,7 @@ export default function SmartRestockDSS() {
 
   const [budgetInput, setBudgetInput] = useState(150000000);
   const [sessionTitle, setSessionTitle] = useState(
-    "Simulasi Pengadaan Instrumen Musik Kuartal Berjalan"
+    "Simulasi Pengadaan Peralatan Kuartal Berjalan"
   );
   const [calculating, setCalculating] = useState(false);
 
@@ -120,7 +120,7 @@ export default function SmartRestockDSS() {
         const resList = sess?.results || [];
         setActiveSession(sess);
         setBudgetInput(sess?.budget_limit || 150000000);
-        setSessionTitle(sess?.title || "Simulasi Pengadaan Instrumen Musik Kuartal Berjalan");
+        setSessionTitle(sess?.title || "Simulasi Pengadaan Peralatan Kuartal Berjalan");
         setResults(resList);
         setAuditData(detailRes.data.audit || null);
 
@@ -409,7 +409,7 @@ export default function SmartRestockDSS() {
             Smart Instrument Restock &amp; Budget Allocation
           </h1>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-ink-secondary sm:text-sm">
-            Sistem pendukung keputusan pengadaan instrumen musik berbasis pembobotan matriks{" "}
+            Sistem pendukung keputusan pengadaan peralatan produksi berbasis pembobotan matriks{" "}
             <strong className="font-semibold text-ink">
               Analytical Hierarchy Process (AHP)
             </strong>{" "}
@@ -1351,7 +1351,7 @@ export default function SmartRestockDSS() {
                   Matriks Perbandingan Berpasangan AHP (5×5 Pairwise Comparison)
                 </h2>
                 <p className="mt-1 max-w-2xl text-xs text-ink-secondary">
-                  Atur tingkat kepentingan relatif antar kriteria pengadaan instrumen musik
+                  Atur tingkat kepentingan relatif antar kriteria pengadaan peralatan produksi
                   menggunakan skala Saaty 1–9. Sistem secara otomatis menghitung nilai resiprokal{" "}
                   <span className="font-mono text-ink">a(j,i) = 1 / a(i,j)</span>, vektor bobot{" "}
                   <i>Eigenvector</i>, serta menguji rasio konsistensi logis (CR ≤ 0.10).
@@ -1786,7 +1786,7 @@ export default function SmartRestockDSS() {
                 Riwayat Sesi Simulasi Keputusan DSS
               </h2>
               <p className="mt-1 text-xs text-ink-secondary">
-                Histori simulasi perhitungan restock instrumen musik yang pernah dieksekusi dan
+                Histori simulasi perhitungan restock peralatan produksi yang pernah dieksekusi dan
                 status penerbitan Purchase Order-nya.
               </p>
             </div>

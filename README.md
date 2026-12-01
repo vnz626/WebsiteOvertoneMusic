@@ -90,9 +90,8 @@ Database utama `overtone_store` dipakai untuk transaksi harian (OLTP). EIS memak
 ## ⚡ Fitur Utama Berdasarkan Modul
 
 ### 1. Etalase Publik & Pengalaman Belanja Filmmaker (TPS)
-- **Katalog Terstruktur & Visual Modern**: Tampilan etalase responsif dengan bilah navigasi kaca (*frosted glass bar*), kartu gear transparan dengan stage showcase 1:1, filter accordion, dan pengalih grid/list.
-- **Brand Partner Marquee**: Ticker berjalan logo-logo prinsipal distributor kamera sinema internasional (Sony Cinema Line, RED, Canon Pro, DJI, Aputure, RØDE, Atomos, Sennheiser, ARRI, Blackmagic Design).
-- **Showcase Kamera Flagship & Rig Bundling**: Paket rakitan siap syuting (*Run & Gun Indie Kit, Commercial 6K Narrative Kit, Broadcast Audio Kit*) dengan pengurangan stok multi-komponen otomatis.
+- **Etalase Publik & Pencarian**: Katalog kamera, lensa, gimbal, lighting, dan audio dengan filter kategori/merek/clearance dan placeholder ikon kategori saat foto produk belum tersedia (*fallback* foto eksternal Unsplash telah dihapus; isi `image_url` dengan foto produk asli di Katalog untuk menampilkan gambar unit).
+- **Showcase Paket Rig**: Paket perlengkapan produksi dengan pengurangan stok multi-komponen otomatis.
 - **Dual Fulfillment Option**:
   - *Click & Collect*: Mengambil pesanan di showroom resmi terdekat dengan verifikasi kode unik *Pickup Pass* dan fasilitas gratis uji di *Studio Camera Test Bay*.
   - *Pengiriman Ekspedisi*: Proteksi packing hardcase kayu anti-statis berasuransi dengan nomor resi kurir real-time.

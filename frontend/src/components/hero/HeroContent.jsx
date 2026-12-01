@@ -3,12 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 
 const QUICK_CATEGORIES = [
-  { label: "Cinema Cameras", category: "Cinema & Mirrorless Cameras" },
-  { label: "Prime Lenses", category: "Cinema & Prime Lenses" },
-  { label: "Gimbals", category: "Gimbals & Camera Stabilizers" },
-  { label: "Studio Lighting", category: "Studio & Cinema Lighting" },
-  { label: "Broadcast Audio", category: "Wireless & Broadcast Audio" },
-  { label: "Field Monitors", category: "Monitors & Field Recorders" },
+  { label: "Kamera Sinema", category: "Cinema & Mirrorless Cameras" },
+  { label: "Lensa Prime", category: "Cinema & Prime Lenses" },
+  { label: "Gimbal", category: "Gimbals & Camera Stabilizers" },
+  { label: "Lighting", category: "Studio & Cinema Lighting" },
+  { label: "Audio", category: "Wireless & Broadcast Audio" },
+  { label: "Monitor", category: "Monitors & Field Recorders" },
 ];
 
 export default function HeroContent() {
@@ -32,25 +32,18 @@ export default function HeroContent() {
   return (
     <div className="hero__content">
       <div className="hero__content-inner">
-        {/* 1. Headline (2 lines, centered, tight tracking) */}
         <h1 className="hero__headline reveal">
-          Everything <span className="hero__headline-muted">in</span>
-          <br />
-          Focus
+          Perlengkapan Sinema &amp; Produksi
         </h1>
 
-        {/* 2. Subtext (Concise, high-contrast frosted glass capsule) */}
         <p className="hero__sub reveal">
-          Kamera sinema, lensa prime, lighting &amp; audio broadcast profesional.
-          <br className="hidden sm:inline" /> Perlengkapan standar industri untuk
-          setiap skala produksi.
+          Kamera, lensa prime, lighting, dan audio broadcast untuk kebutuhan produksi Anda.
         </p>
 
-        {/* 3. Glass Search / CTA Pill */}
         <form
           onSubmit={handleSearchSubmit}
           role="search"
-          aria-label="Pencarian perlengkapan produksi Focalpoint Pro"
+          aria-label="Pencarian perlengkapan produksi Focalpoint"
           className="hero__search-form reveal"
         >
           <div className="hero__search-pill glass">
@@ -68,7 +61,7 @@ export default function HeroContent() {
               className="hero__search-input"
             />
             <button type="submit" className="hero__search-btn">
-              Cari Gear
+              Cari
             </button>
           </div>
         </form>

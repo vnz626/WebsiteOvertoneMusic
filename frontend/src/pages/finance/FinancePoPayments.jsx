@@ -104,7 +104,7 @@ export default function FinancePoPayments() {
             Pembayaran PO Supplier (Restock)
           </h1>
           <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Pelunasan invoice Purchase Order instrumen musik yang telah disetujui
+            Pelunasan invoice Purchase Order produk yang telah disetujui
             Manager kepada Brand / Authorized Supplier resmi.
           </p>
         </div>

@@ -483,7 +483,7 @@ export default function ShowroomPOS() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xs font-bold uppercase tracking-wider text-ink tabular-nums">
-                Katalog Instrumen Musik &amp; SKU ({filteredProducts.length} Varian)
+                Katalog Produk &amp; SKU ({filteredProducts.length} Varian)
               </h2>
               <span className="text-xs text-ink-secondary">
                 Stok fisik showroom: <strong className="text-ink">{currentBranch.name}</strong>
@@ -899,7 +899,7 @@ export default function ShowroomPOS() {
               {/* Footer */}
               <div className="text-center pt-2 space-y-1 text-[10px] text-ink-secondary">
                 <p className="font-bold text-ink">TERIMA KASIH TELAH BERBELANJA DI FOCALPOINT.PRO CINEMA ENTERPRISE</p>
-                <p>Barang resmi distributor 1-2 tahun &amp; 10-Point Sensor QC certified.</p>
+                <p>Garansi resmi merek 12 bulan &bull; Simpan struk ini sebagai bukti pembelian.</p>
                 <p className="text-[9px] text-ink-muted">focalpoint.pro &bull; Broadcast Care: 0811-1000-500</p>
               </div>
             </div>

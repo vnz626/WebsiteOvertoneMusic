@@ -346,10 +346,10 @@ export default function Checkout() {
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-white/80 bg-white/60 p-4 text-xs text-[#3A4A63] shadow-xs">
                     <p className="font-bold flex items-center gap-1.5 text-[#0F1B2D]">
-                      <Store size={15} className="text-[#E8622C]" aria-hidden="true" /> Bebas Biaya Kirim (Rp 0) &amp; 10-Point Sensor QC Siap Ambil
+                      <Store size={15} className="text-[#E8622C]" aria-hidden="true" /> Bebas Biaya Kirim (Rp 0) &amp; Ambil di Showroom
                     </p>
                     <p className="mt-1 text-[#3A4A63] text-xs leading-relaxed">
-                      Kamera dan perlengkapan cinema akan disiapkan dan diinspeksi oleh teknisi. Anda akan menerima <strong className="text-[#0F1B2D]">Kode Pengambilan (Pickup Pass)</strong> setelah pembayaran selesai.
+                      Unit disiapkan di cabang pilihan Anda. Anda akan menerima <strong className="text-[#0F1B2D]">Kode Pengambilan (Pickup Pass)</strong> setelah pembayaran selesai.
                     </p>
                   </div>
 

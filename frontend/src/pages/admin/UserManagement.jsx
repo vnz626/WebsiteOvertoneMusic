@@ -173,7 +173,7 @@ export default function UserManagement() {
               <Shield className="text-accent" size={24} aria-hidden="true" /> Manajemen Akun &amp; Hak Akses
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-ink-secondary">
-              Pemisahan terisolasi antara akun Pegawai Internal (OAS) dan Direktori Musisi/Pelanggan (TPS).
+              Pemisahan terisolasi antara akun Pegawai Internal (OAS) dan Direktori Pelanggan (TPS).
             </p>
           </div>
 
@@ -214,7 +214,7 @@ export default function UserManagement() {
                 : "bg-surface border border-line text-ink-secondary hover:border-line-strong hover:text-ink"
             }`}
           >
-            <ShoppingBag size={15} aria-hidden="true" /> 2. Direktori Pelanggan &amp; Musisi (TPS)
+            <ShoppingBag size={15} aria-hidden="true" /> 2. Direktori Pelanggan (TPS)
           </button>
         </div>
 
@@ -326,13 +326,13 @@ export default function UserManagement() {
           )
         ) : (
           customerList.length === 0 ? (
-            <EmptyState title="Tidak ada pelanggan ditemukan" description="Belum ada musisi atau pembeli terdaftar." />
+            <EmptyState title="Tidak ada pelanggan ditemukan" description="Belum ada pelanggan atau pembeli terdaftar." />
           ) : (
             <div className="overflow-x-auto rounded-md border border-line bg-surface">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr>
-                    <th className="py-3 px-4">Nama Pelanggan / Musisi</th>
+                    <th className="py-3 px-4">Nama Pelanggan</th>
                     <th className="py-3 px-4">Kontak (WhatsApp / HP)</th>
                     <th className="py-3 px-4">Alamat Pengiriman</th>
                     <th className="py-3 px-4">Status Akun</th>
@@ -470,7 +470,7 @@ export default function UserManagement() {
                 required
                 value={createForm.email}
                 onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                placeholder="budi@overtone.id"
+                placeholder="budi@focalpoint.pro"
                 className="ot-input"
               />
             </div>

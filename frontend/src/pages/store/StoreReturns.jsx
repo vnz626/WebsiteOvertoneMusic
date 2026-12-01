@@ -235,7 +235,7 @@ export default function StoreReturns() {
 
                       <td className="px-5 py-4">
                         <div className="font-mono font-bold text-ink tabular-nums">{item.invoice_code}</div>
-                        <div className="text-ink-secondary">{item.customer_name || "Pelanggan Overtone"}</div>
+                        <div className="text-ink-secondary">{item.customer_name || "Pelanggan Focalpoint"}</div>
                       </td>
 
                       <td className="px-5 py-4">

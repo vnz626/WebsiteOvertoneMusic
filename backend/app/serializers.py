@@ -1,4 +1,4 @@
-"""Ubah objek model database Overtone Pro Cinema Store jadi dictionary JSON yang rapi untuk Frontend."""
+"""Ubah objek model database Focalpoint.pro jadi dictionary JSON yang rapi untuk Frontend."""
 
 
 def branch_to_dict(b):
@@ -72,7 +72,7 @@ def variant_to_dict(v):
     }
 
 
-def product_to_dict(p, detail=False):
+def product_to_dict(p, detail=False, rating_info=None):
     if not p:
         return None
 
@@ -130,21 +130,46 @@ def product_to_dict(p, detail=False):
         "tiers": variants_list,  # compatibility fallback for frontend
     }
 
-    # Hitung rata-rata rating bintang & jumlah ulasan filmmaker
-    try:
-        from .models.models import TPSProductReview
-        reviews = TPSProductReview.query.filter_by(product_id=p.id).order_by(TPSProductReview.created_at.desc()).all()
-        review_count = len(reviews)
-        avg_rating = round(sum(r.rating for r in reviews) / review_count, 1) if review_count > 0 else 5.0
+    # Hitung rata-rata rating bintang & jumlah ulasan (None bila belum ada ulasan)
+    if rating_info is not None:
+        avg_val, count_val = rating_info
+        review_count = int(count_val or 0)
+        avg_rating = round(float(avg_val), 1) if (review_count > 0 and avg_val is not None) else None
         data["avg_rating"] = avg_rating
         data["review_count"] = review_count
         if detail:
+            from .models.models import TPSProductReview
+            reviews = TPSProductReview.query.filter_by(product_id=p.id).order_by(TPSProductReview.created_at.desc()).all()
             data["reviews"] = [r.to_dict() for r in reviews]
-    except Exception:
-        data["avg_rating"] = 5.0
-        data["review_count"] = 0
-        if detail:
-            data["reviews"] = []
+    else:
+        try:
+            from sqlalchemy import func
+            from .extensions import db
+            from .models.models import TPSProductReview
+
+            if detail:
+                reviews = TPSProductReview.query.filter_by(product_id=p.id).order_by(TPSProductReview.created_at.desc()).all()
+                review_count = len(reviews)
+                avg_rating = round(sum(r.rating for r in reviews) / review_count, 1) if review_count > 0 else None
+                data["reviews"] = [r.to_dict() for r in reviews]
+            else:
+                cnt, avg = (
+                    db.session.query(
+                        func.count(TPSProductReview.id),
+                        func.avg(TPSProductReview.rating),
+                    )
+                    .filter(TPSProductReview.product_id == p.id)
+                    .one()
+                )
+                review_count = int(cnt or 0)
+                avg_rating = round(float(avg), 1) if (review_count > 0 and avg is not None) else None
+            data["avg_rating"] = avg_rating
+            data["review_count"] = review_count
+        except Exception:
+            data["avg_rating"] = None
+            data["review_count"] = 0
+            if detail:
+                data["reviews"] = []
 
     if detail:
         data.update(

@@ -211,7 +211,7 @@ CONCLUSIONS = [
      "Bitrate rekaman melebihi kecepatan tulis minimum kartu sehingga buffer penuh dan rekaman berhenti atau file rusak.",
      "SELF_FIX",
      ["Gunakan kartu V60/V90 (SD) atau VPG-200/400 (CFexpress) sesuai bitrate.",
-      "Hindari kartu palsu: beli dari distributor resmi dan uji dengan software benchmark.",
+      "Hindari kartu palsu: beli dari toko resmi dan uji dengan software benchmark.",
       "Format kartu di dalam kamera sebelum syuting.",
       "Turunkan bitrate sementara jika kartu yang memadai belum tersedia."],
      "ts-kartu-memori-file-korup"),

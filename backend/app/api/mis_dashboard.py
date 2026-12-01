@@ -99,7 +99,7 @@ def _compute_executive_metrics():
             branch_map[b.id] = {
                 "branch_id": b.id,
                 "name": b.name,
-                "short_name": b.name.replace("Overtone Offline Store — ", "").split(" (")[0],
+                "short_name": b.name.replace("Focalpoint.pro — ", "").replace("Overtone Offline Store — ", "").split(" (")[0],
                 "city": b.city,
                 "pos_revenue": 0,
                 "pickup_revenue": 0,
@@ -157,7 +157,7 @@ def _compute_executive_metrics():
             pid = o.product.id
             prod_stats[pid]["product_id"] = pid
             prod_stats[pid]["product_name"] = o.product.name
-            prod_stats[pid]["brand_name"] = o.product.brand.name if o.product.brand else "Overtone"
+            prod_stats[pid]["brand_name"] = o.product.brand.name if o.product.brand else "Focalpoint"
             prod_stats[pid]["category"] = o.product.category or "Gear"
             prod_stats[pid]["units_sold"] += o.quantity
             prod_stats[pid]["gross_revenue"] += o.total_price

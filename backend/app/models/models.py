@@ -448,7 +448,7 @@ class TPSOrder(db.Model):
     shipping_courier = db.Column(db.String(100), nullable=True)
     shipping_cost = db.Column(db.BigInteger, default=0, nullable=False)
     tracking_number = db.Column(db.String(100), nullable=True)
-    payment_method = db.Column(db.String(100), default="Swee Lee Pay", nullable=False)
+    payment_method = db.Column(db.String(100), default="Focalpoint Pay (Simulasi)", nullable=False)
     payment_status = db.Column(
         db.Enum("pending", "paid", "refunded", "cancelled", name="payment_status_enum"),
         default="paid",
@@ -651,7 +651,7 @@ class TPSProductReview(db.Model):
             "product_id": self.product_id,
             "product_name": self.product.name if self.product else None,
             "customer_id": self.customer_id,
-            "customer_name": self.customer.name if self.customer else "Filmmaker Overtone",
+            "customer_name": self.customer.name if self.customer else "Pelanggan Focalpoint",
             "order_id": self.order_id,
             "variant_name": self.variant_name,
             "rating": self.rating,
@@ -1218,7 +1218,7 @@ class DSSTopsisResult(db.Model):
             "variant_name": v.variant_name if v else "Standard",
             "color_finish": v.color_finish if v else "",
             "product_id": p.id if p else None,
-            "product_name": p.name if p else "Instrumen Musik",
+            "product_name": p.name if p else "Peralatan Produksi",
             "instrument_type": p.instrument_type if p else "Instrument",
             "category": p.category if p else "Gear",
             "brand_id": b.id if b else None,

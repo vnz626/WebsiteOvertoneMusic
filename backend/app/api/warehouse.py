@@ -240,7 +240,7 @@ def pack_order(order_id):
         order=order,
         template_key="packed",
         actor=user.name if user else "Warehouse Specialist",
-        note="Pesanan telah lolos 10-point sensor calibration & QC dan selesai dikemas dengan packing kayu anti-statis berasuransi."
+        note="Pesanan telah diperiksa kelengkapannya dan selesai dikemas untuk pengiriman."
     )
 
     return jsonify({

@@ -405,13 +405,13 @@ export default function MisDashboard() {
             <div>
               <h2 className="font-display font-bold text-base text-ink tracking-tight">
                 {activePill === "stores" && "Performa 5 Cabang Offline Store"}
-                {activePill === "products" && "Top Instrumen Musik Terlaris"}
-                {activePill === "categories" && "Distribusi Kategori Gear"}
+                {activePill === "products" && "Top Produk Terlaris"}
+                {activePill === "categories" && "Distribusi Kategori Produk"}
               </h2>
               <p className="text-xs text-ink-secondary mt-0.5">
                 {activePill === "stores" && "Peringkat omset In-Store POS, Click & Collect, dan estimasi laba per toko fisik"}
-                {activePill === "products" && "Peringkat instrumen musik berdasarkan total unit terjual dan profitabilitas"}
-                {activePill === "categories" && "Volume penjualan dan kontribusi omset menurut kelompok instrumen"}
+                {activePill === "products" && "Peringkat produk berdasarkan total unit terjual dan profitabilitas"}
+                {activePill === "categories" && "Volume penjualan dan kontribusi omset menurut kategori produk"}
               </p>
             </div>
 
@@ -526,7 +526,7 @@ export default function MisDashboard() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr>
-                    <th className="py-3 px-4">Instrumen Musik &amp; Brand</th>
+                    <th className="py-3 px-4">Produk &amp; Brand</th>
                     <th className="py-3 px-4">Kategori Gear</th>
                     <th className="py-3 px-4 text-right">Unit Terjual</th>
                     <th className="py-3 px-4 text-right">Omset Penjualan</th>

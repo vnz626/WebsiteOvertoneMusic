@@ -120,8 +120,8 @@ export default function WarehouseInventory() {
             Stok &amp; Serial Number Fisik
           </h1>
           <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Monitoring persediaan fisik cinema cameras, lenses &amp; broadcast gear, varian SKU, dan kartu stok
-            gudang pusat Overtone.
+            Monitoring persediaan fisik kamera, lensa &amp; peralatan produksi, varian SKU, dan kartu stok
+            gudang pusat Focalpoint.pro.
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={loadInventory}>
@@ -268,7 +268,7 @@ export default function WarehouseInventory() {
                         </td>
                         <td className="px-4 py-3.5">
                           <p className="font-bold text-ink">
-                            {prod.brand || "Overtone"}
+                            {prod.brand || "Focalpoint"}
                           </p>
                           <span className="text-[11px] text-ink-secondary">
                             {prod.category}

@@ -84,18 +84,18 @@ export default function OrderTracking({ isGuest = false }) {
 
   // Tahapan Stepper
   const deliverySteps = [
-    { key: "created", label: "Pesanan Dibuat", desc: "Verifikasi sistem" },
-    { key: "paid", label: "Pembayaran Lunas", desc: "Alokasi serial number" },
-    { key: "packed", label: "Packing Kayu & QC", desc: "10-Point Sensor Check" },
-    { key: "shipped", label: "Dalam Pengiriman", desc: "Kurir kargo logistik" },
-    { key: "delivered", label: "Pesanan Diterima", desc: "Garansi resmi aktif" },
+    { key: "created", label: "Pesanan Dibuat", desc: "Menunggu pembayaran" },
+    { key: "paid", label: "Pembayaran Lunas", desc: "Menunggu proses gudang" },
+    { key: "packed", label: "Dikemas Gudang", desc: "Cek kelengkapan unit" },
+    { key: "shipped", label: "Dalam Pengiriman", desc: "Kurir ekspedisi" },
+    { key: "delivered", label: "Pesanan Diterima", desc: "Transaksi selesai" },
   ];
 
   const pickupSteps = [
     { key: "created", label: "Pesanan Dibuat", desc: "Reservasi unit" },
     { key: "paid", label: "Pembayaran Lunas", desc: "Terbit Pickup Pass" },
-    { key: "ready", label: "Siap di Showroom", desc: "Cleanroom bench ready" },
-    { key: "collected", label: "Selesai Diuji & Diambil", desc: "Test bay handover" },
+    { key: "ready", label: "Siap di Showroom", desc: "Siap diambil di cabang" },
+    { key: "collected", label: "Sudah Diambil", desc: "Serah terima toko" },
   ];
 
   const steps = isClickAndCollect ? pickupSteps : deliverySteps;
