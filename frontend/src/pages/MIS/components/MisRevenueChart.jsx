@@ -89,7 +89,7 @@ export default function MisRevenueChart({
           </span>
           <span className="flex items-center gap-1.5 text-ink">
             <span className="h-2.5 w-2.5 rounded-full bg-ink" aria-hidden="true" />
-            Margin Bersih
+            Laba Kotor
           </span>
         </div>
       </div>
@@ -141,7 +141,7 @@ export default function MisRevenueChart({
             <Area
               type="monotone"
               dataKey="platform"
-              name="Margin Bersih"
+              name="Laba Kotor"
               stroke="#0F1B2D"
               strokeWidth={1.8}
               fill="url(#gradPlatform)"

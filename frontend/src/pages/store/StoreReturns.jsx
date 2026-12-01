@@ -9,14 +9,20 @@ import {
   Search,
   Truck,
   RefreshCw,
-  Cpu,
+  ClipboardCheck,
+  Stethoscope,
 } from "lucide-react";
 import api from "../../api";
 import { formatRupiah, formatDate, errorMessage } from "../../utils/format";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
-import EsRmaDiagnosticModal from "../../components/es/EsRmaDiagnosticModal";
+
+const DEFAULT_CHECKLIST = {
+  completeUnit: true,
+  serialMatches: true,
+  defectMatches: true,
+};
 
 export default function StoreReturns() {
   const [items, setItems] = useState([]);
@@ -24,12 +30,13 @@ export default function StoreReturns() {
   const [filterStatus, setFilterStatus] = useState("requested"); // 'requested' | 'approved' | 'all'
   const [search, setSearch] = useState("");
 
-  // Review Modal
+  // Review & Checklist Modal
   const [selectedItem, setSelectedItem] = useState(null);
-  const [reviewAction, setReviewAction] = useState("approve"); // 'approve' | 'reject'
+  const [checklist, setChecklist] = useState(DEFAULT_CHECKLIST);
   const [reviewNote, setReviewNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [esModalOpen, setEsModalOpen] = useState(false);
+  const [tsSummary, setTsSummary] = useState(null);
+  const [tsLoading, setTsLoading] = useState(false);
 
   function fetchQueue() {
     setLoading(true);
@@ -48,31 +55,61 @@ export default function StoreReturns() {
     fetchQueue();
   }, [filterStatus]);
 
-  function handleOpenReview(item, action) {
+  function handleOpenVerification(item) {
     setSelectedItem(item);
-    setReviewAction(action);
-    setReviewNote(
-      action === "approve"
-        ? "Pengajuan klaim disetujui. Unit fisik memenuhi syarat awal retur garansi. Diteruskan ke Gudang Pusat."
-        : "Pengajuan ditolak karena kendala tidak termasuk dalam cakupan cacat pabrik atau telah melewati batas masa garansi."
-    );
+    setChecklist({
+      completeUnit: item.status === "requested",
+      serialMatches: item.status === "requested",
+      defectMatches: item.status === "requested",
+    });
+    setReviewNote(item.review_note || "");
+    setTsSummary(null);
+    if (item.es_session_code) {
+      setTsLoading(true);
+      api
+        .get(`/es/troubleshoot/session/${encodeURIComponent(item.es_session_code)}`)
+        .then((res) => setTsSummary(res.data?.data || null))
+        .catch(() => setTsSummary(null))
+        .finally(() => setTsLoading(false));
+    } else {
+      setTsLoading(false);
+    }
   }
 
-  async function handleConfirmReview(e) {
-    e.preventDefault();
+  async function handleConfirmReview(action) {
     if (!selectedItem) return;
+    if (!reviewNote.trim()) {
+      toast.error("Catatan teknisi wajib diisi sebelum mengambil keputusan.");
+      return;
+    }
+
+    const warrantyStatusLabel =
+      selectedItem.is_within_warranty === true
+        ? "Dalam masa garansi"
+        : selectedItem.is_within_warranty === false
+        ? "Masa garansi habis"
+        : "Status garansi belum tercatat";
+
+    const checklistSummary = [
+      `Unit lengkap: ${checklist.completeUnit ? "Ya" : "Tidak"}`,
+      `Segel/nomor seri cocok: ${checklist.serialMatches ? "Ya" : "Tidak"}`,
+      `Kerusakan sesuai keluhan: ${checklist.defectMatches ? "Ya" : "Tidak"}`,
+      `Garansi: ${warrantyStatusLabel}`,
+    ].join("; ");
+
+    const composedNote = `[Checklist] ${checklistSummary}. Catatan teknisi: ${reviewNote.trim()}`;
 
     setSubmitting(true);
     try {
       const res = await api.post(`/returns/${selectedItem.id}/review`, {
-        action: reviewAction,
-        review_note: reviewNote.trim(),
+        action,
+        review_note: composedNote,
       });
-      toast.success(res.data?.message || "Tindakan review berhasil disimpan!");
+      toast.success(res.data?.message || "Verifikasi retur berhasil disimpan.");
       setSelectedItem(null);
       fetchQueue();
     } catch (err) {
-      toast.error(errorMessage(err, "Gagal memproses review"));
+      toast.error(errorMessage(err, "Gagal memproses verifikasi retur"));
     } finally {
       setSubmitting(false);
     }
@@ -266,51 +303,24 @@ export default function StoreReturns() {
                           <div className="flex items-center justify-end gap-1.5">
                             <Button
                               type="button"
-                              variant="outline"
-                              size="xs"
-                              className="!border-accent/40 !text-accent hover:!bg-accent hover:!text-accent-on"
-                              onClick={() => {
-                                setSelectedItem(item);
-                                setEsModalOpen(true);
-                              }}
-                            >
-                              <Cpu size={12} className="mr-1" />
-                              Diagnosa Garansi
-                            </Button>
-                            <Button
-                              type="button"
                               variant="primary"
                               size="xs"
-                              onClick={() => handleOpenReview(item, "approve")}
+                              onClick={() => handleOpenVerification(item)}
                             >
-                              Setujui
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="xs"
-                              onClick={() => handleOpenReview(item, "reject")}
-                            >
-                              Tolak
+                              <ClipboardCheck size={12} className="mr-1" aria-hidden="true" />
+                              Verifikasi
                             </Button>
                           </div>
                         ) : (
                           <div className="flex items-center justify-end gap-1.5">
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="secondary"
                               size="xs"
-                              onClick={() => {
-                                setSelectedItem(item);
-                                setEsModalOpen(true);
-                              }}
+                              onClick={() => handleOpenVerification(item)}
                             >
-                              <Cpu size={12} className="mr-1 text-accent" />
-                              Log QC (ES)
+                              Detail
                             </Button>
-                            <span className="text-[11px] text-ink-muted font-semibold">
-                              Telah diproses
-                            </span>
                           </div>
                         )}
                       </td>
@@ -322,19 +332,15 @@ export default function StoreReturns() {
           </div>
         )}
 
-        {/* REVIEW MODAL */}
+        {/* MODAL VERIFIKASI CHECKLIST MANUAL */}
         <Modal
-          open={!!selectedItem && !esModalOpen}
+          open={Boolean(selectedItem)}
           onClose={() => setSelectedItem(null)}
-          title={
-            reviewAction === "approve"
-              ? `Konfirmasi Persetujuan — ${selectedItem?.return_number || ""}`
-              : `Konfirmasi Penolakan — ${selectedItem?.return_number || ""}`
-          }
-          maxWidth="max-w-lg"
+          title={`Verifikasi Klaim Retur — ${selectedItem?.return_number || ""}`}
+          maxWidth="max-w-xl"
         >
           {selectedItem && (
-            <div className="space-y-4">
+            <div className="space-y-4 text-xs">
               <div>
                 <h3 className="font-display text-base font-bold text-ink">
                   {selectedItem.product_name}
@@ -344,66 +350,166 @@ export default function StoreReturns() {
                 </p>
               </div>
 
-              <div className="rounded-sm bg-canvas p-3.5 text-xs space-y-1 text-ink border border-line tabular-nums">
-                <p><strong>Alasan Pengajuan:</strong> {selectedItem.reason_label || selectedItem.reason_code}</p>
+              <div className="rounded-sm bg-canvas p-3.5 space-y-1.5 text-ink border border-line tabular-nums">
+                <p><strong>Alasan:</strong> {selectedItem.reason_label || selectedItem.reason_code}</p>
                 <p><strong>Keluhan:</strong> {selectedItem.description}</p>
                 <p><strong>Nilai Transaksi:</strong> {formatRupiah(selectedItem.refund_amount || 0)}</p>
+                <p className="flex flex-wrap items-center gap-2 pt-1">
+                  <strong>Masa Garansi ({selectedItem.warranty_months || 12} bulan):</strong>
+                  {selectedItem.is_within_warranty === true ? (
+                    <Badge variant="teal">
+                      Aktif s/d {selectedItem.warranty_end ? formatDate(selectedItem.warranty_end) : "-"}
+                    </Badge>
+                  ) : selectedItem.is_within_warranty === false ? (
+                    <Badge variant="rose">
+                      Berakhir ({selectedItem.warranty_end ? formatDate(selectedItem.warranty_end) : "-"})
+                    </Badge>
+                  ) : (
+                    <Badge variant="neutral">Tidak ada tanggal pembelian</Badge>
+                  )}
+                </p>
               </div>
 
-              <form onSubmit={handleConfirmReview} className="space-y-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-ink uppercase tracking-wider mb-1.5">
-                    Catatan Review Staf Toko *
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={reviewNote}
-                    onChange={(e) => setReviewNote(e.target.value)}
-                    className="ot-input w-full p-3 text-xs"
-                    required
-                  />
-                  <p className="mt-1 text-[11px] text-ink-muted">
-                    Catatan ini akan dikirimkan langsung ke notifikasi akun pelanggan dan tim Gudang.
-                  </p>
+              {/* Ringkasan Diagnosis Troubleshooter ES (Read-Only) */}
+              {selectedItem.es_session_code && (
+                <div className="rounded-sm border border-line bg-surface-muted p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+                      <Stethoscope size={14} className="text-accent" aria-hidden="true" />
+                      Ringkasan Gear Troubleshooter (ES)
+                    </span>
+                    <span className="font-mono text-[11px] font-bold text-accent">
+                      {selectedItem.es_session_code}
+                    </span>
+                  </div>
+                  {tsLoading ? (
+                    <p className="text-ink-muted">Memuat ringkasan diagnosis pelanggan...</p>
+                  ) : tsSummary ? (
+                    tsSummary.diagnoses?.length > 0 ? (
+                      <ul className="space-y-1">
+                        {tsSummary.diagnoses.slice(0, 3).map((d) => (
+                          <li key={d.code} className="flex items-center justify-between gap-2 text-ink">
+                            <span>{d.title}</span>
+                            <span className="font-mono font-bold tabular-nums text-accent">
+                              CF {d.cf_pct}%
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-ink-secondary">Sesi belum menghasilkan diagnosis pasti (Inconclusive).</p>
+                    )
+                  ) : (
+                    <p className="text-ink-muted">Data sesi Troubleshooter tidak tersedia.</p>
+                  )}
                 </div>
+              )}
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-line">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setSelectedItem(null)}
-                  >
-                    Batal
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant={reviewAction === "approve" ? "primary" : "danger"}
-                    size="sm"
-                    disabled={submitting}
-                  >
-                    {submitting
-                      ? "Memproses..."
-                      : reviewAction === "approve"
-                      ? "Setujui Retur"
-                      : "Tolak Retur"}
-                  </Button>
+              {selectedItem.status === "requested" ? (
+                <div className="space-y-4">
+                  <fieldset className="rounded-sm border border-line bg-surface p-3.5 space-y-2.5">
+                    <legend className="px-1 text-xs font-bold text-ink">Checklist Pemeriksaan Fisik</legend>
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={checklist.completeUnit}
+                        onChange={(e) => setChecklist((c) => ({ ...c, completeUnit: e.target.checked }))}
+                        className="h-4 w-4 accent-[var(--color-accent)]"
+                      />
+                      <span>Unit utama dan kelengkapan boks lengkap</span>
+                    </label>
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={checklist.serialMatches}
+                        onChange={(e) => setChecklist((c) => ({ ...c, serialMatches: e.target.checked }))}
+                        className="h-4 w-4 accent-[var(--color-accent)]"
+                      />
+                      <span>Segel utuh dan nomor seri cocok dengan invoice</span>
+                    </label>
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={checklist.defectMatches}
+                        onChange={(e) => setChecklist((c) => ({ ...c, defectMatches: e.target.checked }))}
+                        className="h-4 w-4 accent-[var(--color-accent)]"
+                      />
+                      <span>Kerusakan sesuai dengan keluhan pelanggan</span>
+                    </label>
+                    <div className="flex items-center gap-2.5 text-ink-secondary pt-1 border-t border-line">
+                      <input
+                        type="checkbox"
+                        checked={selectedItem.is_within_warranty === true}
+                        readOnly
+                        disabled
+                        className="h-4 w-4 accent-[var(--color-accent)]"
+                      />
+                      <span>
+                        Masih dalam masa garansi (dihitung otomatis dari tanggal transaksi)
+                      </span>
+                    </div>
+                  </fieldset>
+
+                  <div>
+                    <label htmlFor="return-tech-note" className="block text-xs font-bold text-ink mb-1.5">
+                      Catatan Teknisi *
+                    </label>
+                    <textarea
+                      id="return-tech-note"
+                      rows={3}
+                      value={reviewNote}
+                      onChange={(e) => setReviewNote(e.target.value)}
+                      placeholder="Tuliskan hasil pemeriksaan fisik unit, nomor seri, dan alasan keputusan..."
+                      className="ot-input w-full p-3 text-xs"
+                      required
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-line">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setSelectedItem(null)}
+                    >
+                      Batal
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      disabled={submitting}
+                      onClick={() => handleConfirmReview("reject")}
+                    >
+                      Tolak Retur
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={submitting}
+                      onClick={() => handleConfirmReview("approve")}
+                    >
+                      Setujui Retur
+                    </Button>
+                  </div>
                 </div>
-              </form>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-sm border border-line bg-surface-muted p-3.5">
+                    <p className="font-bold text-ink mb-1">Catatan Review</p>
+                    <p className="text-ink-secondary whitespace-pre-wrap">{selectedItem.review_note || "-"}</p>
+                  </div>
+                  <div className="flex justify-end pt-2 border-t border-line">
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setSelectedItem(null)}>
+                      Tutup
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </Modal>
-
-        {/* Modal Diagnosa Kelayakan Garansi (ES) */}
-        <EsRmaDiagnosticModal
-          isOpen={esModalOpen}
-          onClose={() => {
-            setEsModalOpen(false);
-            setSelectedItem(null);
-          }}
-          returnItem={selectedItem}
-          onSuccess={fetchQueue}
-        />
       </div>
     </div>
   );

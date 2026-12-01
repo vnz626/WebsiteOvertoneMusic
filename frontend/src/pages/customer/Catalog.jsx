@@ -68,7 +68,6 @@ export default function Catalog() {
     setLoading(true);
     api
       .get("/products")
-      .catch(() => api.get("/events"))
       .then((res) => {
         setAllProducts(Array.isArray(res?.data?.data) ? res.data.data : []);
       })

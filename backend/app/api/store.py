@@ -4,7 +4,7 @@ API Store Staff & Showroom untuk `store_staff` dan `super_admin`:
 2. Pelayanan serah-terima pesanan "Click & Collect" (ambil langsung di showroom).
 3. Penanganan tiket bantuan pelanggan (oas_support_tickets).
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 import random
 from flask import Blueprint, jsonify, request
 
@@ -36,6 +36,7 @@ from ..security import (
 )
 from ..serializers import product_to_dict, order_to_dict
 from ..services.outbox_service import trigger_order_notifications
+from ..audit import log_action
 
 store_bp = Blueprint("store", __name__)
 
@@ -191,137 +192,168 @@ def handover_pickup(order_id):
 
 
 # ===========================================================================
-# 2. Customer Support Ticket Helpdesk
+# 2. Tiket Bantuan Pelanggan (OAS Support Tickets)
 # ===========================================================================
 
-@store_bp.get("/tickets")
-@roles_required(ROLE_STORE_STAFF, ROLE_SUPER_ADMIN, "manager", "admin")
-def get_support_tickets():
-    """Daftar tiket pertanyaan / kendala dari pelanggan."""
-    status = request.args.get("status")
-    query = OASSupportTicket.query
-    if status:
-        query = query.filter_by(status=status)
-
-    tickets = query.order_by(OASSupportTicket.updated_at.desc(), OASSupportTicket.created_at.desc()).all()
-    res = []
-    for t in tickets:
-        all_msgs = t.messages.order_by(OASSupportMessage.created_at.asc()).all()
-        first_msg = all_msgs[0].message if all_msgs else ""
-        last_msg = all_msgs[-1].message if all_msgs else ""
-        last_sender = all_msgs[-1].sender_type if all_msgs else ""
-
-        res.append({
-            "id": t.id,
-            "ticket_number": t.ticket_number,
-            "subject": t.subject,
-            "description": first_msg or t.subject,
-            "category": t.category,
-            "priority": t.priority,
-            "status": t.status,
-            "customer_name": t.customer.name if t.customer else "Pelanggan Overtone",
-            "customer_email": t.customer.email if t.customer else "",
-            "messages_count": len(all_msgs),
-            "latest_message": last_msg,
-            "latest_sender_type": last_sender,
-            "created_at": t.created_at.isoformat() if t.created_at else None,
-            "updated_at": t.updated_at.isoformat() if t.updated_at else None,
-        })
-    return jsonify({"data": res, "total": len(res)})
+def _parse_ticket_metadata(ticket, first_msg_text):
+    """Ekstrak Nama, Kontak, dan Invoice dari awal pesan tiket tamu (jika ada)."""
+    name = ticket.customer.name if ticket.customer else None
+    contact = (ticket.customer.email or ticket.customer.phone) if ticket.customer else ""
+    invoice_code = ""
+    if first_msg_text:
+        for line in first_msg_text.splitlines()[:5]:
+            if line.startswith("Nama:") and not name:
+                name = line.split(":", 1)[1].strip()
+            elif line.startswith("Kontak:") and not contact:
+                contact = line.split(":", 1)[1].strip()
+            elif line.startswith("Invoice:") and not invoice_code:
+                invoice_code = line.split(":", 1)[1].strip()
+    return name or "Pelanggan", contact, invoice_code
 
 
-@store_bp.get("/tickets/<int:ticket_id>/messages")
-@roles_required(ROLE_STORE_STAFF, ROLE_SUPER_ADMIN, "manager", "admin")
-def get_ticket_messages(ticket_id):
-    """Mengambil seluruh riwayat pesan percakapan dalam satu tiket."""
-    ticket = OASSupportTicket.query.get(ticket_id)
-    if not ticket:
-        return jsonify({"message": "Tiket tidak ditemukan"}), 404
+def _ticket_to_dict(t, include_messages=False):
+    all_msgs = t.messages.order_by(OASSupportMessage.created_at.asc()).all()
+    first_msg = all_msgs[0].message if all_msgs else ""
+    last_msg = all_msgs[-1].message if all_msgs else ""
+    name, contact, invoice_code = _parse_ticket_metadata(t, first_msg)
 
-    messages = (
-        OASSupportMessage.query.filter_by(ticket_id=ticket.id)
-        .order_by(OASSupportMessage.created_at.asc())
-        .all()
-    )
-
-    return jsonify({
-        "data": [
+    data = {
+        "id": t.id,
+        "ticket_number": t.ticket_number,
+        "subject": t.subject,
+        "description": first_msg or t.subject,
+        "category": t.category,
+        "priority": t.priority,
+        "status": t.status,
+        "customer_name": name,
+        "customer_email": t.customer.email if t.customer else contact,
+        "contact": contact,
+        "invoice_code": invoice_code,
+        "assigned_staff_id": t.assigned_staff_id,
+        "assigned_staff_name": t.assigned_staff.name if t.assigned_staff else None,
+        "messages_count": len(all_msgs),
+        "latest_message": last_msg,
+        "created_at": t.created_at.isoformat() if t.created_at else None,
+        "updated_at": t.updated_at.isoformat() if t.updated_at else None,
+    }
+    if include_messages:
+        data["messages"] = [
             {
                 "id": m.id,
                 "ticket_id": m.ticket_id,
                 "sender_type": m.sender_type,
                 "sender_name": m.sender_name,
                 "message": m.message,
-                "attachment_url": m.attachment_url,
                 "created_at": m.created_at.isoformat() if m.created_at else None,
             }
-            for m in messages
+            for m in all_msgs
         ]
-    })
+    return data
 
 
-@store_bp.post("/tickets/<int:ticket_id>/reply")
-@roles_required(ROLE_STORE_STAFF, ROLE_SUPER_ADMIN, "manager", "admin")
-def reply_support_ticket(ticket_id):
-    """Staff toko membalas pesan tiket bantuan pelanggan."""
+@store_bp.get("/tickets")
+@roles_required(ROLE_STORE_STAFF, ROLE_MANAGER, ROLE_SUPER_ADMIN)
+def get_support_tickets():
+    """Daftar tiket pertanyaan / kendala dari pelanggan."""
+    status = request.args.get("status")
+    query = OASSupportTicket.query
+    if status and status != "all":
+        query = query.filter_by(status=status)
+
+    tickets = query.order_by(OASSupportTicket.updated_at.desc(), OASSupportTicket.created_at.desc()).all()
+    res = [_ticket_to_dict(t, include_messages=True) for t in tickets]
+    return jsonify({"data": res, "total": len(res)})
+
+
+@store_bp.get("/tickets/<int:ticket_id>/messages")
+@roles_required(ROLE_STORE_STAFF, ROLE_MANAGER, ROLE_SUPER_ADMIN)
+def get_ticket_messages(ticket_id):
+    """Mengambil seluruh riwayat pesan & catatan internal dalam satu tiket."""
+    ticket = OASSupportTicket.query.get(ticket_id)
+    if not ticket:
+        return jsonify({"message": "Tiket tidak ditemukan"}), 404
+    return jsonify({"data": _ticket_to_dict(ticket, include_messages=True)["messages"]})
+
+
+@store_bp.patch("/tickets/<int:ticket_id>")
+@roles_required(ROLE_STORE_STAFF, ROLE_MANAGER, ROLE_SUPER_ADMIN)
+def update_support_ticket(ticket_id):
+    """Staf toko mengubah status tiket (open -> in_progress -> resolved) & mencatat catatan internal."""
     ticket = OASSupportTicket.query.get(ticket_id)
     if not ticket:
         return jsonify({"message": "Tiket tidak ditemukan"}), 404
 
     data = request.get_json(silent=True) or {}
-    message_text = (data.get("message") or "").strip()
-    raw_status = (data.get("status") or "in_progress").lower()
-    attachment_url = data.get("attachment_url")
+    new_status = data.get("status")
+    internal_note = (data.get("internal_note") or "").strip()
 
-    # Mapping status yang valid dengan DB enum ('open', 'in_progress', 'resolved', 'closed')
-    status_map = {
-        "answered": "in_progress",
-        "in_progress": "in_progress",
-        "open": "open",
-        "resolved": "resolved",
-        "closed": "closed",
-    }
-    new_status = status_map.get(raw_status, "in_progress")
-
-    if not message_text and not attachment_url:
-        return jsonify({"message": "Pesan balasan tidak boleh kosong"}), 400
+    allowed_statuses = ("open", "in_progress", "resolved")
+    if new_status is not None and new_status not in allowed_statuses:
+        return jsonify({"message": f"Status harus salah satu dari: {', '.join(allowed_statuses)}"}), 400
+    if new_status is None and not internal_note:
+        return jsonify({"message": "Isi status atau catatan internal yang ingin disimpan"}), 400
 
     user = current_user()
-    sender_name = getattr(user, "name", None) or getattr(user, "username", "Store Specialist")
-    msg = OASSupportMessage(
-        ticket_id=ticket.id,
-        sender_type="staff",
-        sender_id=user.id if user else 1,
-        sender_name=f"{sender_name} (Store Specialist)",
-        message=message_text,
-        attachment_url=attachment_url,
-    )
-    ticket.status = new_status
-    ticket.updated_at = datetime.utcnow()
+    old_status = ticket.status
+
+    if new_status:
+        ticket.status = new_status
     if user:
         ticket.assigned_staff_id = user.id
+    ticket.updated_at = datetime.utcnow()
 
-    db.session.add(msg)
+    if internal_note:
+        sender_name = getattr(user, "name", None) or getattr(user, "username", "Staf Toko")
+        db.session.add(
+            OASSupportMessage(
+                ticket_id=ticket.id,
+                sender_type="staff",
+                sender_id=user.id if user else 0,
+                sender_name=sender_name,
+                message=f"[Catatan internal] {internal_note}",
+            )
+        )
+
     db.session.commit()
-
+    log_action(
+        action="UPDATE_SUPPORT_TICKET",
+        entity_type="support_ticket",
+        entity_id=str(ticket.id),
+        before={"status": old_status},
+        after={"status": ticket.status, "has_note": bool(internal_note)},
+    )
     return jsonify({
-        "message": "Balasan berhasil dikirim ke pelanggan",
-        "ticket_status": ticket.status,
-        "data": {
-            "id": msg.id,
-            "ticket_id": msg.ticket_id,
-            "sender_type": msg.sender_type,
-            "sender_name": msg.sender_name,
-            "message": msg.message,
-            "attachment_url": msg.attachment_url,
-            "created_at": msg.created_at.isoformat() if msg.created_at else None,
-        },
+        "message": "Tiket bantuan diperbarui",
+        "data": _ticket_to_dict(ticket, include_messages=True),
     })
 
 
 # ===========================================================================
-# 3. Sesi Absensi & Shift Mode Staf Toko (oas__staff_shifts)
+# 3. Sesi Absensi Staf Toko (oas__staff_shifts)
 # ===========================================================================
+
+MAX_SHIFT_HOURS = 14
+
+
+def _auto_close_stale_shifts(staff_id, now_utc=None):
+    """Tutup otomatis shift aktif yang melewati 14 jam (durasi dibatasi 14 jam)."""
+    now_utc = now_utc or datetime.utcnow()
+    cutoff = now_utc - timedelta(hours=MAX_SHIFT_HOURS)
+    stale = OASStaffShift.query.filter(
+        OASStaffShift.staff_id == staff_id,
+        OASStaffShift.status == "active",
+        OASStaffShift.clock_in_at < cutoff,
+    ).all()
+    if not stale:
+        return 0
+    for s in stale:
+        s.status = "completed"
+        s.clock_out_at = s.clock_in_at + timedelta(hours=MAX_SHIFT_HOURS)
+        existing_note = (s.notes or "").strip()
+        s.notes = f"{existing_note} (ditutup otomatis)".strip() if existing_note else "ditutup otomatis"
+    db.session.commit()
+    return len(stale)
+
 
 @store_bp.get("/shift")
 @store_bp.get("/shift/current")
@@ -330,6 +362,8 @@ def get_current_shift():
     user = resolve_store_staff_user()
     if not user:
         return jsonify({"status": "success", "data": None})
+
+    _auto_close_stale_shifts(user.id)
 
     active_shift = OASStaffShift.query.filter_by(
         staff_id=user.id,
@@ -351,24 +385,23 @@ def get_current_shift():
 @store_bp.post("/shift/check-in")
 @store_bp.post("/shift/clock-in")
 def shift_clock_in():
-    """Staf melakukan check-in shift masuk dan memilih mode kerja (Offline Showroom vs Online CS)."""
+    """Staf melakukan check-in shift masuk di cabang showroom (selalu offline_store)."""
     user = resolve_store_staff_user()
     data = request.get_json(silent=True) or {}
-    shift_mode = data.get("shift_mode") or "offline_store"
+    shift_mode = "offline_store"
     branch_id = data.get("branch_id")
     notes = (data.get("notes") or "").strip()
 
-    # Jika online_cs, branch_id harus None
-    if shift_mode == "online_cs":
-        branch_id = None
-    elif shift_mode == "offline_store" and not branch_id:
-        # Default ke showroom Senayan City jika tidak dipilih
+    if not branch_id:
         default_branch = TPSStoreBranch.query.filter_by(branch_type="flagship").first()
         branch_id = default_branch.id if default_branch else 2
 
-    # Selesaikan shift aktif sebelumnya jika ada
-    existing_shifts = OASStaffShift.query.filter_by(staff_id=user.id, status="active").all()
     now_utc = datetime.utcnow()
+    # Tutup shift aktif yang lewat 14 jam dengan catatan "ditutup otomatis"
+    _auto_close_stale_shifts(user.id, now_utc)
+
+    # Selesaikan shift aktif lainnya jika masih ada
+    existing_shifts = OASStaffShift.query.filter_by(staff_id=user.id, status="active").all()
     for s in existing_shifts:
         s.status = "completed"
         s.clock_out_at = now_utc
@@ -379,59 +412,17 @@ def shift_clock_in():
         branch_id=int(branch_id) if branch_id else None,
         clock_in_at=now_utc,
         status="active",
-        notes=notes or ("Check-in Offline Showroom" if shift_mode == "offline_store" else "Check-in Online CS Specialist"),
+        notes=notes or "Check-in Showroom",
     )
     db.session.add(new_shift)
     db.session.commit()
 
-    mode_label = f"Showroom {new_shift.branch.name if new_shift.branch else 'Cabang'}" if shift_mode == "offline_store" else "Online CS Specialist"
+    branch_label = new_shift.branch.name if new_shift.branch else "Cabang"
     return jsonify({
         "status": "success",
-        "message": f"Berhasil Absen Masuk! Mode aktif: {mode_label}",
+        "message": f"Berhasil check-in di {branch_label}",
         "data": new_shift.to_dict(),
     }), 201
-
-
-@store_bp.post("/shift/switch-mode")
-def shift_switch_mode():
-    """Staf berganti mode kerja aktif secara instan."""
-    user = resolve_store_staff_user()
-    data = request.get_json(silent=True) or {}
-    shift_mode = data.get("shift_mode") or "offline_store"
-    branch_id = data.get("branch_id")
-
-    if shift_mode == "online_cs":
-        branch_id = None
-    elif shift_mode == "offline_store" and not branch_id:
-        default_branch = TPSStoreBranch.query.filter_by(branch_type="flagship").first()
-        branch_id = default_branch.id if default_branch else 2
-
-    active_shift = OASStaffShift.query.filter_by(
-        staff_id=user.id,
-        status="active"
-    ).order_by(OASStaffShift.clock_in_at.desc()).first()
-
-    now_utc = datetime.utcnow()
-    if active_shift:
-        active_shift.shift_mode = shift_mode
-        active_shift.branch_id = int(branch_id) if branch_id else None
-        active_shift.updated_at = now_utc
-    else:
-        active_shift = OASStaffShift(
-            staff_id=user.id,
-            shift_mode=shift_mode,
-            branch_id=int(branch_id) if branch_id else None,
-            clock_in_at=now_utc,
-            status="active",
-        )
-        db.session.add(active_shift)
-
-    db.session.commit()
-    return jsonify({
-        "status": "success",
-        "message": f"Mode kerja berhasil dialihkan ke {active_shift.shift_mode}",
-        "data": active_shift.to_dict(),
-    })
 
 
 @store_bp.post("/shift/check-out")
@@ -444,12 +435,17 @@ def shift_clock_out():
     now = datetime.utcnow()
     for s in active_shifts:
         s.status = "completed"
-        s.clock_out_at = now
+        if (now - s.clock_in_at) > timedelta(hours=MAX_SHIFT_HOURS):
+            s.clock_out_at = s.clock_in_at + timedelta(hours=MAX_SHIFT_HOURS)
+            existing_note = (s.notes or "").strip()
+            s.notes = f"{existing_note} (ditutup otomatis)".strip() if existing_note else "ditutup otomatis"
+        else:
+            s.clock_out_at = now
 
     db.session.commit()
     return jsonify({
         "status": "success",
-        "message": "Absen keluar berhasil dicatat. Terima kasih atas dedikasi Anda!"
+        "message": "Check-out berhasil dicatat."
     })
 
 

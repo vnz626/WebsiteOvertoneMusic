@@ -201,7 +201,6 @@ export default function Home() {
   useEffect(() => {
     api
       .get("/products")
-      .catch(() => api.get("/events"))
       .then((res) => setProducts(res?.data?.data || []))
       .catch(() => setProducts([]))
       .finally(() => setLoading(false));

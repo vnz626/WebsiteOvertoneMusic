@@ -120,7 +120,7 @@ export default function MisProductAnalytics() {
     setLoading(true);
     Promise.all([
       misEventPerformanceDetail(productId),
-      import("../../api").then((m) => m.default.get(`/products/${productId}/variants`).catch(() => m.default.get(`/events/${productId}/tiers`)))
+      import("../../api").then((m) => m.default.get(`/products/${productId}/variants`))
     ])
       .then(([r, tierRes]) => {
         setPerf(r.data.data);

@@ -31,8 +31,8 @@ const EXPLORE = [
   { label: "Katalog Cinema Gear & Lensa", to: "/products" },
   { label: "Direktori Offline Store Resmi", to: "/offline-stores" },
   { label: "Lacak Status Pesanan & Resi", to: "/track" },
-  { label: "Pesanan Saya & Pickup Pass", to: "/tickets" },
-  { label: "Wishlist Cinema Gear", to: "/saved-events" },
+  { label: "Pesanan Saya & Pickup Pass", to: "/orders" },
+  { label: "Wishlist Produk", to: "/wishlist" },
   { label: "Pusat Panduan Teknis (KMS)", to: "/help" },
   { label: "Portal Ruang Kerja Staf (OAS)", to: "/internal/portal" },
 ];

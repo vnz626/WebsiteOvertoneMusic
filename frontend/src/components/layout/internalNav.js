@@ -15,18 +15,16 @@ import {
   Layers,
   FileCheck,
   Wallet,
-  Sparkles,
   User,
   Users,
   BarChart3,
   CalendarCheck,
-  Headphones,
+  MessageSquare,
   ShieldAlert,
   Bell,
   BookOpen,
   Building2,
   TrendingUp,
-  Tag,
   Cpu,
   Gauge,
   GitBranch,
@@ -46,14 +44,13 @@ export const SUBSYSTEMS = [
 
 const ALL_INTERNAL = ["super_admin", "manager", "finance", "warehouse_staff", "store_staff", "executive"];
 
-// Satu entri per menu. `roles` = role yang melihat menu; `shift` = mode shift staf toko (opsional);
-// `exact` = hanya aktif bila path sama persis; `external` = membuka halaman publik.
+// Satu entri per menu. `roles` = role yang melihat menu; `exact` = hanya aktif bila path sama persis.
 export const NAV_ITEMS = [
   // TPS
-  { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard, subsystem: "TPS", roles: ["store_staff"], shift: ["offline_store"] },
-  { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store, subsystem: "TPS", roles: ["store_staff"], shift: ["offline_store"] },
+  { to: "/store/pos", label: "Kasir POS Offline Store", icon: CreditCard, subsystem: "TPS", roles: ["store_staff"] },
+  { to: "/store/pickups", label: "Serah-Terima Click & Collect", icon: Store, subsystem: "TPS", roles: ["store_staff"] },
   { to: "/store/stock-lookup", label: "Cek Stok Lintas Cabang & Gudang", icon: Search, subsystem: "TPS", roles: ["store_staff"] },
-  { to: "/store/returns", label: "Verifikasi Klaim Retur", icon: RotateCcw, subsystem: "TPS", roles: ["store_staff"], shift: ["online_cs"] },
+  { to: "/store/returns", label: "Verifikasi Klaim Retur", icon: RotateCcw, subsystem: "TPS", roles: ["store_staff"] },
   { to: "/warehouse/inventory", label: "Kartu Stok & Inventaris", icon: Boxes, subsystem: "TPS", roles: ["warehouse_staff"] },
   { to: "/warehouse/transfers", label: "Transfer Stok ke Offline Store", icon: Truck, subsystem: "TPS", roles: ["warehouse_staff"] },
   { to: "/warehouse/returns", label: "Penerimaan Fisik Retur", icon: RotateCcw, subsystem: "TPS", roles: ["warehouse_staff"] },
@@ -66,14 +63,12 @@ export const NAV_ITEMS = [
   { to: "/finance/po", label: "Pembayaran PO Supplier", icon: Wallet, subsystem: "TPS", roles: ["finance"] },
   { to: "/finance/refunds", label: "Pencairan Dana Retur", icon: RotateCcw, subsystem: "TPS", roles: ["finance"] },
   { to: "/finance/transactions", label: "Buku Besar Transaksi", icon: CreditCard, subsystem: "TPS", roles: ["finance"] },
-  { to: "/rig-builder", label: "Rig Builder", icon: Sparkles, subsystem: "TPS", roles: ["manager", "store_staff"], external: true },
   { to: "/admin/users?tab=customers", label: "Direktori Pelanggan", icon: User, subsystem: "TPS", roles: ["super_admin"] },
 
   // OAS
-  { to: "/admin/dashboard", label: "Ringkasan Sistem", icon: BarChart3, subsystem: "OAS", roles: ["super_admin"] },
   { to: "/admin/users", label: "Manajemen Staf & Hak Akses", icon: Users, subsystem: "OAS", roles: ["super_admin"] },
   { to: "/manager/shifts", label: "Rekap Shift & Absensi Staf", icon: CalendarCheck, subsystem: "OAS", roles: ["super_admin", "manager"] },
-  { to: "/store/support", label: "Konsol Live Chat & Helpdesk", icon: Headphones, subsystem: "OAS", roles: ["store_staff"], shift: ["online_cs"] },
+  { to: "/store/tickets", label: "Tiket Bantuan", icon: MessageSquare, subsystem: "OAS", roles: ["store_staff", "manager"] },
   { to: "/admin/audit-logs", label: "Audit Log & Keamanan", icon: ShieldAlert, subsystem: "OAS", roles: ["super_admin"] },
   { to: "/internal/notifications", label: "Pusat Notifikasi", icon: Bell, subsystem: "OAS", roles: ALL_INTERNAL },
 
@@ -89,15 +84,12 @@ export const NAV_ITEMS = [
   // MIS
   { to: "/admin/mis", label: "Dashboard MIS", icon: TrendingUp, subsystem: "MIS", roles: ["manager"] },
   { to: "/finance/dashboard", label: "Laporan Laba Rugi", icon: BarChart3, subsystem: "MIS", roles: ["finance"] },
-  { to: "/manager/clearance", label: "Simulator Clearance Deadstock", icon: Tag, subsystem: "MIS", roles: ["manager"] },
-  { to: "/finance/clearance", label: "Simulator Clearance Deadstock", icon: Tag, subsystem: "MIS", roles: ["finance"] },
 
   // DSS
   { to: "/manager/dss", label: "Smart Restock DSS (AHP-TOPSIS)", icon: Cpu, subsystem: "DSS", roles: ["manager"] },
-  { to: "/warehouse/dss", label: "Smart Restock DSS (AHP-TOPSIS)", icon: Cpu, subsystem: "DSS", roles: ["warehouse_staff"] },
 
   // ES
-  { to: "/admin/kms?tab=es_rules", label: "Basis Aturan Pakar", icon: Cpu, subsystem: "ES", roles: ["super_admin"] },
+  { to: "/admin/es-rules", label: "Basis Aturan Pakar", icon: Cpu, subsystem: "ES", roles: ["super_admin"] },
 
   // EIS
   { to: "/executive", label: "Ringkasan Eksekutif", icon: Gauge, subsystem: "EIS", roles: ["executive", "super_admin"], exact: true },
@@ -112,12 +104,10 @@ export function normalizeRole(role) {
   return ROLE_ALIASES[role] || role || "super_admin";
 }
 
-/** Menu untuk role (dan mode shift staf toko), dikelompokkan sesuai urutan SUBSYSTEMS. Grup kosong dibuang. */
-export function getMenuForRole(role, shiftMode) {
+/** Menu untuk role, dikelompokkan sesuai urutan SUBSYSTEMS. Grup kosong dibuang. */
+export function getMenuForRole(role) {
   const r = normalizeRole(role);
-  const visible = NAV_ITEMS.filter(
-    (item) => item.roles.includes(r) && (!item.shift || !shiftMode || item.shift.includes(shiftMode))
-  );
+  const visible = NAV_ITEMS.filter((item) => item.roles.includes(r));
   return SUBSYSTEMS.map((s) => ({ ...s, items: visible.filter((i) => i.subsystem === s.code) })).filter(
     (g) => g.items.length > 0
   );
@@ -145,24 +135,14 @@ export function isItemActive(item, pathname, search = "") {
 
 export function getNavItemForPath(pathname, search = "") {
   const matches = NAV_ITEMS.filter((i) => isItemActive(i, pathname, search));
-  // pilih yang paling spesifik (path terpanjang)
   return matches.sort((a, b) => b.to.length - a.to.length)[0] || null;
 }
 
 // Halaman internal yang tidak punya entri menu -> subsistemnya.
 const EXTRA_PATHS = [
-  { prefix: "/store/catalog", code: "TPS" },
-  { prefix: "/store/helpdesk", code: "OAS" },
-  { prefix: "/store/live-chat", code: "OAS" },
-  { prefix: "/dashboard/warehouse", code: "TPS" },
-  { prefix: "/warehouse", code: "TPS", exact: true },
-  { prefix: "/store", code: "TPS", exact: true },
-  { prefix: "/admin/products", code: "TPS" },
-  { prefix: "/admin/events", code: "TPS" },
   { prefix: "/manager/mis", code: "MIS" },
   { prefix: "/finance/laporan", code: "MIS" },
   { prefix: "/finance/pnl", code: "MIS" },
-  { prefix: "/manager/commission", code: "OAS" },
 ];
 
 /** Subsistem untuk breadcrumb header; null bila halaman tidak dikenal. */

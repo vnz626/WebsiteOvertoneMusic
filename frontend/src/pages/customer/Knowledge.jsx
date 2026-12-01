@@ -1,7 +1,25 @@
 import { useEffect, useState } from "react";
-import { Search, BookOpen, MessageCircleQuestion, ChevronRight, HelpCircle } from "lucide-react";
+import {
+  Search,
+  BookOpen,
+  MessageCircleQuestion,
+  ChevronRight,
+  MessageCircle,
+  Send,
+  CheckCircle2,
+  MapPin,
+} from "lucide-react";
+import toast from "react-hot-toast";
 import api from "../../api";
-import Button from "../../components/ui/Button";
+import { errorMessage } from "../../utils/format";
+
+const BRANCH_WHATSAPP = [
+  { name: "Showroom Senayan City", city: "Jakarta Pusat", phone: "6281119002821" },
+  { name: "Showroom PIK Avenue", city: "Jakarta Utara", phone: "6281119002822" },
+  { name: "Showroom Dago", city: "Bandung", phone: "6281119002823" },
+  { name: "Showroom Tunjungan Plaza 6", city: "Surabaya", phone: "6281119002824" },
+  { name: "Showroom Seminyak", city: "Bali", phone: "6281119002825" },
+];
 
 export default function Knowledge() {
   const [articles, setArticles] = useState([]);
@@ -9,12 +27,57 @@ export default function Knowledge() {
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
 
+  const [ticketForm, setTicketForm] = useState({
+    name: "",
+    contact: "",
+    invoice_code: "",
+    subject: "",
+    message: "",
+  });
+  const [sendingTicket, setSendingTicket] = useState(false);
+  const [submittedTicketNumber, setSubmittedTicketNumber] = useState(null);
+
   useEffect(() => {
     Promise.all([
       api.get("/kms/articles").then((r) => setArticles(r.data.data || [])).catch(() => setArticles([])),
       api.get("/kms/faqs").then((r) => setFaqs(r.data.data || [])).catch(() => setFaqs([])),
     ]).finally(() => setLoading(false));
+
+    if (window.location.hash === "#bantuan") {
+      setTimeout(() => {
+        document.getElementById("bantuan")?.scrollIntoView({ behavior: "smooth" });
+      }, 150);
+    }
   }, []);
+
+  async function handleSubmitTicket(e) {
+    e.preventDefault();
+    if (!ticketForm.name.trim() || !ticketForm.contact.trim()) {
+      toast.error("Nama dan kontak (email/WhatsApp) wajib diisi.");
+      return;
+    }
+    if (ticketForm.message.trim().length < 10) {
+      toast.error("Pesan minimal 10 karakter.");
+      return;
+    }
+    setSendingTicket(true);
+    try {
+      const res = await api.post("/kms/support", {
+        name: ticketForm.name.trim(),
+        contact: ticketForm.contact.trim(),
+        invoice_code: ticketForm.invoice_code.trim() || undefined,
+        subject: ticketForm.subject.trim() || undefined,
+        message: ticketForm.message.trim(),
+      });
+      setSubmittedTicketNumber(res.data?.ticket_number || `#${res.data?.id}`);
+      setTicketForm({ name: "", contact: "", invoice_code: "", subject: "", message: "" });
+      toast.success("Tiket bantuan berhasil dikirim.");
+    } catch (err) {
+      toast.error(errorMessage(err, "Gagal mengirim tiket bantuan"));
+    } finally {
+      setSendingTicket(false);
+    }
+  }
 
   const search = (e) => {
     if (e) e.preventDefault();
@@ -146,6 +209,166 @@ export default function Knowledge() {
           </div>
 
         </div>
+
+        {/* Bagian Bantuan: WhatsApp per Cabang + Form Tiket Bantuan */}
+        <section id="bantuan" className="mt-12 fp-glass-card !p-6 sm:!p-8">
+          <div className="border-b border-[#0F1B2D]/10 pb-4 mb-6">
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#0F1B2D]">
+              Masih butuh bantuan?
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-[#3A4A63]">
+              Hubungi langsung showroom terdekat lewat WhatsApp atau kirim tiket bantuan agar staf toko menindaklanjuti kendala Anda.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Tombol WhatsApp per Cabang */}
+            <div className="lg:col-span-5 space-y-3">
+              <h3 className="font-display text-sm font-bold text-[#0F1B2D]">
+                WhatsApp Showroom Resmi
+              </h3>
+              <div className="space-y-2.5">
+                {BRANCH_WHATSAPP.map((br) => (
+                  <a
+                    key={br.phone}
+                    href={`https://wa.me/${br.phone}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/75 px-4 py-3 text-xs hover:border-emerald-500/40 hover:bg-white transition-all shadow-xs"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <MapPin size={15} className="text-[#E8622C] shrink-0" aria-hidden="true" />
+                      <div>
+                        <p className="font-bold text-[#0F1B2D]">{br.name}</p>
+                        <p className="text-[11px] text-[#3A4A63]">{br.city}</p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-700 shrink-0">
+                      <MessageCircle size={12} aria-hidden="true" />
+                      Chat WA
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            {/* Form Kirim Tiket Bantuan */}
+            <div className="lg:col-span-7">
+              <h3 className="font-display text-sm font-bold text-[#0F1B2D] mb-3">
+                Kirim Tiket Bantuan
+              </h3>
+
+              {submittedTicketNumber ? (
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-50/80 p-6 space-y-3">
+                  <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm">
+                    <CheckCircle2 size={18} aria-hidden="true" />
+                    <span>Tiket Bantuan Terkirim</span>
+                  </div>
+                  <p className="text-xs text-emerald-900">
+                    Nomor tiket Anda:{" "}
+                    <span className="font-mono font-bold">{submittedTicketNumber}</span>.
+                    Tim staf toko kami akan menghubungi Anda melalui kontak yang dicantumkan.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSubmittedTicketNumber(null)}
+                    className="fp-btn-glass-secondary !py-1.5 !px-4 !text-xs"
+                  >
+                    Kirim Tiket Lain
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitTicket} className="space-y-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="help-name" className="block font-bold text-[#0F1B2D] mb-1">
+                        Nama Lengkap *
+                      </label>
+                      <input
+                        id="help-name"
+                        type="text"
+                        required
+                        value={ticketForm.name}
+                        onChange={(e) => setTicketForm({ ...ticketForm, name: e.target.value })}
+                        placeholder="Nama Anda"
+                        className="w-full rounded-xl border border-white/80 bg-white/85 px-3.5 py-2.5 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="help-contact" className="block font-bold text-[#0F1B2D] mb-1">
+                        Email atau WhatsApp *
+                      </label>
+                      <input
+                        id="help-contact"
+                        type="text"
+                        required
+                        value={ticketForm.contact}
+                        onChange={(e) => setTicketForm({ ...ticketForm, contact: e.target.value })}
+                        placeholder="email@contoh.com / 0812..."
+                        className="w-full rounded-xl border border-white/80 bg-white/85 px-3.5 py-2.5 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="help-invoice" className="block font-bold text-[#0F1B2D] mb-1">
+                        Nomor Invoice (Opsional)
+                      </label>
+                      <input
+                        id="help-invoice"
+                        type="text"
+                        value={ticketForm.invoice_code}
+                        onChange={(e) => setTicketForm({ ...ticketForm, invoice_code: e.target.value })}
+                        placeholder="Contoh: SWL-202604-..."
+                        className="w-full rounded-xl border border-white/80 bg-white/85 px-3.5 py-2.5 text-xs text-[#0F1B2D] font-mono focus:border-[#E8622C] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="help-subject" className="block font-bold text-[#0F1B2D] mb-1">
+                        Subjek (Opsional)
+                      </label>
+                      <input
+                        id="help-subject"
+                        type="text"
+                        value={ticketForm.subject}
+                        onChange={(e) => setTicketForm({ ...ticketForm, subject: e.target.value })}
+                        placeholder="Topik pertanyaan atau kendala"
+                        className="w-full rounded-xl border border-white/80 bg-white/85 px-3.5 py-2.5 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="help-message" className="block font-bold text-[#0F1B2D] mb-1">
+                      Pesan *
+                    </label>
+                    <textarea
+                      id="help-message"
+                      rows={4}
+                      required
+                      minLength={10}
+                      maxLength={2000}
+                      value={ticketForm.message}
+                      onChange={(e) => setTicketForm({ ...ticketForm, message: e.target.value })}
+                      placeholder="Jelaskan pertanyaan atau kendala Anda (minimal 10 karakter)..."
+                      className="w-full rounded-xl border border-white/80 bg-white/85 px-3.5 py-2.5 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={sendingTicket}
+                    className="fp-btn-glass-primary !py-2.5 !px-5 !text-xs"
+                  >
+                    <Send size={13} aria-hidden="true" />
+                    <span>{sendingTicket ? "Mengirim..." : "Kirim Tiket Bantuan"}</span>
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </section>
 
       </div>
     </div>

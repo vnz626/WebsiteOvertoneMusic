@@ -36,13 +36,13 @@ def create_app():
 
     from .api.admin import admin_bp
     from .api.auth import auth_bp
-    from .api.products import products_bp, events_bp
+    from .api.products import products_bp
     from .api.finance import finance_bp
     from .api.notifications import notifications_bp
     from .api.orders import orders_bp
     from .api.uploads import uploads_bp
     from .api.kms import kms_bp
-    from .api.saved_tiers import bp as saved_tiers_bp
+    from .api.wishlist import wishlist_bp
     from .api.po import po_bp
     from .api.warehouse import warehouse_bp
     from .api.store import store_bp
@@ -55,22 +55,17 @@ def create_app():
     from .api.dss import dss_bp
     # Clearance Promo & Deadstock Simulator blueprint
     from .api.clearance import clearance_bp
-    # Support & Concierge blueprint
-    from .api.support import support_bp
     # Returns & RMA blueprint (Fitur 1.5)
     from .api.returns import returns_bp
     # Manager blueprint (Katalog, Vendor, Bundles & Shifts)
     from .api.manager import manager_bp
     # ES blueprint (Subsistem ke-6: Expert System / Sistem Pakar)
     from .api.es import es_bp
-    # Rig Builder (fitur katalog TPS, bukan ES)
-    from .api.rig_builder import rig_bp
     # EIS (Subsistem ke-7: Executive Information System)
     from .api.eis import eis_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(products_bp, url_prefix="/api/products")
-    app.register_blueprint(events_bp, url_prefix="/api/events")
     app.register_blueprint(orders_bp, url_prefix="/api/orders")
     app.register_blueprint(returns_bp, url_prefix="/api/returns")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
@@ -79,12 +74,11 @@ def create_app():
     app.register_blueprint(notifications_bp, url_prefix="/api/notifications")
     app.register_blueprint(uploads_bp, url_prefix="/api/uploads")
     app.register_blueprint(kms_bp, url_prefix="/api/kms")
-    app.register_blueprint(saved_tiers_bp, url_prefix="/api")
+    app.register_blueprint(wishlist_bp, url_prefix="/api/wishlist")
     app.register_blueprint(po_bp, url_prefix="/api/po")
     app.register_blueprint(warehouse_bp, url_prefix="/api/warehouse")
     app.register_blueprint(store_bp, url_prefix="/api/store")
     app.register_blueprint(clearance_bp, url_prefix="/api/clearance")
-    app.register_blueprint(support_bp, url_prefix="/api/support")
     # MIS module – prefix /api/mis
     app.register_blueprint(mis_dashboard_bp, url_prefix="/api/mis/dashboard")
     app.register_blueprint(mis_revenue_bp,   url_prefix="/api/mis/revenue")
@@ -94,8 +88,6 @@ def create_app():
     app.register_blueprint(dss_bp, url_prefix="/api/dss")
     # ES module (Subsistem ke-6: Expert System) – prefix /api/es
     app.register_blueprint(es_bp, url_prefix="/api/es")
-    # Rig Builder – prefix /api/rig
-    app.register_blueprint(rig_bp, url_prefix="/api/rig")
     # EIS – prefix /api/eis (role executive & super_admin)
     app.register_blueprint(eis_bp, url_prefix="/api/eis")
 

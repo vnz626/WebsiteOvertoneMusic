@@ -42,6 +42,13 @@ export default function ManagerCatalog() {
   const [search, setSearch] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("");
   const [selectedCat, setSelectedCat] = useState("");
+  const [selectedAging, setSelectedAging] = useState("");
+
+  const [clearanceModalOpen, setClearanceModalOpen] = useState(false);
+  const [clearanceTarget, setClearanceTarget] = useState(null); // { product, variant }
+  const [clearanceDiscount, setClearanceDiscount] = useState(15);
+  const [clearanceNote, setClearanceNote] = useState("Promo Clearance Gudang");
+  const [savingClearance, setSavingClearance] = useState(false);
 
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -112,6 +119,12 @@ export default function ManagerCatalog() {
               safety_stock: Number(v.safety_stock || 2),
               margin_percent: marginPct,
               is_active: v.is_active !== false,
+              aging_days: Number(v.aging_days || 0),
+              aging_bucket: v.aging_bucket || "fresh",
+              is_clearance_active: Boolean(v.is_clearance_active),
+              discount_percent: Number(v.discount_percent || 0),
+              clearance_price: v.clearance_price != null ? Number(v.clearance_price) : null,
+              clearance_note: v.clearance_note || "",
             };
           });
 
@@ -180,8 +193,53 @@ export default function ManagerCatalog() {
       !selectedCat ||
       String(item.category) === String(selectedCat) ||
       String(item.category_id) === String(selectedCat);
-    return matchSearch && matchBrand && matchCat;
+    const matchAging =
+      !selectedAging ||
+      (item.variants || []).some((v) => v.aging_bucket === selectedAging);
+    return matchSearch && matchBrand && matchCat && matchAging;
   });
+
+  function handleOpenClearance(product, variant) {
+    setClearanceTarget({ product, variant });
+    setClearanceDiscount(variant.is_clearance_active && variant.discount_percent > 0 ? Math.round(variant.discount_percent) : 15);
+    setClearanceNote(variant.clearance_note || "Promo Clearance Gudang");
+    setClearanceModalOpen(true);
+  }
+
+  async function handleApplyClearance(e) {
+    e.preventDefault();
+    if (!clearanceTarget) return;
+    setSavingClearance(true);
+    try {
+      const res = await api.post("/clearance/apply", {
+        variant_id: clearanceTarget.variant.id,
+        discount_percent: Number(clearanceDiscount),
+        clearance_note: clearanceNote.trim() || "Promo Clearance Gudang",
+      });
+      toast.success(res.data?.message || "Harga clearance diterapkan");
+      setClearanceModalOpen(false);
+      loadCatalogData();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Gagal menerapkan harga clearance");
+    } finally {
+      setSavingClearance(false);
+    }
+  }
+
+  async function handleRevokeClearance() {
+    if (!clearanceTarget) return;
+    setSavingClearance(true);
+    try {
+      const res = await api.post(`/clearance/revoke/${clearanceTarget.variant.id}`);
+      toast.success(res.data?.message || "Harga clearance dibatalkan");
+      setClearanceModalOpen(false);
+      loadCatalogData();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Gagal membatalkan clearance");
+    } finally {
+      setSavingClearance(false);
+    }
+  }
 
   const totalModels = items.length;
   const totalVariants = items.reduce((acc, p) => acc + (p.variants?.length || 0), 0);
@@ -518,6 +576,17 @@ export default function ManagerCatalog() {
               </option>
             ))}
           </select>
+
+          <select
+            value={selectedAging}
+            onChange={(e) => setSelectedAging(e.target.value)}
+            aria-label="Filter Umur Stok"
+            className="rounded-sm border border-line bg-canvas px-3 py-2 text-xs font-medium text-ink focus:border-ink focus:outline-none"
+          >
+            <option value="">Semua Umur Stok</option>
+            <option value="slow">Slow-moving (61–90 hari)</option>
+            <option value="deadstock">Deadstock (&gt;90 hari)</option>
+          </select>
         </div>
       </div>
 
@@ -619,13 +688,22 @@ export default function ManagerCatalog() {
                       <th className="px-4 py-2.5 text-right">Harga Jual Ritel</th>
                       <th className="px-4 py-2.5 text-center">Gross Margin</th>
                       <th className="px-4 py-2.5 text-center">Stok Gudang</th>
+                      <th className="px-4 py-2.5 text-center">Umur Stok</th>
                       <th className="px-4 py-2.5 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line bg-surface tabular-nums">
-                    {(item.variants || []).map((v) => {
+                    {(item.variants || [])
+                      .filter((v) => !selectedAging || v.aging_bucket === selectedAging)
+                      .map((v) => {
                       const isLowMargin = v.margin_percent < 15;
                       const isLowStock = v.stock <= v.safety_stock;
+                      const bucketMeta = {
+                        fresh: { label: "Fresh", variant: "success" },
+                        moderate: { label: "Moderate", variant: "neutral" },
+                        slow: { label: "Slow-moving", variant: "warning" },
+                        deadstock: { label: "Deadstock", variant: "danger" },
+                      }[v.aging_bucket] || { label: v.aging_bucket, variant: "neutral" };
                       return (
                         <tr key={v.id} className="hover:bg-surface-muted/50">
                           <td className="px-4 py-2.5 font-mono font-bold text-ink">
@@ -643,7 +721,16 @@ export default function ManagerCatalog() {
                             {formatRupiah(v.cost_price)}
                           </td>
                           <td className="px-4 py-2.5 text-right font-mono font-bold text-ink">
-                            {formatRupiah(v.price)}
+                            {v.is_clearance_active && v.clearance_price ? (
+                              <div>
+                                <div className="text-accent">{formatRupiah(v.clearance_price)}</div>
+                                <div className="text-[10px] font-normal text-ink-muted line-through">
+                                  {formatRupiah(v.price)} (-{v.discount_percent}%)
+                                </div>
+                              </div>
+                            ) : (
+                              formatRupiah(v.price)
+                            )}
                           </td>
                           <td className="px-4 py-2.5 text-center">
                             <Badge variant={isLowMargin ? "warning" : "success"}>
@@ -655,15 +742,30 @@ export default function ManagerCatalog() {
                               {v.stock} unit
                             </Badge>
                           </td>
+                          <td className="px-4 py-2.5 text-center">
+                            <Badge variant={bucketMeta.variant}>
+                              {bucketMeta.label} ({v.aging_days}h)
+                            </Badge>
+                          </td>
                           <td className="px-4 py-2.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditVariant(item, v)}
-                              className="inline-flex items-center gap-1 rounded-xs border border-line px-2 py-1 text-[11px] font-semibold text-ink-secondary hover:border-line-strong hover:text-ink"
-                            >
-                              <Edit size={11} aria-hidden="true" />
-                              Atur Harga / SKU
-                            </button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenClearance(item, v)}
+                                className="inline-flex items-center gap-1 rounded-xs border border-accent/40 px-2 py-1 text-[11px] font-semibold text-accent hover:bg-accent/10"
+                              >
+                                <Tag size={11} aria-hidden="true" />
+                                Atur harga clearance
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditVariant(item, v)}
+                                className="inline-flex items-center gap-1 rounded-xs border border-line px-2 py-1 text-[11px] font-semibold text-ink-secondary hover:border-line-strong hover:text-ink"
+                              >
+                                <Edit size={11} aria-hidden="true" />
+                                Atur Harga / SKU
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1049,6 +1151,135 @@ export default function ManagerCatalog() {
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* MODAL ATUR HARGA CLEARANCE (GUARDRAIL HPP) */}
+      <Modal
+        open={clearanceModalOpen && Boolean(clearanceTarget)}
+        onClose={() => setClearanceModalOpen(false)}
+        title="Atur Harga Clearance"
+        subtitle={clearanceTarget ? `${clearanceTarget.product.name} (${clearanceTarget.variant.sku})` : ""}
+        size="md"
+      >
+        {clearanceTarget && (() => {
+          const v = clearanceTarget.variant;
+          const normalPrice = Number(v.price || 0);
+          const cogs = Number(v.cost_price || 0);
+          const promoPrice = Math.round(normalPrice * (1 - Number(clearanceDiscount || 0) / 100));
+          const marginPerUnit = promoPrice - cogs;
+          const marginPct = promoPrice > 0 ? (marginPerUnit / promoPrice) * 100 : 0;
+          const belowCogs = cogs > 0 && promoPrice < cogs;
+          const lowMarginWarn = !belowCogs && marginPct <= 5;
+          return (
+            <form onSubmit={handleApplyClearance} className="space-y-4 text-xs tabular-nums">
+              <div className="grid grid-cols-2 gap-3 rounded-sm border border-line bg-surface-muted p-3.5">
+                <div>
+                  <span className="text-ink-muted block">Harga Normal</span>
+                  <span className="font-mono text-sm font-bold text-ink">{formatRupiah(normalPrice)}</span>
+                </div>
+                <div>
+                  <span className="text-ink-muted block">HPP (COGS)</span>
+                  <span className="font-mono text-sm font-bold text-ink">{formatRupiah(cogs)}</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="clearance-discount-range" className="font-bold text-ink">
+                    Persentase Diskon
+                  </label>
+                  <span className="font-mono font-bold text-accent">{clearanceDiscount}%</span>
+                </div>
+                <input
+                  id="clearance-discount-range"
+                  type="range"
+                  min="1"
+                  max="80"
+                  step="1"
+                  value={clearanceDiscount}
+                  onChange={(e) => setClearanceDiscount(Number(e.target.value))}
+                  className="w-full accent-[var(--color-accent)]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 rounded-sm border border-line bg-surface p-3.5">
+                <div>
+                  <span className="text-ink-muted block">Harga Promo</span>
+                  <span className={`font-mono text-base font-bold ${belowCogs ? "text-status-danger" : "text-accent"}`}>
+                    {formatRupiah(promoPrice)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-ink-muted block">Margin per Unit</span>
+                  <span className={`font-mono text-sm font-bold ${belowCogs ? "text-status-danger" : lowMarginWarn ? "text-status-warning" : "text-status-success"}`}>
+                    {formatRupiah(marginPerUnit)} ({marginPct.toFixed(1)}%)
+                  </span>
+                </div>
+              </div>
+
+              {belowCogs && (
+                <div className="rounded-sm border border-status-danger-border bg-status-danger-bg p-3 text-status-danger-text font-semibold flex items-center gap-2">
+                  <AlertTriangle size={15} className="shrink-0" aria-hidden="true" />
+                  <span>Harga promo di bawah HPP ({formatRupiah(cogs)}). Kurangi persentase diskon.</span>
+                </div>
+              )}
+              {lowMarginWarn && (
+                <div className="rounded-sm border border-status-warning/40 bg-status-warning/10 p-3 text-status-warning font-semibold flex items-center gap-2">
+                  <AlertTriangle size={15} className="shrink-0" aria-hidden="true" />
+                  <span>Peringatan: margin di bawah batas aman 5% (mendekati impas).</span>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="clearance-note-input" className="block font-bold text-ink mb-1">
+                  Catatan Promo (Opsional)
+                </label>
+                <input
+                  id="clearance-note-input"
+                  type="text"
+                  value={clearanceNote}
+                  onChange={(e) => setClearanceNote(e.target.value)}
+                  className="ot-input text-xs"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                {v.is_clearance_active ? (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    disabled={savingClearance}
+                    onClick={handleRevokeClearance}
+                  >
+                    Batalkan Clearance
+                  </Button>
+                ) : (
+                  <div />
+                )}
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setClearanceModalOpen(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    disabled={belowCogs || savingClearance}
+                    loading={savingClearance}
+                  >
+                    Terapkan Clearance
+                  </Button>
+                </div>
+              </div>
+            </form>
+          );
+        })()}
       </Modal>
     </div>
   );

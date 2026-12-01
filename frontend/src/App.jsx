@@ -18,38 +18,31 @@ import Knowledge from "./pages/customer/Knowledge";
 import Wishlist from "./pages/customer/Wishlist";
 import Showrooms from "./pages/customer/Showrooms";
 import CustomerReturns from "./pages/customer/CustomerReturns";
-import RigBuilder from "./pages/customer/RigBuilder";
 import GearTroubleshooter from "./pages/customer/GearTroubleshooter";
 
 // Warehouse Pages
-import WarehouseDashboard from "./pages/warehouse/WarehouseDashboard";
 import WarehouseInventory from "./pages/warehouse/Inventory";
 import WarehousePO from "./pages/warehouse/PurchaseOrders";
 import WarehouseDelivery from "./pages/warehouse/DeliveryOrders";
 import WarehouseLogs from "./pages/warehouse/InventoryLogs";
 import WarehouseReturns from "./pages/warehouse/WarehouseReturns";
+import WarehouseTransfers from "./pages/warehouse/WarehouseTransfers";
 
-// Manager Pages
+// Manager & MIS Pages
 import ManagerPoApproval from "./pages/manager/PoApproval";
 import ManagerCatalog from "./pages/manager/ManagerCatalog";
 import ManagerSuppliers from "./pages/manager/ManagerSuppliers";
 import ManagerBundles from "./pages/manager/ManagerBundles";
-import ManagerShifts from "./pages/manager/ManagerShifts";
 import StaffShiftRecap from "./pages/manager/StaffShiftRecap";
 import MISDashboard from "./pages/MIS/Dashboard";
 import ProductAnalytics from "./pages/MIS/ProductAnalytics";
 
 // Store Staff & POS Pages
-import StoreDashboard from "./pages/store/StoreDashboard";
-import StoreCatalog from "./pages/store/StoreCatalog";
 import StoreClickAndCollect from "./pages/store/ClickAndCollect";
-import StoreSupport from "./pages/store/SupportHelpdesk";
 import StoreReturns from "./pages/store/StoreReturns";
 import ShowroomPOS from "./pages/store/ShowroomPOS";
 import StoreStockLookup from "./pages/store/StoreStockLookup";
-
-// Warehouse Transfers
-import WarehouseTransfers from "./pages/warehouse/WarehouseTransfers";
+import StoreTickets from "./pages/store/StoreTickets";
 
 // DSS Subsystem (Decision Support System)
 import SmartRestockDSS from "./pages/dss/SmartRestockDSS";
@@ -60,17 +53,14 @@ import FinancePoPayments from "./pages/finance/FinancePoPayments";
 import FinanceRefunds from "./pages/finance/FinanceRefunds";
 import FinanceTransactions from "./pages/finance/FinanceTransactions";
 
-// Clearance Simulator Page (New: MIS x Finance x TPS)
-import DeadstockClearanceSimulator from "./pages/clearance/DeadstockClearanceSimulator";
-
 // Super Admin Pages
-import AdminDashboard from "./pages/admin/Dashboard";
-import ProductApproval from "./pages/admin/ProductApproval";
 import AdminKmsManager from "./pages/admin/KmsManager";
+import EsRuleManager from "./pages/admin/EsRuleManager";
 import UserManagement from "./pages/admin/UserManagement";
 import AuditLogs from "./pages/admin/AuditLogs";
 import InternalSopPortal from "./pages/internal/InternalSopPortal";
-import FloatingConciergeWidget from "./components/support/FloatingConciergeWidget";
+
+// Executive Information System (EIS)
 import ExecutiveOverview from "./pages/executive/ExecutiveOverview";
 import ExecutiveDrilldown from "./pages/executive/ExecutiveDrilldown";
 import ExecutiveAlerts from "./pages/executive/ExecutiveAlerts";
@@ -104,20 +94,13 @@ export default function App() {
       )}
       <main id="main-content" className="flex-1">
         <Routes>
-          {/* Publik Retail Musik Overtone */}
+          {/* Publik */}
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<Catalog />} />
-          <Route path="/catalog" element={<Catalog />} />
-          <Route path="/events" element={<Catalog />} />
           <Route path="/products/:id" element={<ProductDetail />} />
-          <Route path="/events/:id" element={<ProductDetail />} />
           <Route path="/offline-stores" element={<Showrooms />} />
-          <Route path="/offline-store" element={<Showrooms />} />
           <Route path="/showrooms" element={<Navigate to="/offline-stores" replace />} />
           <Route path="/showroom" element={<Navigate to="/offline-stores" replace />} />
-          <Route path="/rig-builder" element={<RigBuilder />} />
-          <Route path="/rig-advisor" element={<Navigate to="/rig-builder" replace />} />
-          <Route path="/advisor" element={<Navigate to="/rig-builder" replace />} />
           <Route path="/troubleshoot" element={<GearTroubleshooter />} />
           <Route path="/help" element={<Knowledge />} />
           <Route path="/track" element={<OrderTracking isGuest={true} />} />
@@ -137,20 +120,12 @@ export default function App() {
             }
           />
 
-          {/* Musisi / Customer */}
+          {/* Customer */}
           <Route
             path="/checkout"
             element={
               <ProtectedRoute roles={["user", "customer", "store_staff", "super_admin"]}>
                 <Checkout />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/tickets"
-            element={
-              <ProtectedRoute roles={["user", "customer", "store_staff", "super_admin"]}>
-                <MyOrders />
               </ProtectedRoute>
             }
           />
@@ -186,14 +161,6 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/saved-events"
-            element={
-              <ProtectedRoute roles={["user", "customer", "super_admin"]}>
-                <Wishlist />
-              </ProtectedRoute>
-            }
-          />
 
           {/* ======================================================== */}
           {/* INTERNAL DASHBOARDS (WRAPPED IN Clean InternalLayout)      */}
@@ -213,23 +180,9 @@ export default function App() {
               />
             ))}
 
-            {/* Role 4: Warehouse Staff (Gudang & Ekspedisi) */}
-            <Route
-              path="/warehouse"
-              element={
-                <ProtectedRoute roles={["warehouse_staff", "warehouse", "super_admin", "admin"]}>
-                  <WarehouseDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard/warehouse"
-              element={
-                <ProtectedRoute roles={["warehouse_staff", "warehouse", "super_admin", "admin"]}>
-                  <WarehouseDashboard />
-                </ProtectedRoute>
-              }
-            />
+            {/* Role 4: Warehouse Staff */}
+            <Route path="/warehouse" element={<Navigate to="/warehouse/inventory" replace />} />
+            <Route path="/dashboard/warehouse" element={<Navigate to="/warehouse/inventory" replace />} />
             <Route
               path="/warehouse/inventory"
               element={
@@ -251,14 +204,6 @@ export default function App() {
               element={
                 <ProtectedRoute roles={["warehouse_staff", "warehouse", "super_admin", "admin"]}>
                   <WarehouseDelivery />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/warehouse/dss"
-              element={
-                <ProtectedRoute roles={["warehouse_staff", "warehouse", "super_admin", "admin", "manager"]}>
-                  <SmartRestockDSS />
                 </ProtectedRoute>
               }
             />
@@ -287,15 +232,8 @@ export default function App() {
               }
             />
 
-            {/* Role 5: Store Staff (Showroom POS, Multi-Branch Stock Lookup, Pickups & Support) */}
-            <Route
-              path="/store"
-              element={
-                <ProtectedRoute roles={["store_staff", "super_admin", "promoter"]}>
-                  <StoreDashboard />
-                </ProtectedRoute>
-              }
-            />
+            {/* Role 5: Store Staff */}
+            <Route path="/store" element={<Navigate to="/store/pos" replace />} />
             <Route
               path="/store/pos"
               element={
@@ -320,14 +258,7 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/store/catalog"
-              element={
-                <ProtectedRoute roles={["store_staff", "super_admin", "promoter", "manager"]}>
-                  <StoreStockLookup />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/store/catalog" element={<Navigate to="/store/stock-lookup" replace />} />
             <Route
               path="/store/pickups"
               element={
@@ -337,31 +268,15 @@ export default function App() {
               }
             />
             <Route
-              path="/store/support"
+              path="/store/tickets"
               element={
-                <ProtectedRoute roles={["store_staff", "super_admin", "manager", "admin"]}>
-                  <StoreSupport />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/store/helpdesk"
-              element={
-                <ProtectedRoute roles={["store_staff", "super_admin", "manager", "admin"]}>
-                  <StoreSupport />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/store/live-chat"
-              element={
-                <ProtectedRoute roles={["store_staff", "super_admin", "manager", "admin"]}>
-                  <StoreSupport />
+                <ProtectedRoute roles={["store_staff", "manager", "super_admin"]}>
+                  <StoreTickets />
                 </ProtectedRoute>
               }
             />
 
-            {/* Role 2: Manager (Master Catalog, Suppliers, Starter Rig Bundles, Shift Monitoring, Approval PO, MIS Dashboard, DSS & Deadstock Simulator) */}
+            {/* Role 2: Manager */}
             <Route
               path="/manager/catalog"
               element={
@@ -411,14 +326,6 @@ export default function App() {
               }
             />
             <Route
-              path="/manager/clearance"
-              element={
-                <ProtectedRoute roles={["manager", "finance", "super_admin", "admin"]}>
-                  <DeadstockClearanceSimulator />
-                </ProtectedRoute>
-              }
-            />
-            <Route
               path="/admin/mis"
               element={
                 <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
@@ -426,22 +333,7 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/manager/mis"
-              element={
-                <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
-                  <MISDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/mis/events/:id"
-              element={
-                <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
-                  <ProductAnalytics />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/manager/mis" element={<Navigate to="/admin/mis" replace />} />
             <Route
               path="/admin/mis/products/:id"
               element={
@@ -451,7 +343,7 @@ export default function App() {
               }
             />
 
-            {/* Role 3: Finance Controller (Laporan P&L, Deadstock Simulator, PO Payments, Refunds, Audit) */}
+            {/* Role 3: Finance Controller */}
             <Route
               path="/finance/dashboard"
               element={
@@ -460,30 +352,8 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/finance/laporan"
-              element={
-                <ProtectedRoute roles={["finance", "super_admin", "manager"]}>
-                  <FinanceReports />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/finance/pnl"
-              element={
-                <ProtectedRoute roles={["finance", "super_admin", "manager"]}>
-                  <FinanceReports />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/finance/clearance"
-              element={
-                <ProtectedRoute roles={["finance", "manager", "super_admin", "admin"]}>
-                  <DeadstockClearanceSimulator />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/finance/laporan" element={<Navigate to="/finance/dashboard" replace />} />
+            <Route path="/finance/pnl" element={<Navigate to="/finance/dashboard" replace />} />
             <Route
               path="/finance/po"
               element={
@@ -510,14 +380,7 @@ export default function App() {
             />
 
             {/* Role 1: Super Admin */}
-            <Route
-              path="/admin/dashboard"
-              element={
-                <ProtectedRoute roles={["super_admin"]}>
-                  <AdminDashboard />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/admin/dashboard" element={<Navigate to="/admin/users" replace />} />
             <Route
               path="/admin/users"
               element={
@@ -527,26 +390,18 @@ export default function App() {
               }
             />
             <Route
-              path="/admin/products"
-              element={
-                <ProtectedRoute roles={["manager", "super_admin"]}>
-                  <ProductApproval />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/events"
-              element={
-                <ProtectedRoute roles={["manager", "super_admin"]}>
-                  <ProductApproval />
-                </ProtectedRoute>
-              }
-            />
-            <Route
               path="/admin/kms"
               element={
                 <ProtectedRoute roles={["super_admin", "admin", "manager"]}>
                   <AdminKmsManager />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/es-rules"
+              element={
+                <ProtectedRoute roles={["super_admin"]}>
+                  <EsRuleManager />
                 </ProtectedRoute>
               }
             />
@@ -601,7 +456,7 @@ export default function App() {
               }
             />
 
-            {/* Pusat Notifikasi Internal Staf (Bungkus di InternalLayout) */}
+            {/* Pusat Notifikasi Internal Staf */}
             <Route
               path="/internal/notifications"
               element={
@@ -618,14 +473,13 @@ export default function App() {
             element={
               <div className="p-16 text-center text-ink-secondary">
                 <h1 className="font-display text-2xl font-bold text-ink mb-2">404 — Halaman Tidak Ditemukan</h1>
-                <p className="text-sm">Halaman yang Anda tuju tidak tersedia di katalog Overtone Music Store.</p>
+                <p className="text-sm">Halaman yang Anda tuju tidak tersedia di Focalpoint.pro.</p>
               </div>
             }
           />
         </Routes>
       </main>
       {!isInternalRoute && <Footer />}
-      {!isInternalRoute && <FloatingConciergeWidget />}
     </div>
   );
 }

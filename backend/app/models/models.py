@@ -541,6 +541,26 @@ class TPSReturnRequest(db.Model):
     photos = db.relationship("TPSReturnRequestPhoto", backref="return_request", lazy="dynamic", cascade="all, delete-orphan")
 
     def to_dict(self):
+        warranty_months = 12
+        order_purchased_at = None
+        warranty_end = None
+        is_within_warranty = None
+        if self.order:
+            product = getattr(self.order, "product", None)
+            warranty_months = int(getattr(product, "warranty_months", None) or 12)
+            purchased = self.order.paid_at or self.order.created_at
+            if purchased:
+                order_purchased_at = purchased.isoformat()
+                m_idx = purchased.month - 1 + warranty_months
+                y = purchased.year + m_idx // 12
+                m = m_idx % 12 + 1
+                leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+                max_day = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+                end_dt = purchased.replace(year=y, month=m, day=min(purchased.day, max_day))
+                warranty_end = end_dt.isoformat()
+                claimed = self.created_at or datetime.utcnow()
+                is_within_warranty = claimed <= end_dt
+
         return {
             "id": self.id,
             "return_number": self.return_number,
@@ -566,6 +586,10 @@ class TPSReturnRequest(db.Model):
             "refund_amount": float(self.refund_amount) if self.refund_amount is not None else (float(self.order.total_price) if self.order else 0),
             "photos": [p.photo_url for p in self.photos.all()],
             "es_session_code": self.es_session_code,
+            "warranty_months": warranty_months,
+            "order_purchased_at": order_purchased_at,
+            "warranty_end": warranty_end,
+            "is_within_warranty": is_within_warranty,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

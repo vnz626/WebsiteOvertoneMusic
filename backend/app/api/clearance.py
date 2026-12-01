@@ -266,6 +266,20 @@ def apply_clearance():
     if not variants:
         return jsonify({"message": "Varian SKU tidak ditemukan"}), 404
 
+    for v in variants:
+        proposed_price = round(float(v.price or 0) * (1.0 - (discount_pct / 100.0)), 2)
+        cogs = float(v.cost_price or 0)
+        if cogs > 0 and proposed_price < cogs:
+            return jsonify({
+                "message": (
+                    f"Ditolak guardrail HPP: harga promo SKU {v.sku_code} "
+                    f"(Rp {proposed_price:,.0f}) di bawah HPP (Rp {cogs:,.0f})."
+                ),
+                "sku_code": v.sku_code,
+                "proposed_price": proposed_price,
+                "cost_price": cogs,
+            }), 400
+
     updated = []
     for v in variants:
         new_clearance_price = round(v.price * (1.0 - (discount_pct / 100.0)), 2)

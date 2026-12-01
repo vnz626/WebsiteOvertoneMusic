@@ -29,7 +29,7 @@ import { fileUrl, formatRupiah } from "../../utils/format";
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, role } = useAuth();
 
   const [instrument, setInstrument] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -55,7 +55,6 @@ export default function ProductDetail() {
     setNotifyRequested(false);
     api
       .get(`/products/${id}`)
-      .catch(() => api.get(`/events/${id}`))
       .then((res) => {
         const prod = res.data.data;
         setInstrument(prod);
@@ -76,7 +75,6 @@ export default function ProductDetail() {
         } else {
           api
             .get(`/products/${id}/variants`)
-            .catch(() => api.get(`/events/${id}/tiers`))
             .then((r) => {
               const list = r.data.data || [];
               setVariants(list);
@@ -99,16 +97,18 @@ export default function ProductDetail() {
   }, [id]);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && (role === "user" || role === "customer")) {
       api
-        .get("/users/saved-events")
+        .get("/wishlist")
         .then((r) => {
           const list = r.data.data || [];
           setSaved(list.some((it) => it.id === Number(id)));
         })
         .catch(() => {});
+    } else {
+      setSaved(false);
     }
-  }, [id, isAuthenticated]);
+  }, [id, isAuthenticated, role]);
 
   async function toggleSave() {
     if (!isAuthenticated) {
@@ -117,16 +117,16 @@ export default function ProductDetail() {
     }
     try {
       if (saved) {
-        await api.delete(`/users/saved-events/${id}`);
+        await api.delete(`/wishlist/${id}`);
         setSaved(false);
         toast.success("Dihapus dari Wishlist");
       } else {
-        await api.post("/users/saved-events", { event_id: id });
+        await api.post("/wishlist", { product_id: Number(id) });
         setSaved(true);
         toast.success("Disimpan ke Wishlist");
       }
-    } catch {
-      toast.error("Gagal memperbarui wishlist");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Gagal memperbarui wishlist");
     }
   }
 
@@ -400,25 +400,10 @@ export default function ProductDetail() {
               </div>
             </section>
 
-            {/* Rig Builder & Gear Troubleshooter */}
+            {/* Gear Troubleshooter */}
             <section className="fp-glass-card p-6 lg:p-7">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-white/80 bg-white/70 p-4">
-                  <div className="flex items-center gap-2 text-[#0F1B2D]">
-                    <Layers size={16} className="text-[#E8622C]" aria-hidden="true" />
-                    <h2 className="font-display font-bold text-sm">Rakit rig dengan gear ini</h2>
-                  </div>
-                  <p className="mt-1.5 text-xs text-[#3A4A63] leading-relaxed">
-                    Cek kecocokan mount lensa, coverage sensor, dan beban gimbal sebelum membeli.
-                  </p>
-                  <Link
-                    to="/rig-builder"
-                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#E8622C] hover:underline"
-                  >
-                    Buka Rig Builder
-                  </Link>
-                </div>
-                <div className="rounded-2xl border border-white/80 bg-white/70 p-4">
+              <div className="rounded-2xl border border-white/80 bg-white/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
                   <div className="flex items-center gap-2 text-[#0F1B2D]">
                     <Stethoscope size={16} className="text-[#E8622C]" aria-hidden="true" />
                     <h2 className="font-display font-bold text-sm">Ada masalah dengan gear ini?</h2>
@@ -426,13 +411,13 @@ export default function ProductDetail() {
                   <p className="mt-1.5 text-xs text-[#3A4A63] leading-relaxed">
                     Jawab beberapa pertanyaan dan sistem pakar akan menelusuri penyebab beserta langkah perbaikannya.
                   </p>
-                  <Link
-                    to="/troubleshoot"
-                    className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#E8622C] hover:underline"
-                  >
-                    Mulai Troubleshooter
-                  </Link>
                 </div>
+                <Link
+                  to="/troubleshoot"
+                  className="fp-btn-glass-secondary !py-2 !px-4 !text-xs shrink-0"
+                >
+                  Mulai Troubleshooter
+                </Link>
               </div>
             </section>
 

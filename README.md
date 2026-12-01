@@ -36,7 +36,7 @@ Sistem ini mengintegrasikan seluruh mata rantai operasional ritel kamera:
 5. **Simulasi Likuidasi Deadstock**: Analisis *aging inventory* berkawal batas margin aman (*Margin Guardrail*).
 6. **Notifikasi Terpadu (WhatsApp & In-App Bell)** dengan antrean *Outbox Asinkron* yang tahan gangguan koneksi.
 7. **Sistem Pendukung Keputusan Pengadaan (Smart Restock DSS)** berbasis algoritma ilmiah *Hybrid AHP-TOPSIS*.
-8. **Sistem Pakar (Expert System - ES)**: Gear Troubleshooter untuk pelanggan dan Diagnosa Kelayakan Garansi RMA untuk teknisi, berbasis *forward chaining* multi-tahap dan *Certainty Factor (CF)*.
+8. **Sistem Pakar (Expert System - ES)**: Gear Troubleshooter untuk pelanggan berbasis *forward chaining* multi-tahap dan *Certainty Factor (CF)*.
 9. **Executive Information System (EIS)**: scorecard KPI vs target, drill-down, dan peringatan dini untuk pimpinan, di database data mart terpisah.
 
 ---
@@ -50,9 +50,9 @@ Arsitektur basis data relasional dikelompokkan secara terstruktur ke dalam 7 sub
 | **TPS (Transaction Processing System)** | `tps__products`, `tps__product_variants`, `tps__bundles`, `tps__customers`, `tps__orders`, `tps__order_status_history`, `tps__store_branches`, `tps__purchase_orders`, `tps__inventory_logs`, `tps__branch_stocks`, `tps__stock_transfers`, `tps__return_requests`, `tps__wishlists` | Katalog hardware, varian SKU sensor/mount, checkout omnichannel, kasir Showroom POS, reservasi Click & Collect, pengiriman hardcase ber-asuransi (JNE Trucking), riwayat timeline pesanan, dan siklus klaim garansi retur (RMA). |
 | **OAS (Office Automation System)** | `oas__staff`, `oas__announcements`, `oas__notifications`, `oas__notification_outbox`, `oas__support_tickets`, `oas__support_messages`, `oas__system_settings`, `oas__audit_logs`, `oas__staff_shifts` | Manajemen staf & RBAC, drawer hamburger internal, antrean outbox pengiriman notifikasi WhatsApp & Email, live concierge chat handover, presensi shift staf toko, dan catatan audit trail append-only seluruh aksi sensitif. |
 | **KMS (Knowledge Management System)** | `kms__brands_suppliers`, `kms__categories`, `kms__articles`, `kms__article_feedback`, `kms__faqs`, `kms__sop_acknowledgements` | **Dual-Scope KMS**: Memisahkan panduan teknis publik (*Filmmaker Knowledge Base*) dengan *Standard Operating Procedures* rahasia internal staf (*SOP Divisi*), persistensi konfirmasi pemahaman, dan **Matriks Kepatuhan Staf (Compliance Matrix)**. |
-| **MIS (Management Information System)** | `mis__daily_metrics`, `mis__executive_reports`, `mis__product_performance`, `mis__sales_summary` | Analitik omset, perbandingan Harga Pokok Penjualan (HPP/COGS), margin laba kotor, serta modul **Deadstock Aging & Clearance Promo Simulator** berkawal batas margin aman (*Margin Guardrail*). |
+| **MIS (Management Information System)** | `mis__daily_metrics`, `mis__executive_reports`, `mis__product_performance`, `mis__sales_summary` | Analitik omset, perbandingan Harga Pokok Penjualan (HPP/COGS), dan margin laba kotor. |
 | **DSS (Decision Support System)** | `dss__criteria`, `dss__subcriteria_ranges`, `dss__ahp_matrices`, `dss__sessions`, `dss__topsis_results` | Sistem pendukung keputusan prioritas restock cinema hardware menggunakan algoritma **Hybrid AHP (Analytic Hierarchy Process)** untuk pembobotan 5 kriteria multi-dimensi dan **TOPSIS** untuk perangkingan preferensi varian dengan optimasi kuota pagu anggaran PO. |
-| **ES (Expert System / Sistem Pakar)** | `es__symptoms_facts`, `es__rules`, `es__conclusions`, `es__consultations` | Mesin inferensi forward chaining (multi-tahap, working memory, fakta antara) + Certainty Factor: Gear Troubleshooter untuk pelanggan dan Diagnosa Kelayakan Garansi RMA untuk teknisi. |
+| **ES (Expert System / Sistem Pakar)** | `es__symptoms_facts`, `es__rules`, `es__conclusions`, `es__consultations` | Mesin inferensi forward chaining (multi-tahap, working memory, fakta antara) + Certainty Factor: Gear Troubleshooter untuk pelanggan serta pengelolaan basis aturannya. |
 | **EIS (Executive Information System)** | database **`focalpoint_eis`**: `eis_dim_*` (date, branch, product, kpi), `eis_fact_*` (sales, inventory, returns, purchase), `eis_kpi_targets`, `eis_kpi_actuals`, `eis_alert_rules`, `eis_alerts`, `eis_etl_runs` | Informasi pimpinan: scorecard KPI vs target, drill-down bertingkat, dan peringatan dini (*exception reporting*) untuk Owner/Direktur. |
 
 ### 🗄️ Dua Database: OLTP + Data Mart EIS
@@ -97,19 +97,18 @@ Database utama `overtone_store` dipakai untuk transaksi harian (OLTP). EIS memak
   - *Click & Collect*: Mengambil pesanan di showroom resmi terdekat dengan verifikasi kode unik *Pickup Pass* dan fasilitas gratis uji di *Studio Camera Test Bay*.
   - *Pengiriman Ekspedisi*: Proteksi packing hardcase kayu anti-statis berasuransi dengan nomor resi kurir real-time.
 - **Cetak Dokumen Resmi E-Invoice PDF**: Dilengkapi kop surat resmi, stempel lunas, rincian nomor seri fisik (*Camera Body S/N & Lens S/N*), serta sertifikasi kelulusan *10-Point Sensor Calibration QC*.
-- **Portal Pelacakan Pesanan & Status Stepper (`/track`)**: Akses mandiri pelacakan status pesanan dengan visual stepper 5-tahap bernode bercahaya (dapat diakses tamu tanpa login via Invoice + Email / WhatsApp).
-- **Rig Builder (`/rig-builder`)**: Fitur katalog untuk merakit kamera, lensa, gimbal, lighting, audio, dan monitor sesuai anggaran, lalu memeriksa kecocokan mount, coverage sensor, dan beban gimbal. Berbasis heuristik spesifikasi katalog (bukan sistem pakar).
-- **Portal Klaim Retur & Garansi RMA Mandiri (`/returns`)**: Pelanggan dapat mengajukan klaim garansi hardware sinema (*sensor defect, optical issue, electronic failure, gimbal drift*) disertai unggah foto bukti kerusakan.
-- **Wishlist Cinema Gear (`/wishlist`)**: Menyimpan gear impian dan memantau ketersediaan stok fisik per cabang secara real-time.
-- **Direktori 5 Showroom Resmi (`/offline-stores`)**: Informasi 5 cabang showroom (Jakarta, Tangerang, Bandung, Surabaya, Bali) dengan jam operasional, navigasi Google Maps, dan tautan direct WhatsApp.
-- **Floating Concierge & Live Support Widget**: Konsultasi langsung spesifikasi peralatan dan status pesanan instan di seluruh halaman melalui widget live concierge.
+- **Portal Pelacakan Pesanan & Status Stepper (`/track`)**: Akses mandiri pelacakan status pesanan dengan visual stepper 5-tahap (dapat diakses tamu tanpa login via Invoice + Email / WhatsApp).
+- **Portal Klaim Retur & Garansi RMA Mandiri (`/returns`)**: Pelanggan dapat mengajukan klaim garansi produk (*sensor defect, optical issue, electronic failure, gimbal drift*) disertai unggah foto bukti kerusakan.
+- **Wishlist (`/wishlist`)**: Menyimpan produk pilihan dan menghapusnya dari daftar simpanan.
+- **Direktori 5 Showroom Resmi (`/offline-stores`)**: Informasi 5 cabang showroom (Jakarta, Tangerang, Bandung, Surabaya, Bali) dengan jam operasional, navigasi Google Maps, dan tautan WhatsApp.
+- **Bantuan & Tiket Pelanggan (`/help#bantuan`)**: Artikel bantuan publik, tombol WhatsApp per cabang showroom, dan form kirim tiket bantuan ke tim toko.
 - **1-Click Quick Demo Login**: Tombol akses cepat di halaman login untuk menguji berbagai peran (Super Admin, Manager, Finance, Warehouse, Store Staff, Customer) tanpa mengetik manual.
 
 ### 2. Showroom POS & Konsol Toko (`/store/*`)
-- **Showroom POS Kasir (`/store/pos`)**: Kasir kasir cepat untuk pelanggan walk-in maupun member terdaftar, mendukung pembayaran Tunai (dengan hitung kembalian otomatis) atau QRIS, cetak struk resmi, dan auto-deduct inventaris toko.
-- **Live Concierge Chat (`/store/support`)**: Konsol chat langsung staf toko untuk menerima handover pertanyaan teknis dari widget filmmaker di katalog.
+- **Showroom POS Kasir (`/store/pos`)**: Kasir cepat untuk pelanggan walk-in maupun member terdaftar, mendukung pembayaran Tunai atau QRIS, cetak struk resmi, dan auto-deduct inventaris toko.
+- **Tiket Bantuan (`/store/tickets`)**: Daftar tiket bantuan dari halaman `/help`, lengkap dengan catatan internal dan pembaruan status (`open → in_progress → resolved`).
 - **Pemeriksaan & Serah Terima Click & Collect (`/store/pickups`)**: Validasi *Pickup Pass* saat pelanggan tiba di showroom.
-- **Presensi Shift Kerja (`/store/attendance`)**: Gate pencatatan shift staf toko (pagi/siang) dan log aktivitas test bay.
+- **Presensi Check-in/Check-out Staf Toko**: Banner check-in non-blocking berdasarkan cabang showroom serta auto clock-out setelah 14 jam.
 
 ### 3. Dual-Scope KMS & Matriks Kepatuhan Staf
 - **Isolasi Penuh Dokumen**: Endpoint publik `GET /api/kms/articles` terisolasi ketat dari dokumen SOP internal pegawai.
@@ -117,14 +116,9 @@ Database utama `overtone_store` dipakai untuk transaksi harian (OLTP). EIS memak
 - **Audit Pemahaman Database (`kms__sop_acknowledgements`)**: Staf menandai dokumen sebagai dipahami. Kenaikan versi SOP otomatis mereset status baca dan mewajibkan baca ulang (*Outdated SOP alert*).
 - **Panel Matriks Kepatuhan Staf (`/admin/kms?tab=compliance`)**: Memantau persentase kepatuhan membaca tiap personel staf dan tingkat kepatuhan per dokumen instruksi kerja.
 
-### 4. Deadstock Aging & Clearance Promo Simulator (MIS × Finance × TPS)
-- **Aging Bucket Klasifikasi**: 🟢 *Fresh (<30 hari)*, 🟡 *Moderate (31-60 hari)*, 🟠 *Slow-Moving (61-90 hari)*, dan 🔴 *Deadstock (>90 hari)*.
-- **Metrik Modal Beku**: Evaluasi modal beku berdasarkan HPP, biaya simpan kelembapan *dry cabinet* (1.5%/bulan), dan proyeksi pemulihan kas (*Cash Recovery*).
-- **Margin Guardrail Anti-Rugi**:
-  - 🟢 `SAFE_PROFIT`: Di atas margin kotor aman.
-  - 🟡 `BREAK_EVEN`: Tepat pada batas modal (margin ≤ 5%).
-  - 🔴 `BELOW_COGS_DANGER`: Peringatan sistem bahwa harga simulasi di bawah harga modal pengadaan.
-- **Eksekusi 1-Klik ke Katalog Publik**: Menerapkan diskon clearance berharga coret ke etalase atau memulihkan harga normal.
+### 4. Pengaturan Harga Clearance (TPS — Master Katalog) & Pemantauan Deadstock (EIS)
+- **Umur Stok di Master Katalog (`/manager/catalog`)**: Klasifikasi bucket (*Fresh*, *Moderate*, *Slow-moving*, *Deadstock*), filter umur stok, serta modal **Atur Harga Clearance** (slider diskon, perhitungan margin per unit, guardrail menolak harga di bawah HPP, dan batal clearance).
+- **Pemantauan Deadstock di EIS**: Nilai dan rasio deadstock (`DEADSTOCK_VALUE`) dipantau pada Executive Information System (`/executive`).
 
 ### 5. Modul Gudang & Rantai Pasok (`/warehouse/*`)
 - **Kartu Stok & Manajemen Nomor Seri**: Pelacakan nomor seri sensor (*Body S/N*) dan lensa (*Lens S/N*) di `tps__inventory_logs`.
@@ -143,25 +137,19 @@ Database utama `overtone_store` dipakai untuk transaksi harian (OLTP). EIS memak
 - **Perangkingan Preferensi TOPSIS**: Perhitungan solusi ideal positif ($A^+$) dan negatif ($A^-$), jarak Euclidean ($D^+$ & $D^-$), serta koefisien kedekatan ($V_i$).
 - **Optimasi Kuota Pagu Anggaran**: Menyaring rekomendasi produk dalam batas anggaran (*Within Budget* vs *Budget Exceeded*) dan tombol konversi otomatis menjadi Purchase Order resmi.
 
-### 7. Sistem Pakar: Gear Troubleshooter & Diagnosa Kelayakan Garansi (Expert System - ES)
+### 7. Sistem Pakar: Gear Troubleshooter (Expert System - ES)
 - **Inference engine forward chaining sungguhan** (`backend/app/services/es_engine.py`): working memory berisi fakta beserta CF; siklus *match → fire → tambah ke WM* diulang sampai fixpoint, setiap rule menyala sekali, dan rule berprioritas lebih tinggi dievaluasi lebih dulu (resolusi konflik).
-- **Tiga lapis fakta**: `G_*`/`O_*`/`A_*` (gejala pelanggan, observasi teknisi, data administratif) → `H_*` (hipotesis antara yang memicu rule lain) → `D_*` (diagnosis akhir dengan solusi di `es__conclusions`).
+- **Tiga lapis fakta**: `G_*` (gejala pelanggan) → `H_*` (hipotesis antara yang memicu rule lain) → `D_*` (diagnosis akhir dengan solusi di `es__conclusions`).
 - **Certainty Factor (MYCIN)**: premis AND = `min(CF)`, premis OR = `max(CF)`, `CF_hasil = CF_premis × CF_rule`. Dua rule yang menyimpulkan fakta yang **sama** digabung dengan $CF_{lama} + CF_{baru} \cdot (1 - CF_{lama})$; CF antar-kesimpulan berbeda tidak pernah digabung. Fakta aktif jika CF ≥ 0.2. Jika tidak ada diagnosis terbentuk, sistem mengembalikan `INCONCLUSIVE` tanpa angka keyakinan karangan.
 - **Explanation facility**: setiap penembakan rule dicatat sebagai jejak penalaran (premis, CF premis × CF rule, kesimpulan) dan ditampilkan sebagai "Bagaimana sistem menyimpulkan ini?".
-- **Gear Troubleshooter pelanggan (`/troubleshoot`)**: pilih keluhan utama → pertanyaan lanjutan adaptif (maks. 8) dijawab dengan skala keyakinan *Pasti / Hampir pasti / Kemungkinan besar / Mungkin / Tidak* → diagnosis terurut CF dengan langkah solusi, artikel KMS publik, dan tombol aksi (*Masalah teratasi?*, servis di showroom, atau **Ajukan Klaim Garansi** yang melampirkan kode sesi ke `/returns`). Basis pengetahuan awal: 46 gejala, 31 rule, 23 diagnosis, 8 artikel KMS.
-- **Diagnosa Kelayakan Garansi RMA (`/store/returns` & `/warehouse/returns`)**: teknisi mengisi observasi netral (tanpa vonis di label) dengan skala keyakinan; masa garansi dan kecocokan nomor seri diisi otomatis dari data order & log serial TPS. 15 rule menghasilkan vonis *Setujui / Tolak / Servis berbayar / Inspeksi manual*. Hasil Troubleshooter pelanggan ikut ditampilkan, dan vonis hanya diterapkan ke klaim setelah teknisi mengonfirmasi.
-- **Manajemen basis aturan (`/admin/kms?tab=es_rules`)**: super admin menambah rule (premis boleh berupa fakta `H_*` hasil rule lain), mengatur CF (0 < CF ≤ 1) dan prioritas, serta mengaktifkan/menonaktifkan rule. Premis divalidasi terhadap katalog fakta.
-- **Keamanan**: endpoint aturan hanya untuk super admin, diagnosa RMA hanya untuk staf toko/gudang/super admin, analitik untuk super admin & manager; Troubleshooter publik.
+- **Gear Troubleshooter pelanggan (`/troubleshoot`)**: pilih keluhan utama → pertanyaan lanjutan adaptif (maks. 8) dijawab dengan skala keyakinan *Pasti / Hampir pasti / Kemungkinan besar / Mungkin / Tidak* → diagnosis terurut CF dengan langkah solusi, artikel KMS publik, dan tombol aksi (*Masalah teratasi?*, servis di showroom, atau **Ajukan Klaim Garansi** yang melampirkan kode sesi ke `/returns`). Ringkasan hasil Troubleshooter tampil read-only di verifikasi retur toko (`/store/returns`).
+- **Manajemen basis aturan (`/admin/es-rules`)**: super admin menambah rule (premis boleh berupa fakta `H_*` hasil rule lain), mengatur CF (0 < CF ≤ 1) dan prioritas, serta mengaktifkan/menonaktifkan rule. Premis divalidasi terhadap katalog fakta.
+- **Keamanan**: endpoint aturan hanya untuk super admin, analitik untuk super admin & manager; Troubleshooter publik.
 
 ```
 Contoh rantai inferensi (Troubleshooter)
 G_MATI_SAAT_REKAM (1.00) & G_BODY_PANAS (0.80) ──TS-01 (0.80)──▶ H_THERMAL (0.64)
 H_THERMAL (0.64) & G_REKAM_4K_HFR (1.00)       ──TS-02 (0.85)──▶ D_OVERHEAT_SETTING (0.54)
-
-Contoh rantai inferensi (RMA)
-O_LDI_BERUBAH (0.80) ──RMA-03──▶ H_KONTAK_CAIRAN (0.72) ──RMA-10──▶ H_KELALAIAN (0.68) ──RMA-13──▶ D_RMA_REJECT (0.65)
-O_GARIS_PIXEL_LURUS  ──RMA-01──▶ H_CACAT_SENSOR ──RMA-11──▶ H_CACAT_PRODUKSI ─┬─ + A_MASA_GARANSI_AKTIF + A_SERIAL_COCOK_INVOICE ──RMA-12──▶ D_RMA_APPROVE
-                                                                              └─ + H_KELALAIAN ──RMA-15 (prioritas 20)──▶ D_RMA_MANUAL
 ```
 
 ### 8. Pusat Notifikasi Terpadu & Outbox Multi-Channel (WhatsApp + Email)
@@ -185,13 +173,13 @@ Database seeder master (`backend/init_overtone_db.py`) telah menyediakan akun de
 
 | Peran (Role) | Email / Username Login | Password | Akses Halaman Utama |
 |:---|:---|:---|:---|
-| **Super Administrator** | `admin@overtone.id` (atau `admin`) | `password123` | `/admin/dashboard`, `/admin/users`, `/admin/kms`, `/admin/audit-logs` |
-| **General Manager** | `manager@overtone.id` (atau `manager`) | `password123` | `/admin/mis`, `/manager/dss`, `/manager/clearance`, `/manager/bundles`, `/manager/catalog`, `/manager/po` |
-| **Finance Controller** | `finance@overtone.id` (atau `finance`) | `password123` | `/finance/dashboard`, `/finance/clearance`, `/finance/po`, `/finance/refunds`, `/finance/transactions` |
-| **Warehouse Lead** | `warehouse@overtone.id` (atau `warehouse`) | `password123` | `/warehouse/inventory`, `/warehouse/dss`, `/warehouse/po`, `/warehouse/orders`, `/warehouse/returns` |
-| **Store Showroom Staff** | `store@overtone.id` (atau `store`) | `password123` | `/store/pos`, `/store/support`, `/store/returns`, `/store/pickups`, `/store/attendance` |
+| **Super Administrator** | `admin@overtone.id` (atau `admin`) | `password123` | `/admin/users`, `/admin/kms`, `/admin/es-rules`, `/admin/audit-logs` |
+| **General Manager** | `manager@overtone.id` (atau `manager`) | `password123` | `/admin/mis`, `/manager/dss`, `/manager/bundles`, `/manager/catalog`, `/manager/po` |
+| **Finance Controller** | `finance@overtone.id` (atau `finance`) | `password123` | `/finance/dashboard`, `/finance/po`, `/finance/refunds`, `/finance/transactions` |
+| **Warehouse Lead** | `warehouse@overtone.id` (atau `warehouse`) | `password123` | `/warehouse/inventory`, `/warehouse/po`, `/warehouse/orders`, `/warehouse/returns` |
+| **Store Showroom Staff** | `store@overtone.id` (atau `store`) | `password123` | `/store/pos`, `/store/tickets`, `/store/returns`, `/store/pickups` |
 | **Owner / Executive (EIS)** | `owner@overtone.id` (atau `owner`) | `password123` | `/executive`, `/executive/drilldown`, `/executive/alerts`, `/executive/targets` |
-| **Filmmaker / Customer** | `customer@overtone.id` (atau `customer`) | `password123` | `/`, `/catalog`, `/products/:id`, `/checkout`, `/orders`, `/track` |
+| **Filmmaker / Customer** | `customer@overtone.id` (atau `customer`) | `password123` | `/`, `/products`, `/products/:id`, `/checkout`, `/orders`, `/wishlist`, `/track` |
 | **Tamu (Guest Track)** | *(Tanpa Login)* | *(Tanpa Login)* | `/track` (Pelacakan pesanan publik via Invoice + Email / No. WhatsApp) |
 
 > [!NOTE]
@@ -293,20 +281,17 @@ Ticksy V4/
 │   │   ├── components/
 │   │   │   ├── hero/                  # Hero, HeroContent, HeroNavbar, hero.css
 │   │   │   ├── home/                  # BrandTicker infinite marquee, Editorial
-│   │   │   ├── kms/                   # QuickSopWidget divisi staf
-│   │   │   ├── es/                    # EsRmaDiagnosticModal, EsShared (skala CF & jejak penalaran)
+│   │   │   ├── es/                    # EsShared (skala CF & jejak penalaran)
 │   │   │   ├── layout/                # Footer, InternalLayout (Off-Canvas Drawer)
-│   │   │   ├── support/               # FloatingConciergeWidget (Live Support & KMS Auto-Responder)
 │   │   │   └── ui/                    # Badge, Card, Button, Modal, ConfirmDialog, Toast
 │   │   ├── pages/
-│   │   │   ├── admin/                 # AuditLogs, UserManagement, ProductApproval, KmsManager
-│   │   │   ├── clearance/             # DeadstockClearanceSimulator
-│   │   │   ├── customer/              # Home, Catalog, ProductDetail, Checkout, MyOrders, Showrooms, CustomerReturns, GearTroubleshooter, RigBuilder
+│   │   │   ├── admin/                 # AuditLogs, UserManagement, KmsManager, EsRuleManager
+│   │   │   ├── customer/              # Home, Catalog, ProductDetail, Checkout, MyOrders, Showrooms, CustomerReturns, GearTroubleshooter
 │   │   │   ├── dss/                   # SmartRestockDSS: Hybrid AHP-TOPSIS
 │   │   │   ├── finance/               # FinanceReports (P&L PDF), FinancePoPayments, FinanceRefunds, FinanceTransactions
 │   │   │   ├── internal/              # InternalSopPortal (SOP reader & acknowledge)
 │   │   │   ├── manager/               # ManagerBundles, ManagerCatalog, ManagerSuppliers, PoApproval, MISDashboard
-│   │   │   ├── store/                 # ShowroomPOS, SupportHelpdesk, StoreReturns, ClickAndCollect, StaffAttendanceGate
+│   │   │   ├── store/                 # ShowroomPOS, StoreTickets, StoreReturns, ClickAndCollect, StaffAttendanceGate
 │   │   │   └── warehouse/             # Inventory (S/N tracking), PurchaseOrders, DeliveryOrders, WarehouseReturns, Transfers
 │   │   ├── utils/
 │   │   │   ├── printInvoice.js        # Generator Cetak PDF E-Invoice Resmi Pelanggan (S/N & Sensor QC)

@@ -4,7 +4,9 @@ Dual-Scope Knowledge Management System:
 1. Customer Knowledge Base: Panduan publik filmmaker, FAQ, dan tips cinema gear (audience_type='customer').
 2. Internal Staff SOP: Dokumen SOP operasional khusus divisi internal OAS (audience_type='internal').
 """
+import time
 import uuid
+from collections import defaultdict
 from datetime import datetime
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import verify_jwt_in_request
@@ -679,19 +681,61 @@ def announcements(id=None):
     return jsonify({"data": [{"title": a.title, "content": a.content} for a in rows]})
 
 
+_SUPPORT_RATE_WINDOW_SEC = 600
+_SUPPORT_RATE_LIMIT = 5
+_support_ip_hits = defaultdict(list)
+
+
 @kms_bp.post("/support")
 def create_support():
-    user = current_user()
-    data = request.json or {}
-    subject = data.get("subject") or "Pertanyaan Produk"
-    desc = data.get("description") or data.get("message") or ""
+    """Buat tiket bantuan pelanggan dari halaman Bantuan (publik/login) dengan validasi & rate limit."""
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "unknown").split(",")[0].strip()
+    now_ts = time.time()
+    recent = [ts for ts in _support_ip_hits[ip] if now_ts - ts < _SUPPORT_RATE_WINDOW_SEC]
+    if len(recent) >= _SUPPORT_RATE_LIMIT:
+        _support_ip_hits[ip] = recent
+        return jsonify({"message": "Terlalu banyak permintaan. Coba lagi beberapa menit lagi."}), 429
+
+    try:
+        verify_jwt_in_request(optional=True)
+        user = current_user()
+    except Exception:
+        user = None
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or (user.name if user else "") or "").strip()
+    contact = (
+        data.get("contact")
+        or (getattr(user, "email", None) or getattr(user, "phone", None) if user else "")
+        or ""
+    ).strip()
+    invoice_code = (data.get("invoice_code") or "").strip()
+    subject = (data.get("subject") or "Pertanyaan Pelanggan").strip()[:190]
+    raw_msg = (data.get("message") or data.get("description") or "").strip()
+
+    if not name:
+        return jsonify({"message": "Nama wajib diisi"}), 400
+    if not contact:
+        return jsonify({"message": "Email atau nomor WhatsApp wajib diisi"}), 400
+    if len(raw_msg) < 10:
+        return jsonify({"message": "Pesan minimal 10 karakter"}), 400
+    if len(raw_msg) > 2000:
+        return jsonify({"message": "Pesan maksimal 2000 karakter"}), 400
+
+    _support_ip_hits[ip] = recent + [now_ts]
+
+    header_lines = [f"Nama: {name}", f"Kontak: {contact}"]
+    if invoice_code:
+        header_lines.append(f"Invoice: {invoice_code}")
+    stored_message = "\n".join(header_lines) + "\n\n" + raw_msg
 
     ticket_num = f"TICK-{datetime.utcnow().strftime('%Y%m%d%H%M')}-{uuid.uuid4().hex[:4].upper()}"
     t = OASSupportTicket(
         ticket_number=ticket_num,
         customer_id=user.id if isinstance(user, TPSCustomer) else None,
         subject=subject,
-        category=data.get("category") or "product_inquiry",
+        category=(data.get("category") or "general")[:50],
+        status="open",
     )
     db.session.add(t)
     db.session.flush()
@@ -701,9 +745,13 @@ def create_support():
             ticket_id=t.id,
             sender_type="customer",
             sender_id=user.id if user else 0,
-            sender_name=user.name if user else "Pelanggan",
-            message=desc,
+            sender_name=name[:100],
+            message=stored_message,
         )
     )
     db.session.commit()
-    return jsonify({"message": "Tiket bantuan dibuat", "id": t.id}), 201
+    return jsonify({
+        "message": "Tiket bantuan berhasil dikirim",
+        "id": t.id,
+        "ticket_number": t.ticket_number,
+    }), 201

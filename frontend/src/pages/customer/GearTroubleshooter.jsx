@@ -99,7 +99,7 @@ function DiagnosisCard({ d, rank, sessionCode }) {
             <p className="text-xs font-semibold text-[#3A4A63]">
               {feedback === "yes"
                 ? "Senang masalahnya teratasi."
-                : "Coba diagnosis lain di bawah, atau hubungi Live Concierge."}
+                : "Coba diagnosis lain di bawah, atau hubungi staf di halaman Bantuan."}
             </p>
           ) : (
             <>
@@ -111,11 +111,11 @@ function DiagnosisCard({ d, rank, sessionCode }) {
                 type="button"
                 onClick={() => {
                   setFeedback("no");
-                  window.dispatchEvent(new Event("open-concierge"));
+                  navigate("/help#bantuan");
                 }}
                 className="fp-btn-glass-secondary !py-1.5 !px-3.5 !text-xs"
               >
-                Belum
+                Hubungi staf
               </button>
             </>
           ))}
@@ -327,13 +327,12 @@ export default function GearTroubleshooter() {
                   Jawaban Anda belum memenuhi aturan mana pun dengan keyakinan yang cukup. Spesialis kami bisa membantu
                   menelusuri lebih lanjut.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new Event("open-concierge"))}
-                  className="fp-btn-glass-primary !py-2.5 !text-xs"
+                <Link
+                  to="/help#bantuan"
+                  className="fp-btn-glass-primary !py-2.5 !text-xs inline-flex"
                 >
-                  <MessageCircle size={14} aria-hidden="true" /> Hubungi Live Concierge
-                </button>
+                  <MessageCircle size={14} aria-hidden="true" /> Hubungi staf
+                </Link>
               </section>
             ) : (
               <div className="space-y-4">

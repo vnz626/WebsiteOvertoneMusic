@@ -9,7 +9,6 @@ from ..security import INSTRUMENT_CATEGORIES, INDONESIAN_CITIES
 from ..serializers import product_to_dict, brand_to_dict, branch_to_dict, variant_to_dict
 
 products_bp = Blueprint("products", __name__)
-events_bp = Blueprint("events", __name__)
 
 
 def _meta_handler():
@@ -155,16 +154,3 @@ products_bp.get("/<int:product_id>/variants")(_product_variants_handler)
 products_bp.get("/<int:product_id>/tiers")(_product_variants_handler)
 products_bp.get("/<int:product_id>/reviews")(_product_reviews_handler)
 products_bp.post("/<int:product_id>/reviews")(_create_review_handler)
-
-# Route bindings for events_bp (Backward compatibility)
-events_bp.get("/meta")(_meta_handler)
-events_bp.get("/brands")(_brands_handler)
-events_bp.get("/venues")(_branches_handler)
-events_bp.get("/branches")(_branches_handler)
-events_bp.get("")(_list_products_handler)
-events_bp.get("/")(_list_products_handler)
-events_bp.get("/<int:product_id>")(_detail_product_handler)
-events_bp.get("/<int:product_id>/variants")(_product_variants_handler)
-events_bp.get("/<int:product_id>/tiers")(_product_variants_handler)
-events_bp.get("/<int:product_id>/reviews")(_product_reviews_handler)
-events_bp.post("/<int:product_id>/reviews")(_create_review_handler)

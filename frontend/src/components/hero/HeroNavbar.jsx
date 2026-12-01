@@ -18,7 +18,6 @@ const NAV_ITEMS = [
   { to: "/", label: "Beranda", match: (p) => p === "/" },
   { to: "/products", label: "Katalog", match: (p) => p.startsWith("/products") },
   { to: "/offline-stores", label: "Showroom", match: (p) => p.startsWith("/offline-store") },
-  { to: "/rig-builder", label: "Rig Builder", match: (p) => p.startsWith("/rig-builder") },
   { to: "/troubleshoot", label: "Troubleshooter", match: (p) => p.startsWith("/troubleshoot") },
   { to: "/track", label: "Lacak Pesanan", match: (p) => p.startsWith("/track") },
   { to: "/help", label: "Pusat Bantuan", match: (p) => p.startsWith("/help") },
@@ -182,7 +181,7 @@ export default function HeroNavbar({ solid = false }) {
                     </button>
 
                     <Link
-                      to="/tickets"
+                      to="/orders"
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
                       className="w-full flex items-center gap-3 px-4 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors"
@@ -192,13 +191,13 @@ export default function HeroNavbar({ solid = false }) {
                     </Link>
 
                     <Link
-                      to="/saved-events"
+                      to="/wishlist"
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
                       className="w-full flex items-center gap-3 px-4 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors"
                     >
                       <Bookmark size={14} className="text-[#E8622C] shrink-0" />
-                      <span>Wishlist Gear</span>
+                      <span>Wishlist</span>
                     </Link>
 
                     <Link
@@ -285,7 +284,7 @@ export default function HeroNavbar({ solid = false }) {
           {isAuthenticated ? (
             <>
               <Link
-                to="/tickets"
+                to="/orders"
                 onClick={() => setMobileOpen(false)}
                 className="hero__mobile-link"
               >

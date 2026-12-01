@@ -8,7 +8,6 @@ import {
   Store,
 } from "lucide-react";
 import api from "../../api";
-import Sidebar from "../../components/layout/Sidebar";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import { formatRupiah } from "../../utils/format";
@@ -77,8 +76,7 @@ export default function StoreClickAndCollect() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row bg-canvas text-ink font-sans">
-      <Sidebar />
+    <div className="text-ink font-sans">
       <div className="flex-1">
         <div className="mx-auto max-w-7xl space-y-6">
           {/* Header */}

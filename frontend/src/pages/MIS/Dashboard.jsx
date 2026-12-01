@@ -82,11 +82,13 @@ export default function MisDashboard() {
     }
   };
 
-  const channelBreakdown = summary?.channel_breakdown || [
-    { key: "in_store_pos", short_name: "In-Store POS", revenue: 154200000, orders: 8, percentage: 42.5 },
-    { key: "pickup", short_name: "Click & Collect", revenue: 112500000, orders: 7, percentage: 31.0 },
-    { key: "delivery", short_name: "Online Courier", revenue: 96300000, orders: 5, percentage: 26.5 },
-  ];
+  const channelBreakdown = summary?.channel_breakdown || [];
+  const dominantChannel = [...channelBreakdown].sort((a, b) => (b.percentage || 0) - (a.percentage || 0))[0];
+
+  const revLen = revenueTrend.length;
+  const lastRev = revLen >= 2 ? Number(revenueTrend[revLen - 1]?.gross_revenue ?? revenueTrend[revLen - 1]?.gross_sales ?? 0) : 0;
+  const prevRev = revLen >= 2 ? Number(revenueTrend[revLen - 2]?.gross_revenue ?? revenueTrend[revLen - 2]?.gross_sales ?? 0) : 0;
+  const revenueDeltaPct = revLen >= 2 && prevRev > 0 ? Number((((lastRev - prevRev) / prevRev) * 100).toFixed(1)) : null;
 
   const branchPerformance = summary?.branch_performance || [];
   const topProducts = summary?.top_products || [];
@@ -152,15 +154,22 @@ export default function MisDashboard() {
               <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 Total Omset
               </span>
-              <span className="inline-flex items-center gap-0.5 rounded-xs bg-status-success-bg px-2 py-0.5 text-[11px] font-bold text-status-success border border-status-success/30">
-                <ArrowUpRight size={12} aria-hidden="true" /> +14.5%
-              </span>
+              {revenueDeltaPct !== null && (
+                <span className={`inline-flex items-center gap-0.5 rounded-xs px-2 py-0.5 text-[11px] font-bold border ${
+                  revenueDeltaPct >= 0
+                    ? "bg-status-success-bg text-status-success border-status-success/30"
+                    : "bg-status-danger-bg text-status-danger border-status-danger/30"
+                }`}>
+                  <ArrowUpRight size={12} aria-hidden="true" />
+                  {revenueDeltaPct >= 0 ? `+${revenueDeltaPct}%` : `${revenueDeltaPct}%`}
+                </span>
+              )}
             </div>
             <div className="font-display text-2xl font-bold tracking-tight text-ink">
-              {loading ? "..." : formatRupiah(summary?.total_gross_revenue || 53250000)}
+              {loading ? "..." : formatRupiah(summary?.total_gross_revenue || 0)}
             </div>
             <p className="mt-1 text-xs text-ink-muted">
-              Gross Revenue Seluruh Channel
+              Pendapatan Kotor Seluruh Kanal
             </p>
           </div>
 
@@ -171,14 +180,14 @@ export default function MisDashboard() {
                 Laba Kotor
               </span>
               <Badge status="info">
-                Margin {summary?.gross_margin_pct ?? 29.6}%
+                Margin {summary?.gross_margin_pct ?? 0}%
               </Badge>
             </div>
             <div className="font-display text-2xl font-bold tracking-tight text-ink">
-              {loading ? "..." : formatRupiah(summary?.total_net_revenue || 15750000)}
+              {loading ? "..." : formatRupiah(summary?.total_net_revenue || 0)}
             </div>
             <p className="mt-1 text-xs text-ink-secondary truncate">
-              HPP: <span className="font-semibold text-ink">{formatRupiah(summary?.total_cogs || 37500000)}</span>
+              HPP: <span className="font-semibold text-ink">{formatRupiah(summary?.total_cogs || 0)}</span>
             </p>
           </div>
 
@@ -189,29 +198,29 @@ export default function MisDashboard() {
                 Unit Terjual
               </span>
               <span className="rounded-xs bg-surface-muted border border-line px-2 py-0.5 text-[11px] font-bold text-ink">
-                {summary?.total_orders || 20} Pesanan
+                {summary?.total_orders || 0} Pesanan
               </span>
             </div>
             <div className="font-display text-2xl font-bold tracking-tight text-ink">
-              {loading ? "..." : `${(summary?.total_units_sold || 20).toLocaleString("id-ID")} Unit`}
+              {loading ? "..." : `${(summary?.total_units_sold || 0).toLocaleString("id-ID")} Unit`}
             </div>
             <p className="mt-1 text-xs text-ink-muted">
-              Instrumen &amp; Pro Audio Selesai
+              Pesanan Lunas Terproses
             </p>
           </div>
 
-          {/* KPI 4: Katalog & Musisi */}
+          {/* KPI 4: Katalog & Pelanggan */}
           <div className="rounded-md border border-line bg-surface p-5">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                Katalog &amp; Musisi
+                Katalog &amp; Pelanggan
               </span>
             </div>
             <div className="font-display text-2xl font-bold tracking-tight text-ink">
-              {loading ? "..." : `${summary?.total_products || 21} SKU`}
+              {loading ? "..." : `${summary?.total_products || 0} Produk`}
             </div>
             <p className="mt-1 text-xs text-ink-secondary truncate">
-              {summary?.total_customers || 5} Musisi Terdaftar TPS
+              {summary?.total_customers || 0} Pelanggan Terdaftar
             </p>
           </div>
         </div>
@@ -248,53 +257,62 @@ export default function MisDashboard() {
                 </div>
 
                 <div className="space-y-4">
-                  {channelBreakdown.map((ch) => {
-                    const colorMap = {
-                      in_store_pos: "bg-ink",
-                      pickup: "bg-accent",
-                      delivery: "bg-ink-muted",
-                    };
-                    const barColor = colorMap[ch.key] || "bg-accent";
+                  {channelBreakdown.length === 0 ? (
+                    <div className="rounded-sm border border-line bg-surface-muted p-6 text-center text-xs text-ink-muted">
+                      Belum ada data transaksi per kanal.
+                    </div>
+                  ) : (
+                    channelBreakdown.map((ch) => {
+                      const colorMap = {
+                        in_store_pos: "bg-ink",
+                        pickup: "bg-accent",
+                        delivery: "bg-ink-muted",
+                      };
+                      const barColor = colorMap[ch.key] || "bg-accent";
 
-                    return (
-                      <div key={ch.key} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-ink">
-                            {ch.short_name || ch.name}
-                          </span>
-                          <div className="text-right">
-                            <span className="font-bold text-ink">{ch.percentage}%</span>
-                            <span className="ml-1 text-[11px] text-ink-muted">
-                              ({formatRupiah(ch.revenue)})
+                      return (
+                        <div key={ch.key} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-ink">
+                              {ch.short_name || ch.name}
                             </span>
+                            <div className="text-right">
+                              <span className="font-bold text-ink">{ch.percentage}%</span>
+                              <span className="ml-1 text-[11px] text-ink-muted">
+                                ({formatRupiah(ch.revenue)})
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="h-2 w-full rounded-xs bg-surface-muted overflow-hidden border border-line">
+                            <div
+                              className={`h-full transition-all duration-300 ${barColor}`}
+                              style={{ width: `${Math.max(ch.percentage, 4)}%` }}
+                            />
+                          </div>
+
+                          <div className="flex justify-between items-center text-[11px] text-ink-muted">
+                            <span>{ch.orders} Transaksi</span>
+                            {ch.margin ? (
+                              <span>Laba Kotor: {formatRupiah(ch.margin)}</span>
+                            ) : null}
                           </div>
                         </div>
-
-                        <div className="h-2 w-full rounded-xs bg-surface-muted overflow-hidden border border-line">
-                          <div
-                            className={`h-full transition-all duration-300 ${barColor}`}
-                            style={{ width: `${Math.max(ch.percentage, 4)}%` }}
-                          />
-                        </div>
-
-                        <div className="flex justify-between items-center text-[11px] text-ink-muted">
-                          <span>{ch.orders} Transaksi</span>
-                          {ch.margin ? (
-                            <span>Margin: {formatRupiah(ch.margin)}</span>
-                          ) : null}
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
               {/* Sub Info Ringkas */}
-              <div className="mt-5 rounded-sm border border-line bg-surface-muted p-3 text-center">
-                <p className="text-xs text-ink-secondary font-medium">
-                  Kasir Offline Store mendominasi <span className="font-bold text-ink">42.5%</span> total omset ritel nasional.
-                </p>
-              </div>
+              {dominantChannel && dominantChannel.percentage > 0 && (
+                <div className="mt-5 rounded-sm border border-line bg-surface-muted p-3 text-center">
+                  <p className="text-xs text-ink-secondary font-medium">
+                    {dominantChannel.short_name || dominantChannel.name} mendominasi{" "}
+                    <span className="font-bold text-ink">{dominantChannel.percentage}%</span> total omset.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -313,7 +331,7 @@ export default function MisDashboard() {
                   Sistem Pakar (ES)
                 </h2>
                 <p className="text-xs text-ink-secondary mt-0.5">
-                  Forward chaining + Certainty Factor: Gear Troubleshooter pelanggan &amp; Diagnosa Kelayakan Garansi RMA
+                  Forward chaining + Certainty Factor untuk Gear Troubleshooter pelanggan
                 </p>
               </div>
             </div>
@@ -367,11 +385,10 @@ export default function MisDashboard() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-line bg-canvas px-4 py-2.5 text-xs">
                 <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
-                  Sesi per domain
+                  Sesi aktif
                 </span>
                 <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink">
-                  <span>Gear Troubleshooter: <strong>{esAnalytics.domain_distribution?.gear_troubleshoot ?? 0}</strong></span>
-                  <span>Diagnosa Garansi RMA: <strong>{esAnalytics.domain_distribution?.rma_diagnostic ?? 0}</strong></span>
+                  <span>Gear Troubleshooter: <strong>{esAnalytics.domain_distribution?.gear_troubleshoot ?? esAnalytics.total_consultations ?? 0}</strong></span>
                 </div>
               </div>
             </>
@@ -457,7 +474,7 @@ export default function MisDashboard() {
                     <th className="py-3 px-4 text-right">Click &amp; Collect</th>
                     <th className="py-3 px-4 text-right">Total Omset</th>
                     <th className="py-3 px-4 text-right">Transaksi</th>
-                    <th className="py-3 px-4 text-right">Margin Bersih</th>
+                    <th className="py-3 px-4 text-right">Laba Kotor</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">

@@ -57,7 +57,7 @@ export default function WarehousePurchaseOrders() {
 
   function loadMetadata() {
     api
-      .get("/events/meta")
+      .get("/products/meta")
       .then((res) => {
         const d = res?.data || {};
         setMeta({
@@ -72,7 +72,7 @@ export default function WarehousePurchaseOrders() {
       .catch(() => setMeta({ brands: [], venues: [] }));
 
     api
-      .get("/events")
+      .get("/products")
       .then((res) => {
         const d = res?.data?.data;
         setProducts(Array.isArray(d) ? d : []);

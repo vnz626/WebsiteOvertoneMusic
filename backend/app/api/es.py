@@ -3,15 +3,12 @@ Subsistem ke-6: ES (Expert System / Sistem Pakar) API
 File: backend/app/api/es.py
 
 Mesin inferensi forward chaining (multi-tahap, working memory, fakta antara)
-+ Certainty Factor, dipakai oleh dua konsumen:
-  1. Gear Troubleshooter (pelanggan)          -> /api/es/troubleshoot/*
-  2. Diagnosa Kelayakan Garansi RMA (teknisi) -> /api/es/diagnose-rma
++ Certainty Factor untuk Gear Troubleshooter pelanggan -> /api/es/troubleshoot/*
 
 Logika inferensi ada di `app/services/es_engine.py`; basis pengetahuan awal
 ada di `app/services/es_knowledge_base.py`.
 """
 
-from datetime import datetime
 import re
 import uuid
 
@@ -25,36 +22,23 @@ from ..models.models import (
     ESRule,
     ESConclusion,
     ESConsultation,
-    TPSReturnRequest,
-    TPSInventoryLog,
     TPSCustomer,
-    KMSArticle,
 )
 from ..security import (
     current_user,
     roles_required,
     ROLE_SUPER_ADMIN,
     ROLE_MANAGER,
-    ROLE_STORE_STAFF,
-    ROLE_WAREHOUSE_STAFF,
 )
 from ..audit import log_action
 from ..services import es_engine
-from ..services.es_knowledge_base import HYPOTHESIS_LABELS, DOMAIN_TS, DOMAIN_RMA
+from ..services.es_knowledge_base import HYPOTHESIS_LABELS, DOMAIN_TS
 
 es_bp = Blueprint("es", __name__)
 
-RMA_ROLES = (ROLE_STORE_STAFF, ROLE_WAREHOUSE_STAFF, ROLE_SUPER_ADMIN)
 PUBLIC_FACT_DOMAINS = {DOMAIN_TS}
 MAX_FOLLOWUP_QUESTIONS = 8
 FACT_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_]{2,49}$")
-
-RMA_VERDICTS = {
-    "MANUAL_INSPECTION_REQUIRED": "Perlu inspeksi manual teknisi senior",
-    "REJECTED_USER_FAULT": "Klaim garansi ditolak (kelalaian pengguna)",
-    "APPROVED_WARRANTY_DEFECT": "Klaim garansi disetujui (cacat produksi)",
-    "PAID_SERVICE_OFFER": "Tawarkan servis berbayar (garansi habis)",
-}
 
 
 # ============================================================================
@@ -138,21 +122,10 @@ def _new_session_code(prefix):
 
 @es_bp.get("/facts")
 def get_facts():
-    """
-    Katalog fakta input. Domain gear_troubleshoot publik; domain lain (rma_diagnostic)
-    hanya untuk staf teknisi.
-    """
+    """Katalog fakta input untuk domain Gear Troubleshooter."""
     domain = request.args.get("domain") or DOMAIN_TS
     if domain not in PUBLIC_FACT_DOMAINS:
-        try:
-            verify_jwt_in_request()
-        except Exception:
-            return jsonify({"message": "Login staf diperlukan untuk domain ini"}), 401
-        user = current_user()
-        if user is None:
-            return jsonify({"message": "Sesi tidak valid, silakan login ulang"}), 401
-        if user.role not in RMA_ROLES:
-            return jsonify({"message": "Akses ditolak untuk domain ini"}), 403
+        return jsonify({"success": False, "message": "Domain fakta tidak tersedia"}), 404
 
     facts = (
         ESSymptomFact.query.filter_by(domain=domain)
@@ -250,7 +223,7 @@ def troubleshoot_result():
     session_code = _new_session_code("ES-TS")
     advice = (
         f"{top['title']}: {top['description']}" if top
-        else "Gejala yang dijawab belum cukup untuk menyimpulkan penyebab. Hubungi Live Concierge."
+        else "Gejala yang dijawab belum cukup untuk menyimpulkan penyebab. Hubungi tim kami melalui halaman Bantuan."
     )
     db.session.add(ESConsultation(
         session_code=session_code,
@@ -325,235 +298,7 @@ def troubleshoot_session(session_code):
 
 
 # ============================================================================
-# 3. DIAGNOSA KELAYAKAN GARANSI RMA (TEKNISI)
-# ============================================================================
-
-def _add_months(dt, months):
-    month = dt.month - 1 + months
-    year = dt.year + month // 12
-    month = month % 12 + 1
-    day = min(dt.day, [31, 29 if year % 4 == 0 and (year % 100 != 0 or year % 400 == 0) else 28,
-                       31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1])
-    return dt.replace(year=year, month=month, day=day)
-
-
-def _rma_auto_facts(return_req, serial_verified_manually=False):
-    """
-    Isi fakta administratif A_* dari data TPS:
-      - masa garansi: tanggal bayar/order + warranty_months produk vs tanggal klaim
-      - serial: log inventaris penjualan dengan reference_id = invoice dan serial tercatat
-    """
-    facts, info = {}, {}
-    order = return_req.order if return_req else None
-    if order is None:
-        return facts, {"warranty": None, "serial": None}
-
-    product = order.product
-    months = int(getattr(product, "warranty_months", None) or 12)
-    purchased = order.paid_at or order.created_at
-    claimed = return_req.created_at or datetime.utcnow()
-    if purchased:
-        end = _add_months(purchased, months)
-        active = claimed <= end
-        facts["A_MASA_GARANSI_AKTIF" if active else "A_MASA_GARANSI_HABIS"] = 1.0
-        info["warranty"] = {
-            "purchased_at": purchased.isoformat(),
-            "warranty_months": months,
-            "warranty_end": end.isoformat(),
-            "is_active": active,
-        }
-    else:
-        info["warranty"] = None
-
-    serial_log = (
-        TPSInventoryLog.query.filter(
-            TPSInventoryLog.reference_id == order.invoice_code,
-            TPSInventoryLog.serial_number.isnot(None),
-        ).first()
-        if order.invoice_code else None
-    )
-    if serial_log:
-        facts["A_SERIAL_COCOK_INVOICE"] = 1.0
-        info["serial"] = {"source": "inventory_log", "serial_number": serial_log.serial_number}
-    elif serial_verified_manually:
-        facts["A_SERIAL_COCOK_INVOICE"] = 1.0
-        info["serial"] = {"source": "manual", "serial_number": None}
-    else:
-        info["serial"] = {"source": None, "serial_number": None}
-    return facts, info
-
-
-def _rma_policy(wm):
-    """Kebijakan keputusan akhir RMA setelah inferensi (tanpa angka karangan)."""
-    t = es_engine.THRESHOLD
-    if wm.get("D_RMA_MANUAL", 0) >= t:
-        return "MANUAL_INSPECTION_REQUIRED", "D_RMA_MANUAL"
-    if wm.get("D_RMA_REJECT", 0) >= 0.5:
-        return "REJECTED_USER_FAULT", "D_RMA_REJECT"
-    if wm.get("D_RMA_APPROVE", 0) >= 0.6:
-        return "APPROVED_WARRANTY_DEFECT", "D_RMA_APPROVE"
-    if wm.get("D_PAID_SERVICE", 0) >= t:
-        return "PAID_SERVICE_OFFER", "D_PAID_SERVICE"
-    return "MANUAL_INSPECTION_REQUIRED", None
-
-
-@es_bp.get("/rma/context/<int:return_id>")
-@roles_required(*RMA_ROLES)
-def rma_context(return_id):
-    """Data pendukung modal diagnosa: fakta A_* otomatis + hasil troubleshoot pelanggan."""
-    return_req = TPSReturnRequest.query.get_or_404(return_id)
-    auto_facts, auto_info = _rma_auto_facts(return_req)
-    troubleshoot = None
-    if return_req.es_session_code:
-        consult = ESConsultation.query.filter_by(
-            session_code=return_req.es_session_code, domain=DOMAIN_TS).first()
-        if consult:
-            troubleshoot = _session_summary(consult)
-    return jsonify({
-        "success": True,
-        "auto_facts": auto_facts,
-        "auto_info": auto_info,
-        "troubleshoot_session": troubleshoot,
-    })
-
-
-@es_bp.post("/diagnose-rma")
-@roles_required(*RMA_ROLES)
-def diagnose_rma():
-    """
-    Body: {return_request_id, observations: {O_*: cf}, serial_verified_manually,
-           technician_notes, execute_action}
-    Fakta A_* tidak diterima dari klien; selalu dihitung dari data order & serial.
-    `execute_action` hanya menerapkan vonis approve/reject ke klaim berstatus `requested`,
-    dan hanya dikirim UI setelah teknisi menekan tombol konfirmasi.
-    """
-    data = request.get_json(silent=True) or {}
-    user = current_user()
-    return_req = (
-        TPSReturnRequest.query.get(data["return_request_id"])
-        if data.get("return_request_id") else None
-    )
-    if data.get("return_request_id") and return_req is None:
-        return jsonify({"success": False, "message": "Klaim retur tidak ditemukan"}), 404
-
-    observation_codes = {
-        f.fact_code for f in ESSymptomFact.query.filter_by(domain=DOMAIN_RMA).all()
-        if f.fact_code.startswith("O_")
-    }
-    raw_obs = data.get("observations")
-    if raw_obs is None and isinstance(data.get("symptoms"), dict):
-        raw_obs = data["symptoms"]
-    observations, err = _parse_answers(raw_obs or {}, observation_codes)
-    if err:
-        return jsonify({"success": False, "message": err}), 400
-
-    auto_facts, auto_info = _rma_auto_facts(return_req, bool(data.get("serial_verified_manually")))
-    facts = {**observations, **auto_facts}
-
-    rules = _active_rules(DOMAIN_RMA)
-    result = es_engine.infer(rules, facts)
-    wm = result["working_memory"]
-    verdict, deciding_code = _rma_policy(wm)
-
-    labels = _labels()
-    conclusions = {c.code: c for c in ESConclusion.query.filter_by(domain=DOMAIN_RMA).all()}
-    deciding = conclusions.get(deciding_code) if deciding_code else None
-    expert_advice = (
-        deciding.description if deciding
-        else "Observasi belum cukup untuk menyimpulkan kelayakan garansi. Lakukan inspeksi manual."
-    )
-    deciding_cf = wm.get(deciding_code) if deciding_code else None
-
-    technician_notes = (data.get("technician_notes") or "").strip()
-    execute_action = bool(data.get("execute_action"))
-    session_code = _new_session_code("ES-RMA")
-
-    executed = False
-    execution_message = None
-    if execute_action:
-        if return_req is None:
-            return jsonify({"success": False, "message": "return_request_id wajib untuk menerapkan vonis"}), 400
-        if verdict not in ("APPROVED_WARRANTY_DEFECT", "REJECTED_USER_FAULT"):
-            return jsonify({
-                "success": False,
-                "message": f"Vonis '{RMA_VERDICTS[verdict]}' tidak mengubah status klaim. Lakukan tindak lanjut manual.",
-            }), 400
-        if return_req.status != "requested":
-            return jsonify({
-                "success": False,
-                "message": f"Klaim sudah diproses sebelumnya (status: {return_req.status})",
-            }), 400
-        from .returns import apply_return_review
-        note = f"[Diagnosa ES {session_code}] {RMA_VERDICTS[verdict]}. {expert_advice}"
-        if technician_notes:
-            note += f" Catatan teknisi: {technician_notes}"
-        execution_message = apply_return_review(
-            return_req,
-            "approve" if verdict == "APPROVED_WARRANTY_DEFECT" else "reject",
-            note,
-            user,
-            audit_action="ES_RMA_VERDICT_CONFIRMED",
-        )
-        executed = True
-
-    sop = deciding.kms_article if deciding and deciding.kms_article else \
-        KMSArticle.query.filter_by(sop_code="SOP-RMA-001").first()
-    kms_sop_ref = (
-        {"id": sop.id, "sop_code": sop.sop_code, "title": sop.title, "excerpt": sop.excerpt}
-        if sop else None
-    )
-
-    db.session.add(ESConsultation(
-        session_code=session_code,
-        domain=DOMAIN_RMA,
-        actor_role=user.role,
-        actor_id=user.id,
-        reference_type="return_request" if return_req else None,
-        reference_id=return_req.id if return_req else None,
-        input_facts_json={"observations": observations, "auto_facts": auto_facts,
-                          "technician_notes": technician_notes},
-        matched_rules_json=result["trace"],
-        final_verdict=verdict,
-        confidence_score=deciding_cf or 0.0,
-        expert_advice=expert_advice,
-        recommended_payload_json={
-            "diagnoses": [[c, v] for c, v in result["diagnoses"]],
-            "deciding_conclusion": deciding_code,
-            "is_executed": executed,
-        },
-    ))
-    db.session.commit()
-
-    return jsonify({
-        "success": True,
-        "session_code": session_code,
-        "verdict": verdict,
-        "verdict_label": RMA_VERDICTS[verdict],
-        "deciding_conclusion": (
-            _conclusion_payload(deciding_code, deciding_cf, conclusions, result["trace"], labels)
-            if deciding_code else None
-        ),
-        "deciding_cf": deciding_cf,
-        "expert_advice": expert_advice,
-        "diagnoses": [
-            {"code": c, "label": labels.get(c, c), "cf": v} for c, v in result["diagnoses"]
-        ],
-        "hypotheses": [
-            {"code": c, "label": labels.get(c, c), "cf": v} for c, v in result["hypotheses"]
-        ],
-        "auto_facts": auto_facts,
-        "auto_info": auto_info,
-        "trace": _label_trace(result["trace"], labels),
-        "kms_sop_reference": kms_sop_ref,
-        "can_execute": verdict in ("APPROVED_WARRANTY_DEFECT", "REJECTED_USER_FAULT")
-        and return_req is not None and return_req.status == "requested",
-        "is_executed_to_db": executed,
-        "execution_message": execution_message,
-    })
-
-
-# ============================================================================
-# 4. BASIS ATURAN (SUPER ADMIN)
+# 3. BASIS ATURAN (SUPER ADMIN)
 # ============================================================================
 
 def _validate_rule_payload(data, domain, exclude_rule_id=None, partial=False):
@@ -599,12 +344,13 @@ def _validate_rule_payload(data, domain, exclude_rule_id=None, partial=False):
 @es_bp.get("/rules")
 @roles_required(ROLE_SUPER_ADMIN)
 def get_rules():
-    """Daftar seluruh aturan IF-THEN beserta relasi KMS."""
-    domain = request.args.get("domain")
-    query = ESRule.query
-    if domain:
-        query = query.filter_by(domain=domain)
-    rules = query.order_by(ESRule.domain, ESRule.priority.desc(), ESRule.rule_code).all()
+    """Daftar seluruh aturan IF-THEN Gear Troubleshooter beserta relasi KMS."""
+    domain = request.args.get("domain") or DOMAIN_TS
+    if domain != DOMAIN_TS:
+        return jsonify({"success": True, "count": 0, "labels": _labels(), "data": []})
+    rules = ESRule.query.filter_by(domain=DOMAIN_TS).order_by(
+        ESRule.priority.desc(), ESRule.rule_code
+    ).all()
     return jsonify({
         "success": True,
         "count": len(rules),
@@ -617,9 +363,9 @@ def get_rules():
 @roles_required(ROLE_SUPER_ADMIN)
 def create_rule():
     data = request.get_json(silent=True) or {}
-    domain = data.get("domain")
-    if domain not in (DOMAIN_TS, DOMAIN_RMA):
-        return jsonify({"success": False, "message": f"domain harus {DOMAIN_TS} atau {DOMAIN_RMA}"}), 400
+    domain = data.get("domain") or DOMAIN_TS
+    if domain != DOMAIN_TS:
+        return jsonify({"success": False, "message": f"domain harus {DOMAIN_TS}"}), 400
     err = _validate_rule_payload(data, domain)
     if err:
         return jsonify({"success": False, "message": err}), 400
@@ -686,36 +432,34 @@ def update_rule(rule_id):
 
 
 # ============================================================================
-# 5. ANALITIK ES (MIS DASHBOARD)
+# 4. ANALITIK ES (MIS DASHBOARD)
 # ============================================================================
 
 @es_bp.get("/analytics")
 @roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER)
 def get_analytics():
-    """Ringkasan performa Sistem Pakar untuk MIS Dashboard."""
-    total = ESConsultation.query.count()
-    concluded_q = ESConsultation.query.filter(
+    """Ringkasan performa Sistem Pakar (Gear Troubleshooter) untuk MIS Dashboard."""
+    base_q = ESConsultation.query.filter_by(domain=DOMAIN_TS)
+    total = base_q.count()
+    concluded_q = base_q.filter(
         ESConsultation.final_verdict != "INCONCLUSIVE",
         ESConsultation.confidence_score > 0,
     )
     concluded = concluded_q.count()
     avg_conf = db.session.query(func.avg(ESConsultation.confidence_score)).filter(
+        ESConsultation.domain == DOMAIN_TS,
         ESConsultation.final_verdict != "INCONCLUSIVE",
         ESConsultation.confidence_score > 0,
     ).scalar()
-
-    domain_counts = db.session.query(
-        ESConsultation.domain, func.count(ESConsultation.id)
-    ).group_by(ESConsultation.domain).all()
 
     return jsonify({
         "success": True,
         "total_consultations": total,
         "concluded_consultations": concluded,
         "inconclusive_consultations": total - concluded,
-        "active_rules_count": ESRule.query.filter_by(is_active=True).count(),
-        "technical_facts_count": ESSymptomFact.query.count(),
-        "conclusions_count": ESConclusion.query.count(),
+        "active_rules_count": ESRule.query.filter_by(domain=DOMAIN_TS, is_active=True).count(),
+        "technical_facts_count": ESSymptomFact.query.filter_by(domain=DOMAIN_TS).count(),
+        "conclusions_count": ESConclusion.query.filter_by(domain=DOMAIN_TS).count(),
         "average_confidence_pct": round(float(avg_conf) * 100, 1) if avg_conf is not None else None,
-        "domain_distribution": {d: c for d, c in domain_counts},
+        "domain_distribution": {DOMAIN_TS: total},
     })
