@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
@@ -6,13 +6,11 @@ import {
   Heart,
   MapPin,
   ShieldCheck,
-  Package,
   Truck,
   Store,
   Sparkles,
   Layers,
   Award,
-  CheckCircle2,
   Star,
   MessageSquare,
   BellRing,
@@ -21,28 +19,30 @@ import {
 } from "lucide-react";
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
-import Button from "../../components/ui/Button";
 import ProductImage from "../../components/ui/ProductImage";
+import ProductCard from "../../components/home/ProductCard";
 import Skeleton from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
 import { formatRupiah } from "../../utils/format";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isAuthenticated, user, role } = useAuth();
+  const { isAuthenticated, role } = useAuth();
 
   const [instrument, setInstrument] = useState(null);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [variants, setVariants] = useState([]);
   const [selectedVariant, setSelectedVariant] = useState(null);
+  const [activePhoto, setActivePhoto] = useState(null);
   const [saved, setSaved] = useState(false);
   const [notifyRequested, setNotifyRequested] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState("");
   const [bundles, setBundles] = useState([]);
 
-  // Review states
+  // Ulasan
   const [reviewsList, setReviewsList] = useState([]);
   const [newRating, setNewRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
@@ -51,25 +51,34 @@ export default function ProductDetail() {
   const [newVariantName, setNewVariantName] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
 
+  useDocumentTitle(
+    instrument?.name || "Detail Produk",
+    instrument?.description?.slice(0, 150) ||
+      "Spesifikasi teknis, ketersediaan cabang showroom, dan garansi resmi produk Focalpoint.pro."
+  );
+
   useEffect(() => {
     setLoading(true);
     setNotifyRequested(false);
+    setActivePhoto(null);
+    setQuantity(1);
+
     api
       .get(`/products/${id}`)
       .then((res) => {
-        const prod = res.data.data;
-        setInstrument(prod);
+        const prod = res.data?.data;
+        setInstrument(prod || null);
 
-        if (prod.reviews && prod.reviews.length > 0) {
+        if (prod?.reviews && prod.reviews.length > 0) {
           setReviewsList(prod.reviews);
         } else {
           api
             .get(`/products/${id}/reviews`)
             .then((r) => setReviewsList(r.data?.data || []))
-            .catch(() => {});
+            .catch(() => setReviewsList([]));
         }
 
-        const vList = prod.variants || prod.tiers || [];
+        const vList = prod?.variants || prod?.tiers || [];
         if (vList.length > 0) {
           setVariants(vList);
           setSelectedVariant(vList[0]);
@@ -77,7 +86,7 @@ export default function ProductDetail() {
           api
             .get(`/products/${id}/variants`)
             .then((r) => {
-              const list = r.data.data || [];
+              const list = r.data?.data || [];
               setVariants(list);
               if (list.length > 0) setSelectedVariant(list[0]);
             })
@@ -88,11 +97,9 @@ export default function ProductDetail() {
       .finally(() => setLoading(false));
 
     fetch("/api/store/bundles")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : {}))
       .then((d) => {
-        if (Array.isArray(d?.data)) {
-          setBundles(d.data.slice(0, 2));
-        }
+        if (Array.isArray(d?.data)) setBundles(d.data.slice(0, 2));
       })
       .catch(() => {});
   }, [id]);
@@ -102,7 +109,7 @@ export default function ProductDetail() {
       api
         .get("/wishlist")
         .then((r) => {
-          const list = r.data.data || [];
+          const list = r.data?.data || [];
           setSaved(list.some((it) => it.id === Number(id)));
         })
         .catch(() => {});
@@ -110,6 +117,20 @@ export default function ProductDetail() {
       setSaved(false);
     }
   }, [id, isAuthenticated, role]);
+
+  const galleryPhotos = useMemo(() => {
+    if (!instrument) return [];
+    const list = [];
+    const pushUnique = (url) => {
+      if (url && typeof url === "string" && !list.includes(url)) list.push(url);
+    };
+    pushUnique(instrument.image_url);
+    if (Array.isArray(instrument.gallery)) {
+      instrument.gallery.forEach(pushUnique);
+    }
+    variants.forEach((v) => pushUnique(v?.image_url));
+    return list;
+  }, [instrument, variants]);
 
   async function toggleSave() {
     if (!isAuthenticated) {
@@ -133,7 +154,7 @@ export default function ProductDetail() {
 
   function goCheckout() {
     if (!selectedVariant) {
-      toast.error("Silakan pilih konfigurasi / varian kamera terlebih dahulu");
+      toast.error("Silakan pilih konfigurasi / varian produk terlebih dahulu");
       return;
     }
     navigate("/checkout", {
@@ -163,17 +184,20 @@ export default function ProductDetail() {
         rating: newRating,
         title: newTitle.trim() || undefined,
         comment: newComment.trim(),
-        variant_name: newVariantName || selectedVariant?.variant_name || selectedVariant?.color_finish || undefined,
+        variant_name:
+          newVariantName ||
+          selectedVariant?.variant_name ||
+          selectedVariant?.color_finish ||
+          undefined,
       };
       const res = await api.post(`/products/${id}/reviews`, payload);
-      toast.success("Ulasan berhasil dipublikasikan! Terima kasih atas masukan Anda.");
+      toast.success("Ulasan berhasil dipublikasikan!");
       setReviewsList((prev) => [res.data.data, ...prev]);
       setNewTitle("");
       setNewComment("");
       setNewRating(5);
     } catch (err) {
-      const msg = err.response?.data?.message || "Gagal mengirimkan ulasan";
-      toast.error(msg);
+      toast.error(err.response?.data?.message || "Gagal mengirimkan ulasan");
     } finally {
       setSubmittingReview(false);
     }
@@ -186,9 +210,7 @@ export default function ProductDetail() {
       return;
     }
     setNotifyRequested(true);
-    toast.success(
-      `Permintaan tercatat. Kami akan memberi tahu ${notifyEmail} saat stok varian ini tersedia kembali.`
-    );
+    toast.success(`Notifikasi restock untuk ${notifyEmail} dicatat.`);
   }
 
   function share() {
@@ -197,7 +219,7 @@ export default function ProductDetail() {
       navigator.share({ title: instrument?.name, url }).catch(() => {});
     } else {
       navigator.clipboard?.writeText(url);
-      toast.success("Tautan halaman produk berhasil disalin.");
+      toast.success("Tautan produk disalin.");
     }
   }
 
@@ -213,14 +235,11 @@ export default function ProductDetail() {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-12">
         <EmptyState
-          title="Cinema Gear Tidak Ditemukan"
+          title="Produk Tidak Ditemukan"
           description="Produk yang Anda cari mungkin telah diarsipkan atau tautan tidak valid."
           action={
-            <Link
-              to="/products"
-              className="fp-btn-glass-primary !py-2.5 !px-5"
-            >
-              Kembali ke Katalog Cinema Gear
+            <Link to="/products" className="fp-btn-glass-primary !py-2.5 !px-5">
+              Kembali ke Katalog
             </Link>
           }
         />
@@ -235,34 +254,50 @@ export default function ProductDetail() {
       ? Number(selectedVariant.clearance_price)
       : normalPrice;
 
-  const activeStock = selectedVariant
-    ? selectedVariant.stock !== undefined
-      ? selectedVariant.stock
-      : selectedVariant.remaining_quota
-    : instrument.remaining_quota;
-  const isSoldOut = (activeStock ?? 0) <= 0;
+  const activeStock = Number(
+    selectedVariant
+      ? selectedVariant.stock !== undefined
+        ? selectedVariant.stock
+        : selectedVariant.remaining_quota ?? 0
+      : instrument.remaining_quota ?? 0
+  );
+  const isSoldOut = activeStock <= 0;
+  const availabilityLabel =
+    activeStock <= 0 ? "Habis" : activeStock <= 3 ? "Stok terbatas" : "Tersedia";
+  const availabilityTone =
+    activeStock <= 0
+      ? "border-rose-200 bg-rose-50 text-rose-800"
+      : activeStock <= 3
+      ? "border-status-warning-border bg-status-warning-bg text-status-warning-text"
+      : "border-emerald-200 bg-emerald-50 text-emerald-800";
+
   const total = activePrice * quantity;
-  const brandName = instrument.brand?.name || instrument.organizer || "Focalpoint Pro Authorized";
-  const displayImage = selectedVariant?.image_url || instrument.image_url;
+  const brandName = instrument.brand?.name || instrument.organizer || "Focalpoint.pro";
+  const categoryName = instrument.category || instrument.instrument_type || "Katalog Produk";
+  const displayImage = activePhoto || selectedVariant?.image_url || instrument.image_url;
+  const branchStocks = Array.isArray(instrument.branch_stocks) ? instrument.branch_stocks : [];
+  const relatedProducts = Array.isArray(instrument.related_products)
+    ? instrument.related_products.slice(0, 4)
+    : [];
 
   return (
-    <div className="min-h-screen fp-home-canvas pb-24">
+    <div className="min-h-screen fp-home-canvas pb-28 lg:pb-24">
       {/* Header Breadcrumb Bar */}
       <div className="fp-glass-bar py-4 mb-8">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-12 flex flex-wrap items-center justify-between gap-3">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#3A4A63]">
-            <Link to="/products" className="hover:text-[#0F1B2D] transition-colors font-medium">
-              Katalog Cinema Gear
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+            <Link to="/" className="hover:text-ink transition-colors font-medium">
+              Beranda
             </Link>
-            <span aria-hidden="true" className="text-white/60">/</span>
+            <span aria-hidden="true" className="text-ink-muted">/</span>
             <Link
-              to={`/products?brand=${encodeURIComponent(brandName)}`}
-              className="text-[#E8622C] font-bold uppercase tracking-wider hover:underline"
+              to={`/products?category=${encodeURIComponent(categoryName)}`}
+              className="text-accent-strong font-bold hover:underline truncate max-w-[180px]"
             >
-              {brandName}
+              {categoryName}
             </Link>
-            <span aria-hidden="true" className="text-white/60">/</span>
-            <span className="text-[#0F1B2D] font-bold line-clamp-1 max-w-[200px] sm:max-w-md">
+            <span aria-hidden="true" className="text-ink-muted">/</span>
+            <span className="text-ink font-bold line-clamp-1 max-w-[200px] sm:max-w-md">
               {instrument.name}
             </span>
           </nav>
@@ -271,7 +306,7 @@ export default function ProductDetail() {
             <button
               type="button"
               onClick={share}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/70 backdrop-blur-md px-3.5 py-1.5 text-xs font-bold text-[#0F1B2D] hover:bg-white hover:border-[#E8622C]/40 transition-all shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/75 backdrop-blur-md px-3.5 py-1.5 text-xs font-bold text-ink hover:bg-white hover:border-accent/40 transition-all shadow-xs cursor-pointer"
             >
               <Share2 size={13} aria-hidden="true" />
               <span>Bagikan</span>
@@ -282,16 +317,12 @@ export default function ProductDetail() {
               aria-pressed={saved}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all shadow-xs cursor-pointer ${
                 saved
-                  ? "border-rose-300 bg-rose-50 text-rose-600"
-                  : "border-white/80 bg-white/70 backdrop-blur-md text-[#0F1B2D] hover:bg-white hover:border-[#E8622C]/40"
+                  ? "border-rose-300 bg-rose-50 text-rose-700"
+                  : "border-white/80 bg-white/75 backdrop-blur-md text-ink hover:bg-white hover:border-accent/40"
               }`}
             >
-              <Heart
-                size={13}
-                aria-hidden="true"
-                className={saved ? "fill-current" : ""}
-              />
-              <span>{saved ? "Tersimpan di Wishlist" : "Simpan ke Wishlist"}</span>
+              <Heart size={13} aria-hidden="true" className={saved ? "fill-current" : ""} />
+              <span>{saved ? "Tersimpan" : "Wishlist"}</span>
             </button>
           </div>
         </div>
@@ -300,49 +331,72 @@ export default function ProductDetail() {
       {/* Konten Utama */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-12">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-          {/* Kolom Kiri (7 Kolom): Galeri Foto 1:1, Deskripsi, Spesifikasi Sensor, Bundling */}
+          {/* Kolom Kiri (7 Kolom): Foto, Deskripsi, Spesifikasi, Cabang, Paket */}
           <div className="flex flex-col gap-6 lg:col-span-7">
-            {/* Stage Foto Hardware Frosted Glass */}
-            <div className="relative overflow-hidden fp-glass-card !p-6 lg:!p-10 flex items-center justify-center aspect-square max-h-[500px]">
-              <div className="absolute top-4 left-4 z-10 flex flex-wrap gap-2">
-                <span className="rounded-full bg-white/85 backdrop-blur-md border border-white/90 px-3 py-1 text-xs font-bold text-[#0F1B2D] uppercase tracking-wider shadow-xs">
-                  {brandName}
-                </span>
-                {instrument.instrument_type && (
-                  <span className="rounded-full bg-[#0F1B2D]/[0.06] border border-[#0F1B2D]/12 px-3 py-1 text-xs font-bold text-[#3A4A63]">
-                    {instrument.instrument_type}
+            {/* Stage Foto Hardware */}
+            <div className="fp-glass-card !p-6 lg:!p-8 space-y-4">
+              <div className="relative overflow-hidden flex items-center justify-center aspect-square max-h-[460px] rounded-2xl bg-white/60 border border-ink/10 p-4">
+                <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-2">
+                  <span className="rounded-full bg-white/90 border border-ink/10 px-3 py-1 text-xs font-bold text-ink uppercase tracking-wider shadow-xs">
+                    {brandName}
                   </span>
-                )}
-                {(selectedVariant?.sku_code || instrument.sku_prefix) && (
-                  <span className="rounded-full bg-white/70 border border-[#0F1B2D]/10 px-3 py-1 text-[11px] tabular-nums font-bold text-[#3A4A63]">
-                    SKU: {selectedVariant?.sku_code || instrument.sku_prefix}
-                  </span>
-                )}
+                  {(selectedVariant?.sku_code || instrument.sku_prefix) && (
+                    <span className="rounded-full bg-white/80 border border-ink/10 px-3 py-1 text-[11px] tabular-nums font-bold text-ink-secondary">
+                      SKU: {selectedVariant?.sku_code || instrument.sku_prefix}
+                    </span>
+                  )}
+                </div>
+
+                <ProductImage
+                  src={displayImage}
+                  alt={`Foto ${instrument.name}`}
+                  category={categoryName}
+                  brand={brandName}
+                  className="h-[320px] w-full rounded-xl"
+                  imgClassName="max-h-[320px] w-auto max-w-full object-contain transition-transform duration-300 hover:scale-[1.03]"
+                  iconSize={64}
+                />
+
+                <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-white/90 border border-ink/10 px-3 py-1 text-xs font-bold text-ink shadow-xs">
+                  <ShieldCheck size={14} className="text-emerald-600" aria-hidden="true" />
+                  <span>Garansi Resmi</span>
+                </div>
               </div>
 
-              <ProductImage
-                src={displayImage}
-                alt={`Foto ${instrument.name} varian ${
-                  selectedVariant?.variant_name || "utama"
-                }`}
-                category={instrument.category || instrument.instrument_type}
-                brand={brandName}
-                className="h-[340px] w-full rounded-xl"
-                imgClassName="max-h-[340px] w-auto max-w-full object-contain transition-transform duration-300 hover:scale-[1.03]"
-                iconSize={64}
-              />
-
-              <div className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-white/90 backdrop-blur-md border border-white px-3.5 py-1 text-[11px] font-bold text-[#0F1B2D] shadow-xs">
-                <ShieldCheck size={14} className="text-emerald-600" aria-hidden="true" />
-                <span>Unit Baru Bergaransi Resmi</span>
-              </div>
+              {/* Strip thumbnail hanya muncul jika > 1 foto */}
+              {galleryPhotos.length > 1 && (
+                <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                  {galleryPhotos.map((url, idx) => {
+                    const selected = displayImage === url;
+                    return (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() => setActivePhoto(url)}
+                        aria-label={`Lihat foto ${idx + 1}`}
+                        className={`h-16 w-16 shrink-0 rounded-xl border bg-white p-1 overflow-hidden cursor-pointer transition-all ${
+                          selected
+                            ? "border-accent ring-2 ring-accent/30"
+                            : "border-ink/15 hover:border-ink/30"
+                        }`}
+                      >
+                        <img
+                          src={url}
+                          alt={`${instrument.name} sudut ${idx + 1}`}
+                          className="h-full w-full object-contain"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            {/* Deskripsi & Fakta Spesifik Hardware */}
+            {/* Deskripsi Produk */}
             <section className="fp-glass-card p-6 lg:p-7">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-[#0F1B2D]/10 pb-3">
-                <h2 className="font-display font-bold text-base text-[#0F1B2D] flex items-center gap-2">
-                  <Sparkles size={16} className="text-[#E8622C]" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-ink/10 pb-3">
+                <h2 className="font-display font-bold text-base text-ink flex items-center gap-2">
+                  <Sparkles size={16} className="text-accent-strong" aria-hidden="true" />
                   <span>Deskripsi Produk</span>
                 </h2>
                 <div className="flex items-center gap-1.5 text-xs text-emerald-800 bg-emerald-500/12 border border-emerald-500/25 px-3 py-1 rounded-full font-bold tabular-nums">
@@ -350,62 +404,57 @@ export default function ProductDetail() {
                   <span>Garansi Resmi {instrument.warranty_months || 12} Bulan</span>
                 </div>
               </div>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-[#3A4A63] editorial-measure">
+              <p className="whitespace-pre-line text-sm leading-relaxed text-ink-secondary editorial-measure">
                 {instrument.description ||
                   "Peralatan kamera dan produksi resmi di Focalpoint.pro."}
               </p>
 
               <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 shadow-xs">
-                  <Award className="text-[#E8622C] mb-2" size={18} aria-hidden="true" />
-                  <p className="text-xs font-bold text-[#0F1B2D]">Kondisi Baru (BNIB)</p>
-                  <p className="text-[11px] text-[#3A4A63] mt-0.5">
+                <div className="rounded-2xl border border-white/80 bg-white/70 p-4 shadow-xs">
+                  <Award className="text-accent-strong mb-2" size={18} aria-hidden="true" />
+                  <p className="text-xs font-bold text-ink">Kondisi Baru (BNIB)</p>
+                  <p className="text-xs text-ink-secondary mt-0.5">
                     Garansi resmi merek {instrument.warranty_months || 12} bulan
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 shadow-xs">
-                  <Store className="text-[#E8622C] mb-2" size={18} aria-hidden="true" />
-                  <p className="text-xs font-bold text-[#0F1B2D]">Ambil di 5 Showroom</p>
-                  <p className="text-[11px] text-[#3A4A63] mt-0.5">
-                    Cek kelengkapan unit langsung di cabang pilihan Anda
+                <div className="rounded-2xl border border-white/80 bg-white/70 p-4 shadow-xs">
+                  <Store className="text-accent-strong mb-2" size={18} aria-hidden="true" />
+                  <p className="text-xs font-bold text-ink">Click &amp; Collect</p>
+                  <p className="text-xs text-ink-secondary mt-0.5">
+                    Cek kelengkapan unit di showroom cabang
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 shadow-xs">
-                  <Truck className="text-[#E8622C] mb-2" size={18} aria-hidden="true" />
-                  <p className="text-xs font-bold text-[#0F1B2D]">Pengiriman Terlindungi</p>
-                  <p className="text-[11px] text-[#3A4A63] mt-0.5">
-                    Estimasi tiba 1–4 hari kerja ke alamat tujuan
+                <div className="rounded-2xl border border-white/80 bg-white/70 p-4 shadow-xs">
+                  <Truck className="text-accent-strong mb-2" size={18} aria-hidden="true" />
+                  <p className="text-xs font-bold text-ink">Pengiriman Terproteksi</p>
+                  <p className="text-xs text-ink-secondary mt-0.5">
+                    Kemasan proteksi untuk pengiriman ekspedisi
                   </p>
                 </div>
               </div>
             </section>
 
-            {/* Spesifikasi Teknis Sensor & Hardware */}
+            {/* Spesifikasi Teknis */}
             <section className="fp-glass-card p-6 lg:p-7">
-              <h2 className="font-display font-bold text-base text-[#0F1B2D] mb-4 flex items-center gap-2">
-                <Layers size={16} className="text-[#E8622C]" aria-hidden="true" />
+              <h2 className="font-display font-bold text-base text-ink mb-4 flex items-center gap-2">
+                <Layers size={16} className="text-accent-strong" aria-hidden="true" />
                 <span>Spesifikasi Teknis</span>
               </h2>
-              <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md overflow-hidden shadow-xs">
+              <div className="rounded-2xl border border-ink/10 bg-white/70 overflow-hidden shadow-xs">
                 {Array.isArray(instrument.specs_list) && instrument.specs_list.length > 0 ? (
-                  <table className="w-full text-left text-xs sm:text-sm divide-y divide-[#0F1B2D]/10">
+                  <table className="w-full text-left text-xs sm:text-sm divide-y divide-ink/10">
                     <tbody>
                       {instrument.specs_list.map((row, idx) => (
-                        <tr key={idx} className={idx % 2 === 0 ? "bg-white/40" : "bg-transparent"}>
+                        <tr key={idx} className={idx % 2 === 0 ? "bg-white/60" : "bg-transparent"}>
                           {row.label ? (
                             <>
-                              <th
-                                scope="row"
-                                className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63] align-top"
-                              >
+                              <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-ink-secondary align-top">
                                 {row.label}
                               </th>
-                              <td className="px-4 py-2.5 font-semibold text-[#0F1B2D]">
-                                {row.value}
-                              </td>
+                              <td className="px-4 py-2.5 font-semibold text-ink">{row.value}</td>
                             </>
                           ) : (
-                            <td colSpan={2} className="px-4 py-2.5 text-[#0F1B2D]">
+                            <td colSpan={2} className="px-4 py-2.5 text-ink">
                               {row.value}
                             </td>
                           )}
@@ -414,27 +463,33 @@ export default function ProductDetail() {
                     </tbody>
                   </table>
                 ) : (
-                  <table className="w-full text-left text-xs sm:text-sm divide-y divide-[#0F1B2D]/10">
+                  <table className="w-full text-left text-xs sm:text-sm divide-y divide-ink/10">
                     <tbody>
-                      <tr className="bg-white/40">
-                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63]">Merek</th>
-                        <td className="px-4 py-2.5 font-semibold text-[#0F1B2D]">{brandName}</td>
+                      <tr className="bg-white/60">
+                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-ink-secondary">
+                          Merek
+                        </th>
+                        <td className="px-4 py-2.5 font-semibold text-ink">{brandName}</td>
                       </tr>
                       <tr>
-                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63]">Kategori</th>
-                        <td className="px-4 py-2.5 font-semibold text-[#0F1B2D]">
-                          {instrument.category || instrument.instrument_type || "Peralatan Kamera"}
-                        </td>
+                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-ink-secondary">
+                          Kategori
+                        </th>
+                        <td className="px-4 py-2.5 font-semibold text-ink">{categoryName}</td>
                       </tr>
-                      <tr className="bg-white/40">
-                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63]">Kode SKU</th>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-[#0F1B2D]">
+                      <tr className="bg-white/60">
+                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-ink-secondary">
+                          Kode SKU
+                        </th>
+                        <td className="px-4 py-2.5 font-mono font-semibold text-ink">
                           {selectedVariant?.sku_code || instrument.sku_prefix || "-"}
                         </td>
                       </tr>
                       <tr>
-                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-[#3A4A63]">Bobot Kemasan</th>
-                        <td className="px-4 py-2.5 font-semibold text-[#0F1B2D] tabular-nums">
+                        <th scope="row" className="w-2/5 px-4 py-2.5 font-medium text-ink-secondary">
+                          Bobot Kemasan
+                        </th>
+                        <td className="px-4 py-2.5 font-semibold text-ink tabular-nums">
                           {selectedVariant?.weight_kg || 2.5} kg
                         </td>
                       </tr>
@@ -446,69 +501,100 @@ export default function ProductDetail() {
 
             {/* Gear Troubleshooter */}
             <section className="fp-glass-card p-6 lg:p-7">
-              <div className="rounded-2xl border border-white/80 bg-white/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="rounded-2xl border border-ink/10 bg-white/75 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-2 text-[#0F1B2D]">
-                    <Stethoscope size={16} className="text-[#E8622C]" aria-hidden="true" />
-                    <h2 className="font-display font-bold text-sm">Ada masalah dengan gear ini?</h2>
+                  <div className="flex items-center gap-2 text-ink">
+                    <Stethoscope size={16} className="text-accent-strong" aria-hidden="true" />
+                    <h2 className="font-display font-bold text-sm">Ada kendala dengan perangkat ini?</h2>
                   </div>
-                  <p className="mt-1.5 text-xs text-[#3A4A63] leading-relaxed">
-                    Jawab beberapa pertanyaan dan sistem pakar akan menelusuri penyebab beserta langkah perbaikannya.
+                  <p className="mt-1.5 text-xs text-ink-secondary leading-relaxed">
+                    Jawab beberapa pertanyaan diagnostik untuk melihat langkah pemeriksaan perangkat.
                   </p>
                 </div>
                 <Link
                   to="/troubleshoot"
                   className="fp-btn-glass-secondary !py-2 !px-4 !text-xs shrink-0"
                 >
-                  Mulai Troubleshooter
+                  Buka Troubleshooter
                 </Link>
               </div>
             </section>
 
             {/* Ketersediaan Lintas Cabang Showroom */}
             <section className="fp-glass-card p-6 lg:p-7">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="font-display font-bold text-base text-[#0F1B2D] flex items-center gap-2 uppercase tracking-wider">
-                  <MapPin size={16} className="text-[#E8622C]" aria-hidden="true" />
-                  <span>Ketersediaan di Showroom Resmi</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 className="font-display font-bold text-base text-ink flex items-center gap-2 uppercase tracking-wider">
+                  <MapPin size={16} className="text-accent-strong" aria-hidden="true" />
+                  <span>Ketersediaan di Cabang Showroom</span>
                 </h2>
                 <Link
                   to="/offline-stores"
-                  className="text-xs font-bold text-[#E8622C] hover:underline"
+                  className="text-xs font-bold text-accent-strong hover:underline"
                 >
-                  Lihat 5 Lokasi Cabang
+                  Lihat Lokasi Cabang
                 </Link>
               </div>
-              <p className="text-xs text-[#3A4A63] mb-3">
-                Pilih opsi Click &amp; Collect pada tahap Checkout untuk mengambil dan menguji unit ini di showroom resmi Focalpoint Pro:
+              <p className="text-xs text-ink-secondary mb-3">
+                Status kesiapan unit untuk pengambilan Click &amp; Collect berdasarkan varian yang dipilih:
               </p>
-              <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-                <div>
-                  <h3 className="font-display font-bold text-[#0F1B2D] text-sm">
-                    {instrument.branch?.name ||
-                      instrument.location ||
-                      "Focalpoint Pro Flagship — Senayan City & Cabang Mitra"}
-                  </h3>
-                  <p className="text-xs text-[#3A4A63] mt-0.5">
-                    {instrument.branch?.city ||
-                      instrument.city ||
-                      "Jakarta • Bandung • Surabaya • Bali"}
-                  </p>
+
+              {branchStocks.length > 0 ? (
+                <div className="space-y-2">
+                  {branchStocks.map((br) => {
+                    const variantQty =
+                      selectedVariant && br.by_variant
+                        ? Number(br.by_variant[String(selectedVariant.id)] ?? 0)
+                        : Number(br.quantity || 0);
+                    const availableHere = variantQty > 0;
+                    return (
+                      <div
+                        key={br.branch_id}
+                        className="rounded-2xl border border-ink/10 bg-white/75 px-4 py-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-display font-bold text-xs sm:text-sm text-ink truncate">
+                            {br.short_name || br.branch_name}
+                          </p>
+                          <p className="text-xs text-ink-secondary">{br.city}</p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${
+                            availableHere
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                              : "border-ink/10 bg-surface-subtle text-ink-secondary"
+                          }`}
+                        >
+                          {availableHere ? "Tersedia di cabang" : "Perlu transfer stok"}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
-                <span className="text-[11px] bg-emerald-500/12 border border-emerald-500/25 text-emerald-800 font-bold px-3 py-1 rounded-full">
-                  Mendukung Click &amp; Collect
-                </span>
-              </div>
+              ) : (
+                <div className="rounded-2xl border border-ink/10 bg-white/70 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display font-bold text-ink text-sm">
+                      Showroom Resmi Focalpoint.pro
+                    </h3>
+                    <p className="text-xs text-ink-secondary mt-0.5">
+                      Jakarta • Bandung • Surabaya • Bali
+                    </p>
+                  </div>
+                  <span className="text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold px-3 py-1 rounded-full">
+                    Mendukung Click &amp; Collect
+                  </span>
+                </div>
+              )}
             </section>
 
-            {/* Paket Bundling Hemat */}
+            {/* Paket Bundling */}
             {bundles.length > 0 && (
               <section className="fp-dark-glass-section !rounded-3xl p-6 lg:p-7 border border-white/10">
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="font-display font-bold text-base text-white uppercase tracking-wider">
-                    Rekomendasi Paket Bundling Rig
+                    Rekomendasi Paket Rig
                   </h2>
-                  <span className="text-[11px] font-bold text-[#E8622C]">Harga Paket Khusus</span>
+                  <span className="text-xs font-bold text-orange-300">Harga Paket</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {bundles.map((b) => (
@@ -517,15 +603,13 @@ export default function ProductDetail() {
                       className="fp-glass-card-dark p-4 flex flex-col justify-between"
                     >
                       <div>
-                        <span className="text-[10px] font-bold text-[#E8622C] uppercase tracking-wider">
+                        <span className="text-[11px] font-bold text-orange-300 uppercase tracking-wider">
                           {b.bundle_code}
                         </span>
                         <h3 className="font-display text-xs font-bold text-white mt-0.5">
                           {b.name}
                         </h3>
-                        <p className="text-[11px] text-white/70 mt-1 line-clamp-2">
-                          {b.description}
-                        </p>
+                        <p className="text-xs text-white/75 mt-1 line-clamp-2">{b.description}</p>
                       </div>
                       <div className="mt-3 pt-2 border-t border-white/10 flex items-baseline justify-between">
                         <span className="tabular-nums font-display text-sm font-extrabold text-white">
@@ -533,9 +617,9 @@ export default function ProductDetail() {
                         </span>
                         <Link
                           to="/offline-stores"
-                          className="text-[11px] font-bold text-[#E8622C] hover:underline inline-flex items-center gap-0.5"
+                          className="text-xs font-bold text-orange-300 hover:underline inline-flex items-center gap-0.5"
                         >
-                          <span>Info Paket</span>
+                          <span>Cek di Cabang</span>
                           <ArrowRight size={11} aria-hidden="true" />
                         </Link>
                       </div>
@@ -546,20 +630,20 @@ export default function ProductDetail() {
             )}
           </div>
 
-          {/* Kolom Kanan (5 Kolom): Pemilih Varian, Harga, Info Pengiriman, & Satu CTA Utama */}
+          {/* Kolom Kanan (5 Kolom): Sticky Buy Box Desktop */}
           <div className="lg:col-span-5">
-            <div className="sticky top-24 fp-glass-card p-6 lg:p-7">
+            <div className="lg:sticky lg:top-24 fp-glass-card p-6 lg:p-7">
               <div className="mb-4">
-                <p className="text-xs font-bold text-[#E8622C] uppercase tracking-widest">
+                <p className="text-xs font-bold text-accent-strong uppercase tracking-widest">
                   {brandName}
                 </p>
-                <h1 className="mt-1 font-display font-extrabold text-xl sm:text-2xl text-[#0F1B2D] tracking-tight">
+                <h1 className="mt-1 font-display font-extrabold text-xl sm:text-2xl text-ink tracking-tight">
                   {instrument.name}
                 </h1>
 
                 {reviewsList.length > 0 && (
                   <div className="flex items-center gap-2 mt-2">
-                    <div className="flex items-center gap-1 text-[#E8622C] text-sm font-bold tabular-nums">
+                    <div className="flex items-center gap-1 text-accent-strong text-sm font-bold tabular-nums">
                       <span aria-hidden="true">★</span>
                       <span>
                         {(
@@ -568,70 +652,78 @@ export default function ProductDetail() {
                         ).toFixed(1)}
                       </span>
                     </div>
-                    <span className="text-xs text-[#0F1B2D]/20" aria-hidden="true">
+                    <span className="text-xs text-ink/30" aria-hidden="true">
                       •
                     </span>
                     <a
                       href="#reviews-section"
-                      className="text-xs font-bold text-[#3A4A63] hover:text-[#E8622C] underline underline-offset-2 transition-colors"
+                      className="text-xs font-bold text-ink-secondary hover:text-accent-strong underline underline-offset-2 transition-colors"
                     >
-                      Lihat {reviewsList.length} Ulasan Pelanggan
+                      Lihat {reviewsList.length} Ulasan
                     </a>
                   </div>
                 )}
               </div>
 
-              {/* Harga & Diskon Clearance */}
-              <div className="border-y border-[#0F1B2D]/10 py-4 my-4">
-                {isClearance && (
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="inline-flex items-center rounded-full bg-[#E8622C] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                      Diskon Clearance -{selectedVariant.discount_percent}%
+              {/* Harga & Status Ketersediaan */}
+              <div className="border-y border-ink/10 py-4 my-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${availabilityTone}`}
+                  >
+                    {availabilityLabel}
+                  </span>
+                  {isClearance && (
+                    <span className="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-white">
+                      Diskon -{selectedVariant.discount_percent}%
                     </span>
-                    {selectedVariant.clearance_note && (
-                      <span className="text-xs text-[#E8622C] font-bold">
-                        {selectedVariant.clearance_note}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div className="flex items-baseline gap-2.5 tabular-nums">
+                  )}
+                </div>
+
+                <div className="flex items-baseline gap-2.5 tabular-nums flex-wrap">
                   {isClearance ? (
                     <>
-                      <span className="font-display text-2xl sm:text-3xl font-extrabold text-[#E8622C]">
+                      <span className="font-display text-2xl sm:text-3xl font-extrabold text-accent-strong">
                         {formatRupiah(activePrice)}
                       </span>
-                      <span className="text-sm font-bold text-[#3A4A63] line-through">
+                      <span className="text-sm font-bold text-ink-secondary line-through">
                         {formatRupiah(normalPrice)}
                       </span>
                     </>
                   ) : (
-                    <span className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F1B2D]">
+                    <span className="font-display text-2xl sm:text-3xl font-extrabold text-ink">
                       {formatRupiah(activePrice)}
                     </span>
                   )}
-                  <span className="text-xs text-[#3A4A63] font-normal">/ unit (Termasuk PPN)</span>
+                  <span className="text-xs text-ink-secondary">/ unit</span>
                 </div>
+
                 {selectedVariant?.sku_code && (
-                  <p className="mt-1.5 text-xs text-[#3A4A63] tabular-nums">
-                    Kode SKU Varian:{" "}
-                    <strong className="text-[#0F1B2D] font-bold">{selectedVariant.sku_code}</strong>
+                  <p className="mt-1.5 text-xs text-ink-secondary tabular-nums">
+                    Kode SKU: <strong className="text-ink font-bold">{selectedVariant.sku_code}</strong>
                   </p>
                 )}
               </div>
 
-              {/* Pemilih Varian (hanya tampil jika produk punya > 1 varian) */}
+              {/* Pemilih Varian */}
               {variants.length > 1 && (
                 <div className="mb-6">
-                  <span className="block text-xs font-bold uppercase tracking-wider text-[#0F1B2D] mb-2.5">
+                  <span className="block text-xs font-bold uppercase tracking-wider text-ink mb-2.5">
                     Pilih Varian Konfigurasi
                   </span>
-                  <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Pilih varian instrumen">
+                  <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Pilih varian produk">
                     {variants.map((v) => {
                       const isSelected = selectedVariant?.id === v.id;
-                      const stock =
-                        v.stock !== undefined ? v.stock : v.remaining_quota || 0;
-                      const soldOut = stock <= 0;
+                      const vStock = Number(v.stock !== undefined ? v.stock : v.remaining_quota || 0);
+                      const vStatus =
+                        vStock <= 0 ? "Habis" : vStock <= 3 ? "Stok terbatas" : "Tersedia";
+                      const vStatusTone =
+                        vStock <= 0
+                          ? "text-rose-800 bg-rose-50 border-rose-200"
+                          : vStock <= 3
+                          ? "text-status-warning-text bg-status-warning-bg border-status-warning-border"
+                          : "text-emerald-800 bg-emerald-50 border-emerald-200";
+
                       return (
                         <button
                           key={v.id}
@@ -642,38 +734,39 @@ export default function ProductDetail() {
                             setSelectedVariant(v);
                             setQuantity(1);
                             setNotifyRequested(false);
+                            if (v.image_url) setActivePhoto(v.image_url);
                           }}
                           className={`flex items-center justify-between rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                             isSelected
-                              ? "border-[#E8622C] bg-[#E8622C]/10 ring-1 ring-[#E8622C]"
-                              : soldOut
-                              ? "border-white/80 bg-white/40 opacity-70 hover:border-[#0F1B2D]/20"
-                              : "border-white/80 bg-white/70 hover:bg-white hover:border-[#E8622C]/40"
+                              ? "border-accent bg-accent/10 ring-1 ring-accent"
+                              : vStock <= 0
+                              ? "border-ink/10 bg-white/50 opacity-75 hover:border-ink/25"
+                              : "border-ink/10 bg-white/80 hover:bg-white hover:border-accent/40"
                           }`}
                         >
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-bold text-[#0F1B2D]">
+                              <span className="text-sm font-bold text-ink">
                                 {v.variant_name || v.color_finish || v.tier_name}
                               </span>
                               {v.is_clearance_active ? (
-                                <span className="text-[10px] font-bold uppercase text-[#E8622C] bg-[#E8622C]/15 border border-[#E8622C]/30 px-2 py-0.5 rounded-full">
+                                <span className="text-[11px] font-bold uppercase text-accent-strong bg-accent/10 border border-accent/30 px-2 py-0.5 rounded-full">
                                   -{v.discount_percent}%
                                 </span>
                               ) : null}
                             </div>
-                            <div className="mt-1 flex items-center gap-2 text-xs text-[#3A4A63] tabular-nums">
+                            <div className="mt-1 flex items-center gap-2 text-xs text-ink-secondary tabular-nums">
                               {v.is_clearance_active && v.clearance_price ? (
                                 <>
-                                  <span className="font-bold text-[#E8622C]">
+                                  <span className="font-bold text-accent-strong">
                                     {formatRupiah(v.clearance_price)}
                                   </span>
-                                  <span className="line-through text-[#3A4A63]/60">
+                                  <span className="line-through text-ink-secondary/60">
                                     {formatRupiah(v.price)}
                                   </span>
                                 </>
                               ) : (
-                                <span className="font-bold text-[#0F1B2D]">
+                                <span className="font-bold text-ink">
                                   {formatRupiah(v.price)}
                                 </span>
                               )}
@@ -681,17 +774,11 @@ export default function ProductDetail() {
                             </div>
                           </div>
 
-                          <div className="text-right shrink-0">
-                            {soldOut ? (
-                              <span className="text-[11px] font-bold text-rose-800 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
-                                Stok Habis
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full tabular-nums">
-                                Tersedia ({stock} unit)
-                              </span>
-                            )}
-                          </div>
+                          <span
+                            className={`text-xs font-bold border px-2.5 py-0.5 rounded-full shrink-0 ${vStatusTone}`}
+                          >
+                            {vStatus}
+                          </span>
                         </button>
                       );
                     })}
@@ -704,25 +791,25 @@ export default function ProductDetail() {
                 <div className="mb-5">
                   <label
                     htmlFor="qty-display"
-                    className="block text-xs font-bold uppercase tracking-wider text-[#0F1B2D] mb-2"
+                    className="block text-xs font-bold uppercase tracking-wider text-ink mb-2"
                   >
                     Jumlah Unit
                   </label>
                   <div className="flex items-center gap-3">
-                    <div className="inline-flex items-center rounded-full border border-white/80 bg-white/75 backdrop-blur-md shadow-xs p-0.5">
+                    <div className="inline-flex items-center rounded-full border border-ink/15 bg-white shadow-xs p-0.5">
                       <button
                         type="button"
                         aria-label="Kurangi jumlah unit"
                         onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                         disabled={quantity <= 1}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-[#0F1B2D] hover:bg-[#0F1B2D]/[0.06] disabled:opacity-30 font-bold transition-all cursor-pointer"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-ink hover:bg-ink/[0.06] disabled:opacity-30 font-bold transition-all cursor-pointer"
                       >
                         −
                       </button>
                       <span
                         id="qty-display"
                         aria-live="polite"
-                        className="px-3 py-1 text-sm font-bold text-[#0F1B2D] min-w-[36px] text-center tabular-nums"
+                        className="px-3 py-1 text-sm font-bold text-ink min-w-[36px] text-center tabular-nums"
                       >
                         {quantity}
                       </span>
@@ -731,43 +818,40 @@ export default function ProductDetail() {
                         aria-label="Tambah jumlah unit"
                         onClick={() => setQuantity((q) => Math.min(activeStock || 10, q + 1))}
                         disabled={quantity >= activeStock}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-[#0F1B2D] hover:bg-[#0F1B2D]/[0.06] disabled:opacity-30 font-bold transition-all cursor-pointer"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-ink hover:bg-ink/[0.06] disabled:opacity-30 font-bold transition-all cursor-pointer"
                       >
                         +
                       </button>
                     </div>
-                    <span className="text-xs text-[#3A4A63] tabular-nums">
-                      Maksimal {activeStock} unit tersedia
-                    </span>
                   </div>
                 </div>
               )}
 
               {/* Ringkasan Sebelum Membeli */}
-              <div className="mb-6 rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 space-y-2 text-xs shadow-xs">
-                <div className="flex items-center justify-between text-[#3A4A63]">
+              <div className="mb-6 rounded-2xl border border-ink/10 bg-white/75 p-4 space-y-2 text-xs shadow-xs">
+                <div className="flex items-center justify-between text-ink-secondary">
                   <span>Subtotal ({quantity} unit)</span>
-                  <span className="font-bold text-[#0F1B2D] tabular-nums">{formatRupiah(total)}</span>
+                  <span className="font-bold text-ink tabular-nums">{formatRupiah(total)}</span>
                 </div>
-                <div className="flex items-center justify-between text-[#3A4A63]">
+                <div className="flex items-center justify-between text-ink-secondary">
                   <span>Opsi Pemenuhan</span>
-                  <span className="text-[#0F1B2D] font-bold">
-                    Click &amp; Collect (Rp 0) / Kargo Kayu
-                  </span>
+                  <span className="text-ink font-bold">Click &amp; Collect / Ekspedisi</span>
                 </div>
-                <div className="flex items-center justify-between text-[#3A4A63]">
+                <div className="flex items-center justify-between text-ink-secondary">
                   <span>Kebijakan Retur</span>
-                  <span className="text-[#0F1B2D] font-medium">Jaminan Retur 7 Hari &amp; Asuransi</span>
+                  <Link to="/help?info=kebijakan-retur" className="text-accent-strong font-medium hover:underline">
+                    Lihat Ketentuan Retur
+                  </Link>
                 </div>
-                <div className="border-t border-[#0F1B2D]/10 pt-2 flex items-center justify-between">
-                  <span className="font-bold text-sm text-[#0F1B2D]">Estimasi Total Barang</span>
-                  <span className="font-display font-extrabold text-base text-[#0F1B2D] tabular-nums">
+                <div className="border-t border-ink/10 pt-2 flex items-center justify-between">
+                  <span className="font-bold text-sm text-ink">Estimasi Subtotal</span>
+                  <span className="font-display font-extrabold text-base text-ink tabular-nums">
                     {formatRupiah(total)}
                   </span>
                 </div>
               </div>
 
-              {/* Satu CTA Utama */}
+              {/* CTA Utama */}
               {!isSoldOut ? (
                 <div className="space-y-2.5">
                   <button
@@ -775,25 +859,25 @@ export default function ProductDetail() {
                     onClick={goCheckout}
                     className="fp-btn-glass-primary w-full !py-3.5 !text-sm !font-bold"
                   >
-                    <span>Lanjut ke Checkout / Ambil di Cabang</span>
+                    <span>Lanjut ke Checkout</span>
                     <ArrowRight size={15} aria-hidden="true" />
                   </button>
-                  <p className="text-center text-[11px] text-[#3A4A63]">
-                    Pembayaran mendukung QRIS, Virtual Account Bank, atau E-Wallet.
+                  <p className="text-center text-xs text-ink-secondary">
+                    Pembayaran Simulasi (Demo) · E-Invoice &amp; garansi resmi
                   </p>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-white/80 bg-white/60 backdrop-blur-md p-4 space-y-3 shadow-xs">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#0F1B2D]">
-                    <BellRing size={15} className="text-[#E8622C] shrink-0" aria-hidden="true" />
-                    <span>Varian Ini Sedang Habis — Beritahu Saya Saat Tersedia</span>
+                <div className="rounded-2xl border border-ink/10 bg-white/75 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                    <BellRing size={15} className="text-accent-strong shrink-0" aria-hidden="true" />
+                    <span>Varian Sedang Habis — Beritahu Saya</span>
                   </div>
                   {notifyRequested ? (
                     <p
                       role="status"
                       className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl"
                     >
-                      Permintaan notifikasi restock untuk {notifyEmail} telah aktif.
+                      Permintaan notifikasi restock untuk {notifyEmail} dicatat.
                     </p>
                   ) : (
                     <form onSubmit={handleNotifyRestock} className="flex gap-2">
@@ -806,8 +890,8 @@ export default function ProductDetail() {
                         required
                         value={notifyEmail}
                         onChange={(e) => setNotifyEmail(e.target.value)}
-                        placeholder="Masukkan alamat email Anda..."
-                        className="rounded-full border border-white/80 bg-white/80 px-4 py-2 text-xs text-[#0F1B2D] flex-1 focus:border-[#E8622C] focus:outline-none"
+                        placeholder="Email Anda..."
+                        className="rounded-full border border-ink/15 bg-white px-4 py-2 text-xs text-ink flex-1 focus:border-accent focus:outline-none"
                       />
                       <button
                         type="submit"
@@ -827,87 +911,83 @@ export default function ProductDetail() {
         <section
           id="reviews-section"
           aria-labelledby="reviews-heading"
-          className="mt-16 border-t border-[#0F1B2D]/10 pt-12"
+          className="mt-16 border-t border-ink/10 pt-12"
         >
           <div className="mb-8">
             <h2
               id="reviews-heading"
-              className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F1B2D]"
+              className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-ink"
             >
-              Catatan &amp; Penilaian Filmmaker
+              Ulasan Pembeli
             </h2>
-            <p className="text-xs sm:text-sm text-[#3A4A63] mt-1">
-              Ulasan langsung dari sineas dan videografer yang telah menggunakan hardware ini di set produksi.
+            <p className="text-xs sm:text-sm text-ink-secondary mt-1">
+              Catatan penggunaan perangkat dari pelanggan Focalpoint.pro.
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Kolom Kiri: Ringkasan Rating & Formulir Ulasan */}
+            {/* Kolom Kiri: Ringkasan (hanya jika > 0 ulasan) & Form (hanya jika login) */}
             <div className="lg:col-span-5 space-y-6">
-              <div className="fp-glass-card p-6">
-                <div className="flex items-center gap-4 border-b border-[#0F1B2D]/10 pb-5">
-                  <div className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0F1B2D] tabular-nums">
-                    {reviewsList.length > 0
-                      ? (
-                          reviewsList.reduce((acc, r) => acc + (r.rating || 5), 0) /
-                          reviewsList.length
-                        ).toFixed(1)
-                      : instrument.avg_rating
-                      ? Number(instrument.avg_rating).toFixed(1)
-                      : "—"}
-                  </div>
-                  <div>
-                    <div className="flex items-center text-[#E8622C] text-lg" aria-hidden="true">
-                      {"★".repeat(5)}
+              {reviewsList.length > 0 && (
+                <div className="fp-glass-card p-6">
+                  <div className="flex items-center gap-4 border-b border-ink/10 pb-5">
+                    <div className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-ink tabular-nums">
+                      {(
+                        reviewsList.reduce((acc, r) => acc + (r.rating || 5), 0) /
+                        reviewsList.length
+                      ).toFixed(1)}
                     </div>
-                    <p className="text-xs font-bold text-[#3A4A63] mt-1 tabular-nums">
-                      Berdasarkan {reviewsList.length} ulasan tercatat
-                    </p>
+                    <div>
+                      <div className="flex items-center text-accent-strong text-lg" aria-hidden="true">
+                        {"★".repeat(
+                          Math.round(
+                            reviewsList.reduce((acc, r) => acc + (r.rating || 5), 0) /
+                              reviewsList.length
+                          )
+                        )}
+                      </div>
+                      <p className="text-xs font-bold text-ink-secondary mt-1 tabular-nums">
+                        Berdasarkan {reviewsList.length} ulasan tercatat
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 mt-5">
+                    {[5, 4, 3, 2, 1].map((sVal) => {
+                      const count = reviewsList.filter((r) => (r.rating || 5) === sVal).length;
+                      const pct = Math.round((count / reviewsList.length) * 100);
+                      return (
+                        <div
+                          key={sVal}
+                          className="flex items-center gap-2 text-xs font-medium text-ink-secondary tabular-nums"
+                        >
+                          <span className="w-7 text-right font-bold text-ink">{sVal} ★</span>
+                          <div className="flex-1 h-2 bg-white rounded-full overflow-hidden border border-ink/10">
+                            <div
+                              className="h-full bg-accent transition-all duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-10 text-right text-xs text-ink-secondary">{pct}%</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
+              )}
 
-                <div className="space-y-2 mt-5">
-                  {[5, 4, 3, 2, 1].map((sVal) => {
-                    const count = reviewsList.filter((r) => (r.rating || 5) === sVal).length;
-                    const pct =
-                      reviewsList.length > 0
-                        ? Math.round((count / reviewsList.length) * 100)
-                        : 0;
-                    return (
-                      <div
-                        key={sVal}
-                        className="flex items-center gap-2 text-xs font-medium text-[#3A4A63] tabular-nums"
-                      >
-                        <span className="w-7 text-right font-bold text-[#0F1B2D]">{sVal} ★</span>
-                        <div className="flex-1 h-2 bg-white/70 rounded-full overflow-hidden border border-white">
-                          <div
-                            className="h-full bg-[#E8622C] transition-all duration-300"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <span className="w-10 text-right text-[11px] text-[#3A4A63]">
-                          {pct}%
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Form Tulis Ulasan */}
+              {/* Form Tulis Ulasan: hanya tampil penuh jika login */}
               <div className="fp-glass-card p-6 space-y-4">
-                <div className="flex items-center gap-2 border-b border-[#0F1B2D]/10 pb-3">
-                  <MessageSquare className="w-4 h-4 text-[#E8622C]" aria-hidden="true" />
-                  <h3 className="font-display font-bold text-sm text-[#0F1B2D]">
-                    Bagikan Ulasan Cinema Gear Ini
-                  </h3>
+                <div className="flex items-center gap-2 border-b border-ink/10 pb-3">
+                  <MessageSquare className="w-4 h-4 text-accent-strong" aria-hidden="true" />
+                  <h3 className="font-display font-bold text-sm text-ink">Tulis Ulasan</h3>
                 </div>
 
                 {isAuthenticated ? (
                   <form onSubmit={submitReview} className="space-y-4">
                     <fieldset>
-                      <legend className="block text-xs font-bold uppercase tracking-wider text-[#0F1B2D] mb-1.5">
-                        Penilaian Bintang (1 – 5)
+                      <legend className="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">
+                        Penilaian (1 – 5)
                       </legend>
                       <div className="flex items-center gap-1.5">
                         {[1, 2, 3, 4, 5].map((star) => (
@@ -925,15 +1005,15 @@ export default function ProductDetail() {
                               aria-hidden="true"
                               className={
                                 (hoverRating || newRating) >= star
-                                  ? "text-[#E8622C]"
-                                  : "text-[#3A4A63]/30"
+                                  ? "text-accent-strong"
+                                  : "text-ink-secondary/30"
                               }
                             >
                               ★
                             </span>
                           </button>
                         ))}
-                        <span className="text-xs font-bold text-[#0F1B2D] ml-2 tabular-nums">
+                        <span className="text-xs font-bold text-ink ml-2 tabular-nums">
                           {hoverRating || newRating} / 5
                         </span>
                       </div>
@@ -943,15 +1023,15 @@ export default function ProductDetail() {
                       <div>
                         <label
                           htmlFor="review-variant"
-                          className="block text-xs font-bold uppercase tracking-wider text-[#0F1B2D] mb-1"
+                          className="block text-xs font-bold uppercase tracking-wider text-ink mb-1"
                         >
-                          Varian / Finishing yang Digunakan
+                          Varian
                         </label>
                         <select
                           id="review-variant"
                           value={newVariantName}
                           onChange={(e) => setNewVariantName(e.target.value)}
-                          className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
+                          className="w-full rounded-full border border-ink/15 bg-white px-4 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                         >
                           <option value="">Pilih Varian (Opsional)</option>
                           {variants.map((v) => (
@@ -966,7 +1046,7 @@ export default function ProductDetail() {
                     <div>
                       <label
                         htmlFor="review-title"
-                        className="block text-xs font-bold uppercase tracking-wider text-[#0F1B2D] mb-1"
+                        className="block text-xs font-bold uppercase tracking-wider text-ink mb-1"
                       >
                         Judul Ulasan
                       </label>
@@ -975,25 +1055,25 @@ export default function ProductDetail() {
                         type="text"
                         value={newTitle}
                         onChange={(e) => setNewTitle(e.target.value)}
-                        placeholder="Contoh: Sensor Bersih, Dynamic Range Luas & Warna Sinematik Mantap"
-                        className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
+                        placeholder="Ringkasan pengalaman Anda..."
+                        className="w-full rounded-full border border-ink/15 bg-white px-4 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor="review-comment"
-                        className="block text-xs font-bold uppercase tracking-wider text-[#0F1B2D] mb-1"
+                        className="block text-xs font-bold uppercase tracking-wider text-ink mb-1"
                       >
-                        Detail Pengalaman Penggunaan Hardware *
+                        Detail Ulasan *
                       </label>
                       <textarea
                         id="review-comment"
                         rows={4}
                         value={newComment}
                         onChange={(e) => setNewComment(e.target.value)}
-                        placeholder="Jelaskan kualitas gambar, performa sensor, ketajaman optik, kestabilan gimbal, dan kondisi saat pengiriman..."
-                        className="w-full rounded-2xl border border-white/80 bg-white/70 p-3 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#E8622C] focus:outline-none"
+                        placeholder="Bagikan kualitas dan kondisi perangkat..."
+                        className="w-full rounded-2xl border border-ink/15 bg-white p-3 text-xs text-ink leading-relaxed focus:border-accent focus:outline-none"
                         required
                       />
                     </div>
@@ -1007,16 +1087,16 @@ export default function ProductDetail() {
                     </button>
                   </form>
                 ) : (
-                  <div className="p-5 bg-white/50 backdrop-blur-md rounded-2xl border border-white/80 text-center space-y-3">
-                    <p className="text-xs text-[#3A4A63]">
-                      Masuk ke akun Anda untuk membagikan ulasan pengalaman menggunakan hardware sinema ini.
+                  <div className="p-5 bg-white/70 rounded-2xl border border-ink/10 text-center space-y-3">
+                    <p className="text-xs text-ink-secondary">
+                      Masuk ke akun Anda untuk menulis ulasan produk ini.
                     </p>
                     <button
                       type="button"
                       className="fp-btn-glass-primary !py-2 !px-4 !text-xs"
                       onClick={() => navigate("/login", { state: { from: `/products/${id}` } })}
                     >
-                      Masuk untuk Menulis Ulasan
+                      Masuk untuk menulis ulasan
                     </button>
                   </div>
                 )}
@@ -1025,51 +1105,45 @@ export default function ProductDetail() {
 
             {/* Kolom Kanan: Daftar Ulasan */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="flex items-center justify-between pb-2.5 border-b border-[#0F1B2D]/10">
-                <span className="font-display text-xs font-bold text-[#0F1B2D]">
-                  Daftar Ulasan Pelanggan ({reviewsList.length})
+              <div className="flex items-center justify-between pb-2.5 border-b border-ink/10">
+                <span className="font-display text-xs font-bold text-ink">
+                  Daftar Ulasan ({reviewsList.length})
                 </span>
               </div>
 
               {reviewsList.length === 0 ? (
                 <div className="fp-glass-card !p-10 text-center space-y-2">
-                  <Star className="w-7 h-7 text-[#3A4A63] mx-auto opacity-50" aria-hidden="true" />
-                  <p className="font-display text-sm font-bold text-[#0F1B2D]">
-                    Belum Ada Ulasan Tercatat
+                  <Star className="w-7 h-7 text-ink-secondary mx-auto opacity-50" aria-hidden="true" />
+                  <p className="font-display text-sm font-bold text-ink">
+                    Belum ada ulasan untuk produk ini
                   </p>
-                  <p className="text-xs text-[#3A4A63] max-w-sm mx-auto">
-                    Jadilah filmmaker pertama yang menulis ulasan teknis untuk hardware ini.
+                  <p className="text-xs text-ink-secondary max-w-sm mx-auto">
+                    Jadilah pelanggan pertama yang membagikan pengalaman menggunakan perangkat ini.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-3.5">
                   {reviewsList.map((rev) => (
-                    <article
-                      key={rev.id}
-                      className="fp-glass-card !p-5 space-y-3"
-                    >
+                    <article key={rev.id} className="fp-glass-card !p-5 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-full bg-[#0F1B2D] text-white flex items-center justify-center font-display font-bold text-xs shrink-0 shadow-xs">
+                          <div className="h-9 w-9 rounded-full bg-ink text-white flex items-center justify-center font-display font-bold text-xs shrink-0 shadow-xs">
                             {(rev.customer_name || "F").charAt(0).toUpperCase()}
                           </div>
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <p className="text-xs font-bold text-[#0F1B2D]">
-                                {rev.customer_name || "Filmmaker Focalpoint"}
+                              <p className="text-xs font-bold text-ink">
+                                {rev.customer_name || "Pelanggan Focalpoint"}
                               </p>
                               {rev.is_verified_purchase && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-800 font-bold text-[10px] border border-emerald-400/25">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-bold text-[11px] border border-emerald-200">
                                   Pembeli Tercatat
                                 </span>
                               )}
                             </div>
                             {rev.variant_name && (
-                              <p className="text-[11px] text-[#3A4A63] mt-0.5">
-                                Varian:{" "}
-                                <span className="text-[#0F1B2D] font-bold">
-                                  {rev.variant_name}
-                                </span>
+                              <p className="text-xs text-ink-secondary mt-0.5">
+                                Varian: <span className="text-ink font-bold">{rev.variant_name}</span>
                               </p>
                             )}
                           </div>
@@ -1077,13 +1151,13 @@ export default function ProductDetail() {
 
                         <div className="text-right shrink-0">
                           <div
-                            className="text-[#E8622C] text-sm font-bold"
+                            className="text-accent-strong text-sm font-bold"
                             aria-label={`Rating ${rev.rating || 5} dari 5 bintang`}
                           >
                             {"★".repeat(rev.rating || 5)}
                             {"☆".repeat(Math.max(0, 5 - (rev.rating || 5)))}
                           </div>
-                          <time className="block text-[10px] text-[#3A4A63] mt-0.5 tabular-nums">
+                          <time className="block text-xs text-ink-secondary mt-0.5 tabular-nums">
                             {rev.created_at
                               ? new Date(rev.created_at).toLocaleDateString("id-ID", {
                                   day: "numeric",
@@ -1097,11 +1171,11 @@ export default function ProductDetail() {
 
                       <div>
                         {rev.title && (
-                          <h4 className="font-display font-bold text-xs text-[#0F1B2D] mb-1">
+                          <h4 className="font-display font-bold text-xs sm:text-sm text-ink mb-1">
                             {rev.title}
                           </h4>
                         )}
-                        <p className="text-xs text-[#3A4A63] leading-relaxed whitespace-pre-line">
+                        <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed whitespace-pre-line">
                           {rev.comment}
                         </p>
                       </div>
@@ -1112,6 +1186,58 @@ export default function ProductDetail() {
             </div>
           </div>
         </section>
+
+        {/* PRODUK TERKAIT (maks 4) */}
+        {relatedProducts.length > 0 && (
+          <section
+            aria-labelledby="related-heading"
+            className="mt-16 border-t border-ink/10 pt-12"
+          >
+            <div className="flex items-center justify-between gap-4 mb-6">
+              <div>
+                <h2
+                  id="related-heading"
+                  className="font-display text-2xl font-extrabold tracking-tight text-ink"
+                >
+                  Produk Terkait
+                </h2>
+                <p className="text-xs sm:text-sm text-ink-secondary mt-0.5">
+                  Perangkat lain di kategori {categoryName}.
+                </p>
+              </div>
+              <Link
+                to={`/products?category=${encodeURIComponent(categoryName)}`}
+                className="text-xs font-bold text-accent-strong hover:underline inline-flex items-center gap-1"
+              >
+                <span>Lihat semua</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5">
+              {relatedProducts.map((rp) => (
+                <ProductCard key={rp.id} product={rp} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Fixed Mobile Bottom CTA Bar (< lg) */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-ink/10 bg-white/95 backdrop-blur-md px-4 py-3 shadow-lg flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium text-ink-secondary truncate">{instrument.name}</p>
+          <p className="font-display text-base font-extrabold text-ink tabular-nums">
+            {formatRupiah(activePrice)}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={isSoldOut}
+          onClick={goCheckout}
+          className="fp-btn-glass-primary !py-2.5 !px-5 !text-xs shrink-0 disabled:opacity-50"
+        >
+          {isSoldOut ? "Habis" : "Beli Sekarang"}
+        </button>
       </div>
     </div>
   );

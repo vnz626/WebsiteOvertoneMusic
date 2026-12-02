@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import api from "../../api";
 import { CfScaleButtons, CfBar, ReasoningTrace, formatCf } from "../../components/es/EsShared";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const ACTION_META = {
   SELF_FIX: { label: "Bisa diperbaiki sendiri", Icon: Wrench },
@@ -35,24 +36,24 @@ function DiagnosisCard({ d, rank, sessionCode }) {
     <article className="fp-glass-card !p-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-[#3A4A63] flex items-center gap-1.5">
-            <meta.Icon size={14} className="text-[#E8622C]" aria-hidden="true" />
+          <p className="text-xs font-semibold text-ink-secondary flex items-center gap-1.5">
+            <meta.Icon size={14} className="text-accent-strong" aria-hidden="true" />
             {rank === 0 ? "Kemungkinan terbesar" : `Kemungkinan ke-${rank + 1}`} · {meta.label}
           </p>
-          <h3 className="mt-1 font-display text-lg font-bold text-[#0F1B2D]">{d.title}</h3>
+          <h3 className="mt-1 font-display text-lg font-bold text-ink">{d.title}</h3>
         </div>
         <div className="sm:w-48 shrink-0">
-          <p className="text-[11px] text-[#3A4A63] mb-1">Certainty factor</p>
+          <p className="text-[11px] text-ink-secondary mb-1">Certainty factor</p>
           <CfBar cf={d.cf} />
         </div>
       </div>
 
-      <p className="text-sm text-[#3A4A63] leading-relaxed max-w-[70ch]">{d.description}</p>
+      <p className="text-sm text-ink-secondary leading-relaxed max-w-[70ch]">{d.description}</p>
 
       {d.solution_steps?.length > 0 && (
         <div>
-          <p className="text-xs font-bold text-[#0F1B2D] mb-1.5">Langkah yang disarankan</p>
-          <ol className="list-decimal pl-5 space-y-1 text-sm text-[#0F1B2D] max-w-[70ch]">
+          <p className="text-xs font-bold text-ink mb-1.5">Langkah yang disarankan</p>
+          <ol className="list-decimal pl-5 space-y-1 text-sm text-ink max-w-[70ch]">
             {d.solution_steps.map((step) => (
               <li key={step}>{step}</li>
             ))}
@@ -61,9 +62,9 @@ function DiagnosisCard({ d, rank, sessionCode }) {
       )}
 
       {d.reasoning_path?.length > 0 && (
-        <div className="rounded-xl bg-[#0F1B2D]/[0.04] px-4 py-3">
-          <p className="text-[11px] font-bold text-[#0F1B2D] mb-1">Jalur penalaran</p>
-          <ul className="space-y-0.5 font-mono text-[11px] text-[#3A4A63]">
+        <div className="rounded-xl bg-ink/[0.04] px-4 py-3">
+          <p className="text-[11px] font-bold text-ink mb-1">Jalur penalaran</p>
+          <ul className="space-y-0.5 font-mono text-[11px] text-ink-secondary">
             {d.reasoning_path.map((line) => (
               <li key={line}>{line}</li>
             ))}
@@ -72,21 +73,21 @@ function DiagnosisCard({ d, rank, sessionCode }) {
       )}
 
       {d.kms_article && (
-        <div className="rounded-xl border border-[#0F1B2D]/10">
+        <div className="rounded-xl border border-ink/10">
           <button
             type="button"
             onClick={() => setShowArticle((v) => !v)}
             aria-expanded={showArticle}
-            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-[#0F1B2D]"
+            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-bold text-ink"
           >
             <span className="flex items-center gap-1.5">
-              <BookOpen size={14} className="text-[#E8622C]" aria-hidden="true" />
+              <BookOpen size={14} className="text-accent-strong" aria-hidden="true" />
               Panduan KMS: {d.kms_article.title}
             </span>
             <ChevronDown size={15} className={`transition-transform ${showArticle ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
           {showArticle && (
-            <div className="border-t border-[#0F1B2D]/10 px-4 py-3 text-sm text-[#3A4A63] whitespace-pre-wrap leading-relaxed max-w-[70ch]">
+            <div className="border-t border-ink/10 px-4 py-3 text-sm text-ink-secondary whitespace-pre-wrap leading-relaxed max-w-[70ch]">
               {(d.kms_article.content || d.kms_article.excerpt || "").replace(/^### /gm, "")}
             </div>
           )}
@@ -96,14 +97,14 @@ function DiagnosisCard({ d, rank, sessionCode }) {
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {(d.action_type === "SELF_FIX" || d.action_type === "SETTING_CHANGE") &&
           (feedback ? (
-            <p className="text-xs font-semibold text-[#3A4A63]">
+            <p className="text-xs font-semibold text-ink-secondary">
               {feedback === "yes"
                 ? "Senang masalahnya teratasi."
                 : "Coba diagnosis lain di bawah, atau hubungi staf di halaman Bantuan."}
             </p>
           ) : (
             <>
-              <span className="text-xs font-semibold text-[#0F1B2D] mr-1">Masalah teratasi?</span>
+              <span className="text-xs font-semibold text-ink mr-1">Masalah teratasi?</span>
               <button type="button" onClick={() => setFeedback("yes")} className="fp-btn-glass-secondary !py-1.5 !px-3.5 !text-xs">
                 <ThumbsUp size={13} aria-hidden="true" /> Ya
               </button>
@@ -128,7 +129,7 @@ function DiagnosisCard({ d, rank, sessionCode }) {
           <button
             type="button"
             onClick={() => navigate(`/returns?es_session=${encodeURIComponent(sessionCode)}`)}
-            className="fp-btn-glass-primary !py-2 !text-xs !bg-[#E8622C] hover:!bg-[#D2531F]"
+            className="fp-btn-glass-primary !py-2 !text-xs !bg-accent hover:!bg-accent-hover"
           >
             <ShieldAlert size={14} aria-hidden="true" /> Ajukan Klaim Garansi
           </button>
@@ -139,6 +140,7 @@ function DiagnosisCard({ d, rank, sessionCode }) {
 }
 
 export default function GearTroubleshooter() {
+  useDocumentTitle("Cek Masalah Gear", "Sistem pakar diagnostik kendala kamera, lensa, gimbal, dan audio produksi Focalpoint.pro.");
   const [entries, setEntries] = useState([]);
   const [loadingEntries, setLoadingEntries] = useState(true);
   const [stage, setStage] = useState("entry"); // entry | question | result
@@ -231,10 +233,10 @@ export default function GearTroubleshooter() {
     <div className="min-h-screen fp-home-canvas pb-24 px-4 sm:px-6 lg:px-12 pt-8">
       <div className="mx-auto max-w-4xl space-y-6">
         <header>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F1B2D]">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
             Gear Troubleshooter
           </h1>
-          <p className="mt-1 text-sm text-[#3A4A63] max-w-[65ch]">
+          <p className="mt-1 text-sm text-ink-secondary max-w-[65ch]">
             Kenapa gear saya bermasalah? Pilih keluhan utama, jawab beberapa pertanyaan, dan sistem pakar akan
             menelusuri penyebabnya beserta langkah perbaikan.
           </p>
@@ -242,9 +244,9 @@ export default function GearTroubleshooter() {
 
         {stage === "entry" && (
           <section className="fp-glass-card !p-6">
-            <h2 className="font-display text-base font-bold text-[#0F1B2D] mb-4">Apa keluhan utamanya?</h2>
+            <h2 className="font-display text-base font-bold text-ink mb-4">Apa keluhan utamanya?</h2>
             {loadingEntries ? (
-              <div className="py-10 text-center text-xs text-[#3A4A63]">
+              <div className="py-10 text-center text-xs text-ink-secondary">
                 <Loader2 size={20} className="mx-auto mb-2 animate-spin" aria-hidden="true" />
                 Memuat daftar keluhan...
               </div>
@@ -256,10 +258,10 @@ export default function GearTroubleshooter() {
                     type="button"
                     disabled={busy}
                     onClick={() => chooseEntry(f)}
-                    className="text-left rounded-2xl border border-[#0F1B2D]/10 bg-white/80 px-4 py-3 hover:border-[#E8622C] hover:bg-white transition-colors disabled:opacity-60"
+                    className="text-left rounded-2xl border border-ink/10 bg-white/80 px-4 py-3 hover:border-accent hover:bg-white transition-colors disabled:opacity-60"
                   >
-                    <span className="block text-sm font-semibold text-[#0F1B2D]">{f.label}</span>
-                    <span className="block text-[11px] text-[#3A4A63] mt-0.5">{f.category}</span>
+                    <span className="block text-sm font-semibold text-ink">{f.label}</span>
+                    <span className="block text-[11px] text-ink-secondary mt-0.5">{f.category}</span>
                   </button>
                 ))}
               </div>
@@ -269,36 +271,36 @@ export default function GearTroubleshooter() {
 
         {stage === "question" && question && (
           <section className="fp-glass-card !p-6 space-y-5">
-            <div className="flex items-center justify-between gap-3 text-xs text-[#3A4A63]">
-              <button type="button" onClick={goBack} disabled={busy} className="inline-flex items-center gap-1 font-semibold hover:text-[#0F1B2D]">
+            <div className="flex items-center justify-between gap-3 text-xs text-ink-secondary">
+              <button type="button" onClick={goBack} disabled={busy} className="inline-flex items-center gap-1 font-semibold hover:text-ink">
                 <ArrowLeft size={14} aria-hidden="true" /> Kembali
               </button>
               <span className="tabular-nums">
                 Pertanyaan {progress.asked + 1} dari maks. {progress.max}
               </span>
             </div>
-            <div className="h-1.5 rounded-full bg-[#0F1B2D]/10 overflow-hidden">
+            <div className="h-1.5 rounded-full bg-ink/10 overflow-hidden">
               <div
-                className="h-full bg-[#E8622C] transition-all"
+                className="h-full bg-accent transition-all"
                 style={{ width: `${Math.min(100, ((progress.asked + 1) / progress.max) * 100)}%` }}
               />
             </div>
             <div>
-              <p className="text-xs font-semibold text-[#3A4A63]">{question.category}</p>
-              <h2 className="mt-1 font-display text-xl font-bold text-[#0F1B2D]">{question.question_text}</h2>
+              <p className="text-xs font-semibold text-ink-secondary">{question.category}</p>
+              <h2 className="mt-1 font-display text-xl font-bold text-ink">{question.question_text}</h2>
             </div>
             <CfScaleButtons name={question.question_text} value={undefined} onChange={answer} />
             {busy && (
-              <p className="text-xs text-[#3A4A63] flex items-center gap-1.5">
+              <p className="text-xs text-ink-secondary flex items-center gap-1.5">
                 <Loader2 size={13} className="animate-spin" aria-hidden="true" /> Menalar...
               </p>
             )}
             {answeredList.length > 0 && (
-              <div className="border-t border-[#0F1B2D]/10 pt-4">
-                <p className="text-[11px] font-bold text-[#0F1B2D] mb-1.5">Jawaban Anda</p>
+              <div className="border-t border-ink/10 pt-4">
+                <p className="text-[11px] font-bold text-ink mb-1.5">Jawaban Anda</p>
                 <ul className="flex flex-wrap gap-1.5">
                   {answeredList.map((c) => (
-                    <li key={c} className="rounded-full bg-white/80 border border-[#0F1B2D]/10 px-2.5 py-1 text-[11px] text-[#0F1B2D]">
+                    <li key={c} className="rounded-full bg-white/80 border border-ink/10 px-2.5 py-1 text-[11px] text-ink">
                       {labels[c] || c}: <span className="tabular-nums font-semibold">{answers[c] > 0 ? formatCf(answers[c]) : "tidak"}</span>
                     </li>
                   ))}
@@ -311,8 +313,8 @@ export default function GearTroubleshooter() {
         {stage === "result" && result && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-[#3A4A63]">
-                Kode sesi <span className="font-mono font-semibold text-[#0F1B2D]">{result.session_code}</span>
+              <p className="text-xs text-ink-secondary">
+                Kode sesi <span className="font-mono font-semibold text-ink">{result.session_code}</span>
               </p>
               <button type="button" onClick={restart} className="fp-btn-glass-secondary !py-2 !text-xs">
                 <RotateCcw size={14} aria-hidden="true" /> Mulai ulang
@@ -321,9 +323,9 @@ export default function GearTroubleshooter() {
 
             {result.status === "INCONCLUSIVE" ? (
               <section className="fp-glass-card !p-6 text-center space-y-3">
-                <Stethoscope size={28} className="mx-auto text-[#E8622C]" aria-hidden="true" />
-                <h2 className="font-display text-lg font-bold text-[#0F1B2D]">Penyebab belum bisa disimpulkan</h2>
-                <p className="text-sm text-[#3A4A63] max-w-[55ch] mx-auto">
+                <Stethoscope size={28} className="mx-auto text-accent-strong" aria-hidden="true" />
+                <h2 className="font-display text-lg font-bold text-ink">Penyebab belum bisa disimpulkan</h2>
+                <p className="text-sm text-ink-secondary max-w-[55ch] mx-auto">
                   Jawaban Anda belum memenuhi aturan mana pun dengan keyakinan yang cukup. Spesialis kami bisa membantu
                   menelusuri lebih lanjut.
                 </p>
@@ -343,7 +345,7 @@ export default function GearTroubleshooter() {
             )}
 
             {result.hypotheses?.length > 0 && (
-              <p className="text-xs text-[#3A4A63]">
+              <p className="text-xs text-ink-secondary">
                 Hipotesis antara yang terbentuk:{" "}
                 {result.hypotheses.map((h) => `${h.label} (${formatCf(h.cf)})`).join(" · ")}
               </p>
@@ -353,7 +355,7 @@ export default function GearTroubleshooter() {
               <ReasoningTrace trace={result.trace} />
             </div>
 
-            <p className="text-[11px] text-[#3A4A63]">
+            <p className="text-[11px] text-ink-secondary">
               Fakta dengan CF di bawah {formatCf(result.threshold)} dianggap tidak aktif. Hasil ini adalah panduan awal,
               bukan pengganti pemeriksaan teknisi.
             </p>

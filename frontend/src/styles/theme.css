@@ -14,8 +14,9 @@
   --color-primary: #0F1B2D;
   --color-on-primary: #FFFFFF;
 
-  /* Oranye brand (#E8622C) digelapkan sedikit agar teks kecil tetap >= 4.5:1 di atas putih */
+  /* Oranye brand (#E8622C) dengan varian accent-strong (#C2410C) >= 4.5:1 di atas putih */
   --color-accent: #C94F1D;
+  --color-accent-strong: #C2410C;
   --color-accent-hover: #E8622C;
   --color-on-accent: #FFFFFF;
   --color-accent-subtle: #FDEEE7;
@@ -100,6 +101,7 @@
   --color-on-primary: #0B1018;
 
   --color-accent: #F07A4A;
+  --color-accent-strong: #FB923C;
   --color-accent-hover: #F48F64;
   --color-on-accent: #0B1018;
   --color-accent-subtle: #2A1A14;

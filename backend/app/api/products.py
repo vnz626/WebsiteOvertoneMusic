@@ -10,6 +10,7 @@ from ..models.models import (
     TPSProduct,
     TPSBrandSupplier,
     TPSStoreBranch,
+    TPSBranchStock,
     TPSProductVariant,
     TPSProductReview,
     TPSOrder,
@@ -82,8 +83,12 @@ def _list_products_handler():
     q = (request.args.get("q") or "").strip()
     category = (request.args.get("category") or "").strip()
     brand_id = request.args.get("brand_id")
+    brand_param = (request.args.get("brand") or "").strip()
     instrument_type = request.args.get("instrument_type")
     clearance_param = (request.args.get("clearance") or "").strip().lower()
+    availability_param = (request.args.get("availability") or "").strip().lower()
+    raw_min_price = (request.args.get("min_price") or "").strip()
+    raw_max_price = (request.args.get("max_price") or "").strip()
     sort_param = (request.args.get("sort") or "newest").strip().lower()
     raw_limit = request.args.get("limit")
     raw_page = request.args.get("page")
@@ -92,19 +97,41 @@ def _list_products_handler():
 
     if q:
         like = f"%{q}%"
+        brand_q_ids = (
+            db.session.query(TPSBrandSupplier.id)
+            .filter(TPSBrandSupplier.name.ilike(like))
+        )
+        variant_q_pids = (
+            db.session.query(TPSProductVariant.product_id)
+            .filter(
+                TPSProductVariant.is_active == True,
+                (TPSProductVariant.sku_code.ilike(like)) | (TPSProductVariant.variant_name.ilike(like)),
+            )
+            .distinct()
+        )
         query = query.filter(
             (TPSProduct.name.ilike(like))
             | (TPSProduct.sku_prefix.ilike(like))
             | (TPSProduct.instrument_type.ilike(like))
             | (TPSProduct.category.ilike(like))
+            | (TPSProduct.brand_id.in_(brand_q_ids))
+            | (TPSProduct.id.in_(variant_q_pids))
         )
-    if category:
-        query = query.filter_by(category=category)
+    if category and category.lower() != "all":
+        query = query.filter(func.lower(TPSProduct.category) == category.lower())
     if brand_id:
         try:
             query = query.filter_by(brand_id=int(brand_id))
         except (TypeError, ValueError):
             pass
+    if brand_param:
+        brand_names = [b.strip().lower() for b in brand_param.split(",") if b.strip()]
+        if brand_names:
+            matched_bids = (
+                db.session.query(TPSBrandSupplier.id)
+                .filter(func.lower(TPSBrandSupplier.name).in_(brand_names))
+            )
+            query = query.filter(TPSProduct.brand_id.in_(matched_bids))
     if instrument_type:
         query = query.filter_by(instrument_type=instrument_type)
     if clearance_param in ("1", "true", "yes"):
@@ -117,18 +144,52 @@ def _list_products_handler():
             .distinct()
         )
         query = query.filter(TPSProduct.id.in_(clearance_pids))
+    if availability_param in ("in_stock", "out_of_stock"):
+        in_stock_pids = (
+            db.session.query(TPSProductVariant.product_id)
+            .filter(TPSProductVariant.is_active == True)
+            .group_by(TPSProductVariant.product_id)
+            .having(func.coalesce(func.sum(TPSProductVariant.stock), 0) > 0)
+        )
+        if availability_param == "in_stock":
+            query = query.filter(TPSProduct.id.in_(in_stock_pids))
+        else:
+            query = query.filter(~TPSProduct.id.in_(in_stock_pids))
+
+    eff_price_expr = case(
+        (
+            (TPSProductVariant.is_clearance_active == True) & (TPSProductVariant.clearance_price.isnot(None)),
+            TPSProductVariant.clearance_price,
+        ),
+        else_=TPSProductVariant.price,
+    )
+
+    if raw_min_price or raw_max_price:
+        try:
+            min_p = int(float(raw_min_price)) if raw_min_price else None
+        except (TypeError, ValueError):
+            min_p = None
+        try:
+            max_p = int(float(raw_max_price)) if raw_max_price else None
+        except (TypeError, ValueError):
+            max_p = None
+
+        if min_p is not None or max_p is not None:
+            p_q = (
+                db.session.query(TPSProductVariant.product_id)
+                .filter(TPSProductVariant.is_active == True)
+                .group_by(TPSProductVariant.product_id)
+            )
+            if min_p is not None:
+                p_q = p_q.having(func.min(eff_price_expr) >= min_p)
+            if max_p is not None:
+                p_q = p_q.having(func.min(eff_price_expr) <= max_p)
+            query = query.filter(TPSProduct.id.in_(p_q))
 
     total = query.count()
 
     # Sorting
     if sort_param in ("price_asc", "price_desc"):
-        eff_price_expr = case(
-            (
-                (TPSProductVariant.is_clearance_active == True) & (TPSProductVariant.clearance_price.isnot(None)),
-                TPSProductVariant.clearance_price,
-            ),
-            else_=TPSProductVariant.price,
-        )
         price_subq = (
             db.session.query(
                 TPSProductVariant.product_id.label("pid"),
@@ -169,12 +230,14 @@ def _list_products_handler():
         try:
             limit = max(1, min(100, int(raw_limit)))
         except (TypeError, ValueError):
-            limit = 20
+            limit = 24
         try:
             page = max(1, int(raw_page or 1))
         except (TypeError, ValueError):
             page = 1
         pages = max(1, math.ceil(total / limit))
+        if page > pages:
+            page = pages
         items = ordered_query.offset((page - 1) * limit).limit(limit).all()
     else:
         items = ordered_query.all()
@@ -200,6 +263,7 @@ def _list_products_handler():
         "total": total,
         "page": page,
         "pages": pages,
+        "limit": limit or total,
     })
 
 
@@ -207,7 +271,70 @@ def _detail_product_handler(product_id):
     product = TPSProduct.query.get(product_id)
     if not product or product.status != "published":
         return jsonify({"message": "Produk tidak ditemukan atau belum dipublikasikan"}), 404
-    return jsonify({"data": product_to_dict(product, detail=True)})
+
+    data = product_to_dict(product, detail=True)
+
+    # Ketersediaan per cabang showroom (TPS multi-cabang)
+    showrooms = (
+        TPSStoreBranch.query.filter_by(is_active=True)
+        .filter(TPSStoreBranch.branch_type != "warehouse")
+        .order_by(TPSStoreBranch.id.asc())
+        .all()
+    )
+    variant_ids = [v.id for v in (product.variants or []) if getattr(v, "is_active", True)]
+    branch_map = {b.id: {} for b in showrooms}
+    if variant_ids and showrooms:
+        bs_rows = TPSBranchStock.query.filter(
+            TPSBranchStock.variant_id.in_(variant_ids),
+            TPSBranchStock.branch_id.in_([b.id for b in showrooms]),
+        ).all()
+        for row in bs_rows:
+            branch_map.setdefault(row.branch_id, {})[str(row.variant_id)] = int(row.quantity or 0)
+
+    data["branch_stocks"] = [
+        {
+            "branch_id": b.id,
+            "branch_name": b.name,
+            "short_name": b.name.replace("Focalpoint.pro — ", "").split(" (")[0].strip(),
+            "city": b.city,
+            "quantity": sum(branch_map.get(b.id, {}).values()),
+            "by_variant": branch_map.get(b.id, {}),
+        }
+        for b in showrooms
+    ]
+
+    # Maksimal 4 produk terkait dari kategori yang sama
+    related = (
+        TPSProduct.query.filter(
+            TPSProduct.status == "published",
+            TPSProduct.category == product.category,
+            TPSProduct.id != product.id,
+        )
+        .order_by(TPSProduct.id.asc())
+        .limit(4)
+        .all()
+    )
+    rel_ratings = {}
+    if related:
+        rel_pids = [r.id for r in related]
+        rel_rows = (
+            db.session.query(
+                TPSProductReview.product_id,
+                func.count(TPSProductReview.id),
+                func.avg(TPSProductReview.rating),
+            )
+            .filter(TPSProductReview.product_id.in_(rel_pids))
+            .group_by(TPSProductReview.product_id)
+            .all()
+        )
+        rel_ratings = {pid: (avg, cnt) for pid, cnt, avg in rel_rows}
+
+    data["related_products"] = [
+        product_to_dict(rp, detail=False, rating_info=rel_ratings.get(rp.id, (None, 0)))
+        for rp in related
+    ]
+
+    return jsonify({"data": data})
 
 
 def _product_variants_handler(product_id):

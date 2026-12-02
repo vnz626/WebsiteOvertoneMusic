@@ -6,10 +6,12 @@ import ProductRail from "../../components/home/ProductRail";
 import BundleShowcase from "../../components/home/BundleShowcase";
 import ShowroomStrip from "../../components/home/ShowroomStrip";
 import ProductCard from "../../components/home/ProductCard";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export { ProductCard };
 
 export default function Home() {
+  useDocumentTitle("Kamera Sinema & Perlengkapan Produksi");
   const [meta, setMeta] = useState({ category_tiles: [], branches: [] });
   const [clearanceProducts, setClearanceProducts] = useState([]);
   const [bundles, setBundles] = useState([]);

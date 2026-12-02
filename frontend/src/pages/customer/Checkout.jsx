@@ -1,54 +1,90 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import { QRCodeSVG } from "qrcode.react";
 import {
-  Package, Truck, Store, ShieldCheck, CheckCircle2,
-  ArrowLeft, CreditCard, ArrowRight
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  CreditCard,
+  FileDown,
+  MapPin,
+  ShieldCheck,
+  Store,
+  Truck,
 } from "lucide-react";
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
-import Button from "../../components/ui/Button";
 import ProductImage from "../../components/ui/ProductImage";
 import Skeleton from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
-import Badge from "../../components/ui/Badge";
-import { errorMessage, formatRupiah } from "../../utils/format";
+import { errorMessage, fileUrl, formatRupiah } from "../../utils/format";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const COURIER_OPTIONS = [
-  { id: "JNE Trucking", name: "JNE Trucking (Asuransi & Packing Kayu)", cost: 45000, etd: "2-4 hari kerja" },
-  { id: "SiCepat Cargo", name: "SiCepat Cargo (Berasuransi Penuh)", cost: 50000, etd: "1-3 hari kerja" },
-  { id: "Focalpoint Express", name: "Focalpoint White Glove Express (Setup & Tuning)", cost: 75000, etd: "1 hari kerja" },
+  { id: "JNE Trucking", name: "JNE Trucking (Packing Kayu & Asuransi)", cost: 45000, etd: "2–4 hari kerja" },
+  { id: "SiCepat Cargo", name: "SiCepat Cargo (Berasuransi)", cost: 50000, etd: "1–3 hari kerja" },
+  { id: "Focalpoint Express", name: "Focalpoint Express (Kurir Khusus)", cost: 75000, etd: "1 hari kerja" },
 ];
+
+const STEPS = [
+  { num: 1, label: "Pengiriman" },
+  { num: 2, label: "Pembayaran" },
+  { num: 3, label: "Konfirmasi" },
+];
+
+function validateIndonesianPhone(raw) {
+  const cleaned = String(raw || "").replace(/[\s\-().]/g, "");
+  return /^(\+62|62|0)8[0-9]{7,12}$/.test(cleaned);
+}
 
 export default function Checkout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+
+  useDocumentTitle("Checkout");
 
   const searchParams = new URLSearchParams(location.search);
-  const eventId = location.state?.eventId || location.state?.productId || searchParams.get("productId") || searchParams.get("eventId");
-  const tierId = location.state?.tierId || location.state?.variantId || searchParams.get("variantId") || searchParams.get("tierId");
-  const initialQuantity = location.state?.quantity || 1;
+  const eventId =
+    location.state?.eventId ||
+    location.state?.productId ||
+    searchParams.get("productId") ||
+    searchParams.get("eventId");
+  const tierId =
+    location.state?.tierId ||
+    location.state?.variantId ||
+    searchParams.get("variantId") ||
+    searchParams.get("tierId");
+  const initialQuantity = Number(location.state?.quantity || 1);
 
-  const [instrument, setInstrument] = useState(location.state?.instrument || location.state?.product || null);
+  const [instrument, setInstrument] = useState(
+    location.state?.instrument || location.state?.product || null
+  );
   const [tier, setTier] = useState(location.state?.tier || location.state?.variant || null);
-  const [venues, setVenues] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(Boolean(!instrument));
   const [submitting, setSubmitting] = useState(false);
 
+  // Stepper & mobile summary toggle
+  const [step, setStep] = useState(1);
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+  const [createdOrder, setCreatedOrder] = useState(null);
+
   // Form states
-  const [quantity, setQuantity] = useState(initialQuantity);
-  const [fulfillmentMethod, setFulfillmentMethod] = useState("delivery"); // 'delivery' | 'click_and_collect'
-  const [selectedVenueId, setSelectedVenueId] = useState("");
+  const [quantity] = useState(initialQuantity);
+  const [fulfillmentMethod, setFulfillmentMethod] = useState("delivery"); // 'delivery' | 'pickup'
+  const [selectedBranchId, setSelectedBranchId] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
   const [selectedCourier, setSelectedCourier] = useState(COURIER_OPTIONS[0]);
   const [buyerName, setBuyerName] = useState(user?.name || "");
   const [buyerEmail, setBuyerEmail] = useState(user?.email || "");
   const [buyerPhone, setBuyerPhone] = useState(user?.phone || "");
-  const [paymentMethod, setPaymentMethod] = useState("Focalpoint Pay (Simulasi Otomatis)");
-  const [simulatePayment, setSimulatePayment] = useState(true);
+  const [fieldErrors, setFieldErrors] = useState({});
 
-  // Prefill user data
   useEffect(() => {
     if (user) {
       if (!buyerName && user.name) setBuyerName(user.name);
@@ -56,17 +92,18 @@ export default function Checkout() {
       if (!buyerPhone && user.phone) setBuyerPhone(user.phone);
       if (!shippingAddress && user.address) setShippingAddress(user.address);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  // Fetch branches and product if missing
+  // Ambil daftar showroom aktif dari /products/branches
   useEffect(() => {
     api
-      .get("/store/branches")
+      .get("/products/branches")
       .then((res) => {
-        const list = res.data.data || [];
-        setVenues(list);
-        if (list.length > 0 && !selectedVenueId) {
-          setSelectedVenueId(String(list[0].id));
+        const list = (res.data?.data || []).filter((b) => b.branch_type !== "warehouse");
+        setBranches(list);
+        if (list.length > 0 && !selectedBranchId) {
+          setSelectedBranchId(String(list[0].id));
         }
       })
       .catch(() => {});
@@ -76,17 +113,20 @@ export default function Checkout() {
       api
         .get(`/products/${eventId}`)
         .then((res) => {
-          const prod = res.data.data;
+          const prod = res.data?.data;
           setInstrument(prod);
-          const vList = prod.variants || prod.tiers || [];
+          const vList = prod?.variants || prod?.tiers || [];
           if (vList.length > 0) {
-            const targetTier = tierId ? vList.find((v) => String(v.id) === String(tierId)) : vList[0];
+            const targetTier = tierId
+              ? vList.find((v) => String(v.id) === String(tierId))
+              : vList[0];
             setTier(targetTier || vList[0]);
           }
         })
         .catch(() => setInstrument(null))
         .finally(() => setLoading(false));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, tierId]);
 
   if (loading) {
@@ -102,10 +142,10 @@ export default function Checkout() {
       <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
         <EmptyState
           title="Tidak Ada Produk yang Dipilih"
-          description="Silakan buka katalog produk untuk memilih kamera atau lensa yang ingin Anda beli."
+          description="Silakan buka katalog produk untuk memilih peralatan yang ingin Anda beli."
           action={
             <Link to="/products" className="fp-btn-glass-primary !py-2.5 !px-5">
-              Jelajahi Katalog Cinema Gear
+              Jelajahi Katalog Produk
             </Link>
           }
         />
@@ -113,26 +153,61 @@ export default function Checkout() {
     );
   }
 
-  // Price Calculation
   const isClearance = Boolean(tier?.is_clearance_active);
   const normalPrice = tier?.price || instrument.price || 0;
-  const unitPrice = isClearance && tier?.clearance_price ? Number(tier.clearance_price) : normalPrice;
+  const unitPrice =
+    isClearance && tier?.clearance_price ? Number(tier.clearance_price) : normalPrice;
   const subtotal = unitPrice * quantity;
   const shippingCost = fulfillmentMethod === "delivery" ? selectedCourier.cost : 0;
   const grandTotal = subtotal + shippingCost;
   const totalSavings = isClearance ? (normalPrice - unitPrice) * quantity : 0;
+  const selectedBranch = branches.find((b) => String(b.id) === String(selectedBranchId));
 
-  async function handleCheckout(e) {
+  function clearError(field) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateStep1() {
+    const errs = {};
+    if (buyerName.trim().length < 2) {
+      errs.buyerName = "Nama lengkap minimal 2 karakter.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail.trim())) {
+      errs.buyerEmail = "Masukkan alamat email yang valid.";
+    }
+    if (!validateIndonesianPhone(buyerPhone)) {
+      errs.buyerPhone = "Gunakan nomor WhatsApp Indonesia valid (contoh: 081234567890).";
+    }
+    if (fulfillmentMethod === "delivery" && shippingAddress.trim().length < 8) {
+      errs.shippingAddress = "Alamat pengiriman lengkap wajib diisi (jalan, kota, kode pos).";
+    }
+    if (fulfillmentMethod === "pickup" && !selectedBranchId) {
+      errs.selectedBranchId = "Pilih salah satu lokasi showroom.";
+    }
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  }
+
+  function handleNextStep(e) {
     e.preventDefault();
-    if (fulfillmentMethod === "delivery" && !shippingAddress.trim()) {
-      toast.error("Alamat pengiriman wajib diisi untuk opsi Ekspedisi");
+    if (!validateStep1()) {
+      toast.error("Periksa kembali data yang ditandai.");
       return;
     }
-    if (fulfillmentMethod === "pickup" && !selectedVenueId) {
-      toast.error("Pilih cabang Focalpoint.pro Showroom untuk pengambilan unit");
-      return;
-    }
+    setStep(2);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
+  async function handleConfirmOrder() {
+    if (!validateStep1()) {
+      setStep(1);
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
@@ -140,391 +215,696 @@ export default function Checkout() {
         variant_id: tier?.id,
         quantity,
         fulfillment_method: fulfillmentMethod,
-        shipping_address: fulfillmentMethod === "delivery" ? shippingAddress : undefined,
+        shipping_address: fulfillmentMethod === "delivery" ? shippingAddress.trim() : undefined,
         shipping_courier: fulfillmentMethod === "delivery" ? selectedCourier.id : undefined,
         courier_name: fulfillmentMethod === "delivery" ? selectedCourier.name : undefined,
         shipping_cost: shippingCost,
-        pickup_branch_id: fulfillmentMethod === "pickup" ? Number(selectedVenueId) : undefined,
-        buyer_name: buyerName,
-        buyer_email: buyerEmail,
-        buyer_phone: buyerPhone,
-        payment_method: paymentMethod,
-        simulate_payment: simulatePayment,
+        pickup_branch_id: fulfillmentMethod === "pickup" ? Number(selectedBranchId) : undefined,
+        buyer_name: buyerName.trim(),
+        buyer_email: buyerEmail.trim(),
+        buyer_phone: buyerPhone.trim(),
+        payment_method: "Pembayaran Simulasi (Demo)",
+        simulate_payment: true,
       };
 
       const res = await api.post("/orders", payload);
-      const invoiceCode = res.data.data?.invoice_code || res.data.invoice_code;
-
-      toast.success(res.data.message || "Pesanan berhasil dibuat!");
-      if (invoiceCode) {
-        navigate(`/orders/${invoiceCode}`, {
-          state: { orderCreated: true, invoiceCode },
-        });
-      } else {
-        navigate("/orders");
-      }
+      const orderData = res.data?.data || {};
+      setCreatedOrder(orderData);
+      setStep(3);
+      toast.success(res.data?.message || "Pesanan berhasil dikonfirmasi!");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      toast.error(errorMessage(err, "Gagal memproses pesanan cinema gear"));
+      toast.error(errorMessage(err, "Gagal memproses pesanan"));
     } finally {
       setSubmitting(false);
     }
   }
 
+  function copyText(text, label) {
+    if (!text) return;
+    navigator.clipboard?.writeText(text);
+    toast.success(`${label} disalin.`);
+  }
+
+  function renderSummaryCard() {
+    return (
+      <div className="fp-glass-card p-6 sm:p-7">
+        <h2 className="font-display font-bold text-sm text-ink uppercase tracking-wider border-b border-ink/10 pb-3">
+          Ringkasan Pesanan
+        </h2>
+
+        <div className="py-4 flex gap-3.5 border-b border-ink/10">
+          <div className="h-20 w-20 shrink-0 fp-glass-stage flex items-center justify-center p-1.5 overflow-hidden">
+            <ProductImage
+              src={tier?.image_url || instrument?.image_url}
+              alt={instrument?.name || "Produk"}
+              category={instrument?.category}
+              brand={instrument?.brand?.name || instrument?.organizer}
+              className="h-full w-full rounded-lg"
+              iconSize={24}
+              showBrandOnFallback={false}
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-accent-strong">
+              {instrument?.brand?.name || instrument?.brand || instrument?.organizer || "Focalpoint.pro"}
+            </p>
+            <h3 className="text-sm font-bold text-ink truncate mt-0.5">{instrument?.name}</h3>
+            {tier && (
+              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                <span className="text-xs text-ink-secondary">
+                  Varian:{" "}
+                  <strong className="text-ink font-semibold">
+                    {tier.variant_name || tier.color_finish || tier.tier_name}
+                  </strong>
+                </span>
+                {isClearance && (
+                  <span className="rounded-full bg-accent text-white px-2 py-0.5 text-[11px] font-bold">
+                    Diskon -{tier.discount_percent}%
+                  </span>
+                )}
+              </div>
+            )}
+            <p className="text-xs font-bold text-ink mt-1.5 tabular-nums">
+              {formatRupiah(unitPrice)}{" "}
+              <span className="text-xs font-normal text-ink-secondary">&times; {quantity} unit</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="py-4 space-y-2.5 border-b border-ink/10 text-xs tabular-nums">
+          {isClearance && totalSavings > 0 && (
+            <div className="flex items-center justify-between text-emerald-900 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200 font-bold">
+              <span>Hemat Clearance</span>
+              <span>-{formatRupiah(totalSavings)}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between text-ink-secondary">
+            <span>Subtotal ({quantity} unit)</span>
+            <span className="text-ink font-semibold">{formatRupiah(subtotal)}</span>
+          </div>
+          <div className="flex items-center justify-between text-ink-secondary">
+            <span>Pemenuhan</span>
+            <span className="text-ink font-medium">
+              {fulfillmentMethod === "delivery" ? "Ekspedisi Berasuransi" : "Click & Collect Showroom"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-ink-secondary">
+            <span>Ongkos Kirim</span>
+            <span className="text-ink font-semibold">
+              {shippingCost === 0 ? (
+                <span className="text-emerald-700 font-bold">GRATIS (Rp 0)</span>
+              ) : (
+                formatRupiah(shippingCost)
+              )}
+            </span>
+          </div>
+        </div>
+
+        <div className="py-4 flex items-baseline justify-between tabular-nums">
+          <span className="font-bold text-sm text-ink">Total Pembayaran</span>
+          <span className="font-display font-extrabold text-xl sm:text-2xl text-ink">
+            {formatRupiah(grandTotal)}
+          </span>
+        </div>
+
+        <div className="pt-3 border-t border-ink/10 flex items-center justify-center gap-1.5 text-xs text-ink-secondary text-center">
+          <ShieldCheck size={14} className="text-emerald-600 shrink-0" aria-hidden="true" />
+          <span>Garansi resmi &amp; e-invoice otomatis</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen fp-home-canvas pb-24">
-      {/* Header Frosted Glass Bar */}
+      {/* Header Bar */}
       <div className="fp-glass-bar py-3.5 mb-8">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex items-center justify-between">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex items-center justify-between gap-4">
           <Link
             to={`/products/${instrument.id}`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3A4A63] hover:text-[#0F1B2D] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink transition-colors"
           >
-            <ArrowLeft size={14} aria-hidden="true" /> Kembali ke Detail Produk
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Kembali ke Produk</span>
           </Link>
-          <div className="flex items-center gap-2 text-xs text-[#0F1B2D] font-bold tracking-wider uppercase">
-            <ShieldCheck size={14} className="text-emerald-600" aria-hidden="true" /> Focalpoint Pro Secure Retail Checkout
+          <div className="flex items-center gap-2 text-xs text-ink font-bold tracking-wider uppercase">
+            <ShieldCheck size={14} className="text-emerald-600" aria-hidden="true" />
+            <span>Checkout Focalpoint.pro</span>
           </div>
         </div>
       </div>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F1B2D] tracking-tight">
-          Checkout Pembelian Cinema Gear
-        </h1>
-        <p className="mt-1 text-xs sm:text-sm text-[#3A4A63] max-w-2xl">
-          Pilih metode pemenuhan pesanan (kirim ekspedisi atau ambil langsung di showroom), lalu selesaikan pembayaran.
-        </p>
-
-        <form onSubmit={handleCheckout} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-          
-          {/* Kolom Kiri: Form Data & Pengiriman (col 7) */}
-          <div className="space-y-6 lg:col-span-7">
-            
-            {/* Card 1: Data Pembeli */}
-            <section className="fp-glass-card p-6 sm:p-7">
-              <h2 className="font-display text-sm font-bold text-[#0F1B2D] uppercase tracking-wider mb-4 pb-3 border-b border-[#0F1B2D]/10">
-                1. Identitas Pembeli &amp; Registrasi Garansi
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2">
-                  <label htmlFor="checkout-buyer-name" className="block text-xs font-semibold text-[#0F1B2D] mb-1.5">
-                    Nama Lengkap Sesuai Identitas <span className="text-[#E8622C]">*</span>
-                  </label>
-                  <input
-                    id="checkout-buyer-name"
-                    type="text"
-                    required
-                    value={buyerName}
-                    onChange={(e) => setBuyerName(e.target.value)}
-                    className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
-                    placeholder="Contoh: Hendra Wijaya"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="checkout-buyer-email" className="block text-xs font-semibold text-[#0F1B2D] mb-1.5">
-                    Email (E-Invoice &amp; Garansi) <span className="text-[#E8622C]">*</span>
-                  </label>
-                  <input
-                    id="checkout-buyer-email"
-                    type="email"
-                    required
-                    value={buyerEmail}
-                    onChange={(e) => setBuyerEmail(e.target.value)}
-                    className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
-                    placeholder="nama@email.com"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="checkout-buyer-phone" className="block text-xs font-semibold text-[#0F1B2D] mb-1.5">
-                    Nomor WhatsApp <span className="text-[#E8622C]">*</span>
-                  </label>
-                  <input
-                    id="checkout-buyer-phone"
-                    type="tel"
-                    required
-                    value={buyerPhone}
-                    onChange={(e) => setBuyerPhone(e.target.value)}
-                    className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] tabular-nums focus:border-[#E8622C] focus:outline-none"
-                    placeholder="081234567890"
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* Card 2: Metode Pemenuhan (Fulfillment) */}
-            <section className="fp-glass-card p-6 sm:p-7">
-              <h2 className="font-display text-sm font-bold text-[#0F1B2D] uppercase tracking-wider mb-4 pb-3 border-b border-[#0F1B2D]/10">
-                2. Metode Pengambilan &amp; Pengiriman
-              </h2>
-
-              {/* Selector Tabs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5" role="radiogroup" aria-label="Metode pemenuhan pesanan">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={fulfillmentMethod === "delivery"}
-                  onClick={() => setFulfillmentMethod("delivery")}
-                  className={`flex items-center justify-center gap-2.5 rounded-full p-3.5 text-xs font-bold transition-all cursor-pointer ${
-                    fulfillmentMethod === "delivery"
-                      ? "bg-[#0F1B2D] text-white shadow-xs"
-                      : "bg-white/70 border border-white/80 text-[#3A4A63] hover:bg-white hover:text-[#0F1B2D]"
-                  }`}
-                >
-                  <Truck size={16} aria-hidden="true" /> Kirim Ekspedisi Berasuransi
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={fulfillmentMethod === "pickup"}
-                  onClick={() => setFulfillmentMethod("pickup")}
-                  className={`flex items-center justify-center gap-2.5 rounded-full p-3.5 text-xs font-bold transition-all cursor-pointer ${
-                    fulfillmentMethod === "pickup"
-                      ? "bg-[#0F1B2D] text-white shadow-xs"
-                      : "bg-white/70 border border-white/80 text-[#3A4A63] hover:bg-white hover:text-[#0F1B2D]"
-                  }`}
-                >
-                  <Store size={16} aria-hidden="true" /> Click &amp; Collect (Ambil di Toko)
-                </button>
-              </div>
-
-              {/* Delivery Details */}
-              {fulfillmentMethod === "delivery" && (
-                <div className="space-y-4">
-                  <div>
-                    <label htmlFor="checkout-shipping-address" className="block text-xs font-semibold text-[#0F1B2D] mb-1.5">
-                      Alamat Lengkap Pengiriman (Jalan, Kota, Kode Pos) <span className="text-[#E8622C]">*</span>
-                    </label>
-                    <textarea
-                      id="checkout-shipping-address"
-                      required
-                      rows={3}
-                      value={shippingAddress}
-                      onChange={(e) => setShippingAddress(e.target.value)}
-                      placeholder="Contoh: Jl. Senopati No. 45, Kebayoran Baru, Jakarta Selatan 12190"
-                      className="w-full rounded-2xl border border-white/80 bg-white/70 p-3 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <span className="block text-xs font-semibold text-[#0F1B2D] mb-2">
-                      Pilihan Kurir Berasuransi &amp; Packing Kayu
-                    </span>
-                    <div className="space-y-2">
-                      {COURIER_OPTIONS.map((c) => {
-                        const checked = selectedCourier.id === c.id;
-                        return (
-                          <label
-                            key={c.id}
-                            className={`flex items-center justify-between rounded-2xl border p-3.5 cursor-pointer transition-all ${
-                              checked
-                                ? "border-[#E8622C] bg-[#E8622C]/10 ring-1 ring-[#E8622C]"
-                                : "border-white/80 bg-white/70 hover:bg-white"
-                            }`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <input
-                                type="radio"
-                                name="courier"
-                                checked={checked}
-                                onChange={() => setSelectedCourier(c)}
-                                className="h-4 w-4 accent-[#E8622C]"
-                              />
-                              <div>
-                                <p className="text-xs font-bold text-[#0F1B2D]">{c.name}</p>
-                                <p className="text-[11px] text-[#3A4A63]">Estimasi tiba: {c.etd}</p>
-                              </div>
-                            </div>
-                            <span className="text-xs font-bold text-[#0F1B2D] tabular-nums">{formatRupiah(c.cost)}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Click and Collect Showroom Picker */}
-              {fulfillmentMethod === "pickup" && (
-                <div className="space-y-4">
-                  <div className="rounded-2xl border border-white/80 bg-white/60 p-4 text-xs text-[#3A4A63] shadow-xs">
-                    <p className="font-bold flex items-center gap-1.5 text-[#0F1B2D]">
-                      <Store size={15} className="text-[#E8622C]" aria-hidden="true" /> Bebas Biaya Kirim (Rp 0) &amp; Ambil di Showroom
-                    </p>
-                    <p className="mt-1 text-[#3A4A63] text-xs leading-relaxed">
-                      Unit disiapkan di cabang pilihan Anda. Anda akan menerima <strong className="text-[#0F1B2D]">Kode Pengambilan (Pickup Pass)</strong> setelah pembayaran selesai.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label htmlFor="checkout-pickup-branch" className="block text-xs font-semibold text-[#0F1B2D] mb-1.5">
-                      Pilih Lokasi Showroom Focalpoint Pro <span className="text-[#E8622C]">*</span>
-                    </label>
-                    <select
-                      id="checkout-pickup-branch"
-                      value={selectedVenueId}
-                      onChange={(e) => setSelectedVenueId(e.target.value)}
-                      className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2.5 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
-                    >
-                      {venues.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name} ({v.city}) — {v.address || "Showroom Resmi"}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Card 3: Pembayaran & Simulator Instan */}
-            <section className="fp-glass-card p-6 sm:p-7">
-              <h2 className="font-display text-sm font-bold text-[#0F1B2D] uppercase tracking-wider mb-4 pb-3 border-b border-[#0F1B2D]/10 flex items-center gap-2">
-                <CreditCard size={16} className="text-[#E8622C]" aria-hidden="true" /> 3. Metode Pembayaran
-              </h2>
-
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor="checkout-payment-method" className="block text-xs font-semibold text-[#0F1B2D] mb-1.5">
-                    Pilih Kanal Pembayaran Resmi
-                  </label>
-                  <select
-                    id="checkout-payment-method"
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2.5 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
-                  >
-                    <option value="Focalpoint Pay (Simulasi Otomatis)">Focalpoint Pay — Simulator Pembayaran Instan (Langsung Lunas)</option>
-                    <option value="BCA Virtual Account">BCA Virtual Account</option>
-                    <option value="Mandiri Virtual Account">Mandiri Virtual Account</option>
-                    <option value="QRIS Dynamic">QRIS Dynamic Instant Payment</option>
-                  </select>
-                </div>
-
-                <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-3.5 flex items-start gap-3">
-                  <CheckCircle2 size={18} className="text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  <div className="text-xs">
-                    <p className="font-bold text-emerald-900">Simulator Pembayaran Otomatis Aktif</p>
-                    <p className="text-[#3A4A63] text-[11px] mt-0.5 leading-relaxed">
-                      Pesanan Anda akan langsung diverifikasi berstatus <strong>Paid</strong>. Stok fisik otomatis dipotong dan E-Invoice resmi diterbitkan seketika.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </section>
-
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+              Checkout Pesanan
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-ink-secondary">
+              Selesaikan 3 langkah di bawah untuk membuat pesanan dan menerbitkan e-invoice.
+            </p>
           </div>
 
-          {/* Kolom Kanan: Ringkasan Pesanan & Tombol Checkout (col 5) */}
-          <div className="lg:col-span-5">
-            <div className="sticky top-24 fp-glass-card p-6 sm:p-7">
-              <h2 className="font-display font-bold text-sm text-[#0F1B2D] uppercase tracking-wider border-b border-[#0F1B2D]/10 pb-3">
-                Ringkasan Pesanan
-              </h2>
+          {/* 3-Step Indicator */}
+          <nav aria-label="Tahapan Checkout" className="flex items-center gap-2 sm:gap-3">
+            {STEPS.map((st, idx) => {
+              const active = step === st.num;
+              const completed = step > st.num;
+              return (
+                <div key={st.num} className="flex items-center gap-2">
+                  <div
+                    aria-current={active ? "step" : undefined}
+                    className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold border transition-all ${
+                      active
+                        ? "bg-ink text-white border-ink shadow-xs"
+                        : completed
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : "bg-white/80 text-ink-secondary border-ink/10"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                        active
+                          ? "bg-accent text-white"
+                          : completed
+                          ? "bg-emerald-600 text-white"
+                          : "bg-ink/10 text-ink"
+                      }`}
+                    >
+                      {completed ? <Check size={11} aria-hidden="true" /> : st.num}
+                    </span>
+                    <span className="hidden sm:inline">{st.label}</span>
+                  </div>
+                  {idx < STEPS.length - 1 && (
+                    <span className="h-px w-4 bg-ink/15" aria-hidden="true" />
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+        </div>
 
-              {/* Item Card */}
-              <div className="py-4 flex gap-3.5 border-b border-[#0F1B2D]/10">
-                <div className="h-20 w-20 shrink-0 fp-glass-stage flex items-center justify-center p-1.5 overflow-hidden">
-                  <ProductImage
-                    src={instrument?.image_url}
-                    alt={instrument?.name || "Produk"}
-                    category={instrument?.category}
-                    brand={instrument?.brand?.name || instrument?.organizer}
-                    className="h-full w-full rounded-lg"
-                    iconSize={24}
-                    showBrandOnFallback={false}
+        {/* Ringkasan Mobile (Collapsible di atas form saat Step 1 & 2) */}
+        {step < 3 && (
+          <div className="lg:hidden mb-6 fp-glass-card !p-4">
+            <button
+              type="button"
+              aria-expanded={mobileSummaryOpen}
+              onClick={() => setMobileSummaryOpen((o) => !o)}
+              className="w-full flex items-center justify-between text-left cursor-pointer"
+            >
+              <div>
+                <p className="text-xs font-semibold text-ink-secondary">
+                  {instrument.name} &times; {quantity}
+                </p>
+                <p className="font-display text-base font-extrabold text-ink tabular-nums">
+                  Total: {formatRupiah(grandTotal)}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-accent-strong">
+                <span>{mobileSummaryOpen ? "Tutup" : "Rincian"}</span>
+                <ChevronDown
+                  size={15}
+                  className={`transition-transform ${mobileSummaryOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+            {mobileSummaryOpen && <div className="mt-4 pt-3 border-t border-ink/10">{renderSummaryCard()}</div>}
+          </div>
+        )}
+
+        {/* LANGKAH 3: KONFIRMASI PESANAN */}
+        {step === 3 && createdOrder ? (
+          <div className="mx-auto max-w-2xl fp-glass-card p-6 sm:p-8 text-center space-y-6">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+              <CheckCircle2 size={30} aria-hidden="true" />
+            </div>
+
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-accent-strong">
+                Pembayaran Simulasi (Demo) Berhasil
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-extrabold text-ink">
+                Pesanan Dikonfirmasi
+              </h2>
+              <p className="mt-1 text-xs sm:text-sm text-ink-secondary">
+                Simpan kode invoice di bawah untuk pelacakan status atau pengambilan di showroom.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-ink/10 bg-white/80 p-4 flex flex-wrap items-center justify-between gap-3 text-left">
+              <div>
+                <p className="text-xs text-ink-secondary">Nomor Invoice</p>
+                <p className="font-mono text-base font-extrabold text-ink tabular-nums">
+                  {createdOrder.invoice_code}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => copyText(createdOrder.invoice_code, "Nomor invoice")}
+                className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3 py-1.5 text-xs font-bold text-ink hover:border-accent cursor-pointer"
+              >
+                <Copy size={13} aria-hidden="true" />
+                <span>Salin</span>
+              </button>
+            </div>
+
+            {/* QR Pickup Pass bila Click & Collect */}
+            {fulfillmentMethod === "pickup" ? (
+              <div className="rounded-2xl border border-ink/10 bg-white p-6 space-y-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink">
+                  QR Code &amp; Kode Pengambilan Showroom
+                </p>
+                <div className="inline-flex rounded-2xl border border-ink/10 bg-white p-4 shadow-xs">
+                  <QRCodeSVG
+                    value={createdOrder.pickup_code || createdOrder.invoice_code}
+                    size={160}
+                    level="M"
                   />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#E8622C]">
-                    {instrument?.brand?.name || instrument?.brand || instrument?.organizer || "Focalpoint Pro"}
-                  </p>
-                  <h3 className="text-sm font-bold text-[#0F1B2D] truncate mt-0.5">{instrument?.name}</h3>
-                  {tier && (
-                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                      <span className="text-xs text-[#3A4A63]">
-                        Varian: <strong className="text-[#0F1B2D] font-semibold">{tier.color_finish || tier.variant_name || tier.tier_name}</strong>
-                      </span>
-                      {isClearance && (
-                        <span className="rounded-full bg-[#E8622C] text-white px-2 py-0.5 text-[10px] font-bold">
-                          Clearance -{tier.discount_percent}%
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {isClearance ? (
-                    <div className="flex items-center gap-2 mt-1.5 tabular-nums">
-                      <span className="text-xs font-bold text-[#E8622C]">{formatRupiah(unitPrice)}</span>
-                      <span className="text-[11px] text-[#3A4A63] line-through">{formatRupiah(normalPrice)}</span>
-                      <span className="text-[11px] text-[#3A4A63]">&times; {quantity} unit</span>
-                    </div>
-                  ) : (
-                    <p className="text-xs font-bold text-[#0F1B2D] mt-1.5 tabular-nums">
-                      {formatRupiah(unitPrice)} <span className="text-[11px] font-normal text-[#3A4A63]">&times; {quantity} unit</span>
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Price Calculation breakdown */}
-              <div className="py-4 space-y-2.5 border-b border-[#0F1B2D]/10 text-xs tabular-nums">
-                {isClearance && totalSavings > 0 && (
-                  <div className="flex items-center justify-between text-emerald-900 bg-emerald-500/15 px-3 py-2 rounded-xl border border-emerald-400/30 font-bold">
-                    <span>Penghematan Clearance</span>
-                    <span>-{formatRupiah(totalSavings)}</span>
+                {createdOrder.pickup_code && (
+                  <div className="flex items-center justify-center gap-2">
+                    <span className="font-mono text-base font-extrabold text-accent-strong tracking-wider">
+                      {createdOrder.pickup_code}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyText(createdOrder.pickup_code, "Kode pickup")}
+                      aria-label="Salin kode pickup"
+                      className="rounded-full border border-ink/15 p-1.5 text-ink-secondary hover:text-ink cursor-pointer"
+                    >
+                      <Copy size={13} aria-hidden="true" />
+                    </button>
                   </div>
                 )}
-                <div className="flex items-center justify-between text-[#3A4A63]">
-                  <span>Subtotal Cinema Gear ({quantity} unit)</span>
-                  <span className="text-[#0F1B2D] font-semibold">{formatRupiah(subtotal)}</span>
-                </div>
-                <div className="flex items-center justify-between text-[#3A4A63]">
-                  <span>Metode Pemenuhan</span>
-                  <span className="text-[#0F1B2D] font-medium">
-                    {fulfillmentMethod === "delivery" ? "Ekspedisi Berasuransi" : "Click & Collect Showroom"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[#3A4A63]">
-                  <span>Biaya Pengiriman &amp; Packing Kayu</span>
-                  <span className="text-[#0F1B2D] font-semibold">
-                    {shippingCost === 0 ? (
-                      <span className="text-emerald-700 font-bold">GRATIS (Rp 0)</span>
-                    ) : (
-                      formatRupiah(shippingCost)
+                {selectedBranch && (
+                  <div className="rounded-xl bg-surface-subtle p-3.5 text-left text-xs space-y-1">
+                    <p className="font-bold text-ink flex items-center gap-1.5">
+                      <MapPin size={14} className="text-accent-strong shrink-0" aria-hidden="true" />
+                      <span>{selectedBranch.name}</span>
+                    </p>
+                    <p className="text-ink-secondary">
+                      {selectedBranch.address}, {selectedBranch.city}
+                    </p>
+                    {selectedBranch.operating_hours && (
+                      <p className="text-ink-secondary">
+                        Jam operasional: {selectedBranch.operating_hours}
+                      </p>
                     )}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[#3A4A63]">
-                  <span>PPN 11%</span>
-                  <span className="text-emerald-700 font-medium">Termasuk dalam harga</span>
-                </div>
+                  </div>
+                )}
               </div>
-
-              {/* Grand Total */}
-              <div className="py-4 flex items-baseline justify-between tabular-nums">
-                <span className="font-bold text-sm text-[#0F1B2D]">Total Pembayaran</span>
-                <span className="font-display font-extrabold text-xl sm:text-2xl text-[#0F1B2D]">
-                  {formatRupiah(grandTotal)}
-                </span>
+            ) : (
+              <div className="rounded-2xl border border-ink/10 bg-white/80 p-4 text-left text-xs space-y-1.5">
+                <p className="font-bold text-ink flex items-center gap-1.5">
+                  <Truck size={14} className="text-accent-strong" aria-hidden="true" />
+                  <span>{selectedCourier.name}</span>
+                </p>
+                <p className="text-ink-secondary">{shippingAddress}</p>
+                <p className="text-ink-secondary">Estimasi tiba: {selectedCourier.etd}</p>
               </div>
+            )}
 
-              {/* Submit button */}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="fp-btn-glass-primary w-full !py-3.5 !text-sm !font-bold"
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Link
+                to={
+                  isAuthenticated
+                    ? `/orders/${createdOrder.invoice_code}`
+                    : `/track?invoice=${encodeURIComponent(createdOrder.invoice_code)}`
+                }
+                className="fp-btn-glass-primary !py-2.5 !px-5 !text-xs"
               >
-                <span>{submitting ? "Memproses Transaksi..." : "Bayar Sekarang"}</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </button>
-
-              <div className="mt-4 pt-3 border-t border-[#0F1B2D]/10 flex items-center justify-center gap-1.5 text-[11px] text-[#3A4A63] text-center">
-                <ShieldCheck size={14} className="text-emerald-600 shrink-0" aria-hidden="true" />
-                <span>Dilindungi Garansi Resmi Distributor &amp; Retur 7 Hari Focalpoint Pro</span>
-              </div>
+                <span>{isAuthenticated ? "Lihat Pesanan" : "Lacak Pesanan"}</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+              <a
+                href={fileUrl(`/api/orders/${createdOrder.invoice_code}/invoice`)}
+                download={`invoice-${createdOrder.invoice_code}.pdf`}
+                className="fp-btn-glass-secondary !py-2.5 !px-5 !text-xs"
+              >
+                <FileDown size={14} aria-hidden="true" />
+                <span>Unduh Invoice PDF</span>
+              </a>
             </div>
           </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
+            {/* Kolom Kiri (Step 1 & 2) */}
+            <div className="lg:col-span-7 space-y-6">
+              {step === 1 && (
+                <form onSubmit={handleNextStep} noValidate className="space-y-6">
+                  {/* Identitas Pembeli */}
+                  <section className="fp-glass-card p-6 sm:p-7">
+                    <h2 className="font-display text-sm font-bold text-ink uppercase tracking-wider mb-4 pb-3 border-b border-ink/10">
+                      Identitas Pembeli &amp; Garansi
+                    </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="checkout-buyer-name"
+                          className="block text-xs font-semibold text-ink mb-1.5"
+                        >
+                          Nama Lengkap <span className="text-accent-strong">*</span>
+                        </label>
+                        <input
+                          id="checkout-buyer-name"
+                          type="text"
+                          value={buyerName}
+                          aria-invalid={Boolean(fieldErrors.buyerName)}
+                          onChange={(e) => {
+                            setBuyerName(e.target.value);
+                            clearError("buyerName");
+                          }}
+                          className={`w-full rounded-full border bg-white/85 px-4 py-2 text-xs text-ink focus:outline-none ${
+                            fieldErrors.buyerName
+                              ? "border-rose-500 focus:border-rose-600"
+                              : "border-ink/15 focus:border-accent"
+                          }`}
+                          placeholder="Contoh: Hendra Wijaya"
+                        />
+                        {fieldErrors.buyerName && (
+                          <p role="alert" className="mt-1 text-xs text-rose-700 font-medium">
+                            {fieldErrors.buyerName}
+                          </p>
+                        )}
+                      </div>
 
-        </form>
+                      <div>
+                        <label
+                          htmlFor="checkout-buyer-email"
+                          className="block text-xs font-semibold text-ink mb-1.5"
+                        >
+                          Email (E-Invoice) <span className="text-accent-strong">*</span>
+                        </label>
+                        <input
+                          id="checkout-buyer-email"
+                          type="email"
+                          value={buyerEmail}
+                          aria-invalid={Boolean(fieldErrors.buyerEmail)}
+                          onChange={(e) => {
+                            setBuyerEmail(e.target.value);
+                            clearError("buyerEmail");
+                          }}
+                          className={`w-full rounded-full border bg-white/85 px-4 py-2 text-xs text-ink focus:outline-none ${
+                            fieldErrors.buyerEmail
+                              ? "border-rose-500 focus:border-rose-600"
+                              : "border-ink/15 focus:border-accent"
+                          }`}
+                          placeholder="nama@email.com"
+                        />
+                        {fieldErrors.buyerEmail && (
+                          <p role="alert" className="mt-1 text-xs text-rose-700 font-medium">
+                            {fieldErrors.buyerEmail}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="checkout-buyer-phone"
+                          className="block text-xs font-semibold text-ink mb-1.5"
+                        >
+                          Nomor WhatsApp <span className="text-accent-strong">*</span>
+                        </label>
+                        <input
+                          id="checkout-buyer-phone"
+                          type="tel"
+                          value={buyerPhone}
+                          aria-invalid={Boolean(fieldErrors.buyerPhone)}
+                          onChange={(e) => {
+                            setBuyerPhone(e.target.value);
+                            clearError("buyerPhone");
+                          }}
+                          className={`w-full rounded-full border bg-white/85 px-4 py-2 text-xs text-ink tabular-nums focus:outline-none ${
+                            fieldErrors.buyerPhone
+                              ? "border-rose-500 focus:border-rose-600"
+                              : "border-ink/15 focus:border-accent"
+                          }`}
+                          placeholder="081234567890"
+                        />
+                        {fieldErrors.buyerPhone && (
+                          <p role="alert" className="mt-1 text-xs text-rose-700 font-medium">
+                            {fieldErrors.buyerPhone}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Metode Pemenuhan */}
+                  <section className="fp-glass-card p-6 sm:p-7">
+                    <h2 className="font-display text-sm font-bold text-ink uppercase tracking-wider mb-4 pb-3 border-b border-ink/10">
+                      Metode Pengiriman atau Pengambilan
+                    </h2>
+
+                    <div
+                      className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5"
+                      role="radiogroup"
+                      aria-label="Metode pemenuhan pesanan"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={fulfillmentMethod === "delivery"}
+                        onClick={() => setFulfillmentMethod("delivery")}
+                        className={`flex items-center justify-center gap-2.5 rounded-full p-3.5 text-xs font-bold transition-all cursor-pointer ${
+                          fulfillmentMethod === "delivery"
+                            ? "bg-ink text-white shadow-xs"
+                            : "bg-white/80 border border-ink/15 text-ink-secondary hover:bg-white hover:text-ink"
+                        }`}
+                      >
+                        <Truck size={16} aria-hidden="true" />
+                        <span>Kirim Ekspedisi</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={fulfillmentMethod === "pickup"}
+                        onClick={() => setFulfillmentMethod("pickup")}
+                        className={`flex items-center justify-center gap-2.5 rounded-full p-3.5 text-xs font-bold transition-all cursor-pointer ${
+                          fulfillmentMethod === "pickup"
+                            ? "bg-ink text-white shadow-xs"
+                            : "bg-white/80 border border-ink/15 text-ink-secondary hover:bg-white hover:text-ink"
+                        }`}
+                      >
+                        <Store size={16} aria-hidden="true" />
+                        <span>Click &amp; Collect Showroom</span>
+                      </button>
+                    </div>
+
+                    {fulfillmentMethod === "delivery" ? (
+                      <div className="space-y-4">
+                        <div>
+                          <label
+                            htmlFor="checkout-shipping-address"
+                            className="block text-xs font-semibold text-ink mb-1.5"
+                          >
+                            Alamat Lengkap Pengiriman <span className="text-accent-strong">*</span>
+                          </label>
+                          <textarea
+                            id="checkout-shipping-address"
+                            rows={3}
+                            value={shippingAddress}
+                            aria-invalid={Boolean(fieldErrors.shippingAddress)}
+                            onChange={(e) => {
+                              setShippingAddress(e.target.value);
+                              clearError("shippingAddress");
+                            }}
+                            placeholder="Jalan, nomor, kelurahan/kecamatan, kota, dan kode pos"
+                            className={`w-full rounded-2xl border bg-white/85 p-3 text-xs text-ink focus:outline-none ${
+                              fieldErrors.shippingAddress
+                                ? "border-rose-500 focus:border-rose-600"
+                                : "border-ink/15 focus:border-accent"
+                            }`}
+                          />
+                          {fieldErrors.shippingAddress && (
+                            <p role="alert" className="mt-1 text-xs text-rose-700 font-medium">
+                              {fieldErrors.shippingAddress}
+                            </p>
+                          )}
+                        </div>
+
+                        <div>
+                          <span className="block text-xs font-semibold text-ink mb-2">
+                            Pilihan Kurir
+                          </span>
+                          <div className="space-y-2">
+                            {COURIER_OPTIONS.map((c) => {
+                              const checked = selectedCourier.id === c.id;
+                              return (
+                                <label
+                                  key={c.id}
+                                  className={`flex items-center justify-between rounded-2xl border p-3.5 cursor-pointer transition-all ${
+                                    checked
+                                      ? "border-accent bg-accent/10 ring-1 ring-accent"
+                                      : "border-ink/10 bg-white/80 hover:bg-white"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <input
+                                      type="radio"
+                                      name="courier"
+                                      checked={checked}
+                                      onChange={() => setSelectedCourier(c)}
+                                      className="h-4 w-4 accent-accent"
+                                    />
+                                    <div>
+                                      <p className="text-xs font-bold text-ink">{c.name}</p>
+                                      <p className="text-xs text-ink-secondary">Estimasi: {c.etd}</p>
+                                    </div>
+                                  </div>
+                                  <span className="text-xs font-bold text-ink tabular-nums">
+                                    {formatRupiah(c.cost)}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        <div className="rounded-2xl border border-ink/10 bg-white/80 p-4 text-xs text-ink-secondary">
+                          <p className="font-bold flex items-center gap-1.5 text-ink">
+                            <Store size={15} className="text-accent-strong" aria-hidden="true" />
+                            <span>Gratis Ongkir (Rp 0) — Ambil di Cabang Showroom</span>
+                          </p>
+                          <p className="mt-1 leading-relaxed">
+                            Setelah konfirmasi selesai, Anda menerima QR Code dan kode pickup untuk ditunjukkan di kasir cabang.
+                          </p>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="checkout-pickup-branch"
+                            className="block text-xs font-semibold text-ink mb-1.5"
+                          >
+                            Pilih Lokasi Showroom <span className="text-accent-strong">*</span>
+                          </label>
+                          <select
+                            id="checkout-pickup-branch"
+                            value={selectedBranchId}
+                            onChange={(e) => {
+                              setSelectedBranchId(e.target.value);
+                              clearError("selectedBranchId");
+                            }}
+                            className="w-full rounded-full border border-ink/15 bg-white/85 px-4 py-2.5 text-xs text-ink focus:border-accent focus:outline-none"
+                          >
+                            {branches.length === 0 ? (
+                              <option value="">Memuat lokasi showroom...</option>
+                            ) : (
+                              branches.map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {v.name} ({v.city})
+                                </option>
+                              ))
+                            )}
+                          </select>
+                          {fieldErrors.selectedBranchId && (
+                            <p role="alert" className="mt-1 text-xs text-rose-700 font-medium">
+                              {fieldErrors.selectedBranchId}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="fp-btn-glass-primary w-full sm:w-auto !py-3.5 !px-7 !text-sm !font-bold"
+                    >
+                      <span>Lanjut ke Pembayaran</span>
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {step === 2 && (
+                <div className="space-y-6">
+                  <section className="fp-glass-card p-6 sm:p-7 space-y-5">
+                    <h2 className="font-display text-sm font-bold text-ink uppercase tracking-wider pb-3 border-b border-ink/10 flex items-center gap-2">
+                      <CreditCard size={16} className="text-accent-strong" aria-hidden="true" />
+                      <span>Metode Pembayaran</span>
+                    </h2>
+
+                    <div className="rounded-2xl border border-accent bg-accent/10 p-4 flex items-start gap-3">
+                      <input
+                        type="radio"
+                        name="payment_method"
+                        checked
+                        readOnly
+                        className="mt-1 h-4 w-4 accent-accent"
+                        aria-label="Pembayaran Simulasi (Demo)"
+                      />
+                      <div className="text-xs space-y-1">
+                        <p className="font-bold text-sm text-ink">
+                          Pembayaran Simulasi (Demo)
+                        </p>
+                        <p className="text-ink-secondary leading-relaxed">
+                          Aplikasi berjalan dalam mode simulasi demo tanpa memproses transaksi uang nyata. Menekan tombol konfirmasi akan langsung mencatat pesanan berstatus lunas dan menerbitkan e-invoice PDF.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Ringkasan Data Tujuan */}
+                    <div className="rounded-2xl border border-ink/10 bg-white/80 p-4 text-xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-ink-secondary">Pembeli</span>
+                        <span className="font-bold text-ink">
+                          {buyerName} · {buyerPhone}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-ink-secondary shrink-0">
+                          {fulfillmentMethod === "delivery" ? "Alamat Kirim" : "Showroom Pickup"}
+                        </span>
+                        <span className="font-semibold text-ink text-right">
+                          {fulfillmentMethod === "delivery"
+                            ? `${shippingAddress} (${selectedCourier.id})`
+                            : selectedBranch
+                            ? `${selectedBranch.name} (${selectedBranch.city})`
+                            : "-"}
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+
+                  <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="fp-btn-glass-secondary w-full sm:w-auto !py-3 !px-5 !text-xs"
+                    >
+                      <ArrowLeft size={14} aria-hidden="true" />
+                      <span>Ubah Pengiriman</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleConfirmOrder}
+                      className="fp-btn-glass-primary w-full sm:w-auto !py-3.5 !px-7 !text-sm !font-bold disabled:opacity-50"
+                    >
+                      <span>
+                        {submitting ? "Memproses Pesanan..." : "Konfirmasi & Bayar (Simulasi)"}
+                      </span>
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Kolom Kanan Desktop (Sticky) */}
+            <div className="hidden lg:block lg:col-span-5">
+              <div className="sticky top-24">{renderSummaryCard()}</div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

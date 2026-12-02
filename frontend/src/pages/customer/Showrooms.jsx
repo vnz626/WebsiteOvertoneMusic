@@ -3,6 +3,7 @@ import {
   MapPin, Clock, Phone, MessageCircle, ExternalLink, Sparkles,
   Camera, Eye, Sun, Compass, Video, Wrench, Coffee, CheckCircle2, Search, Store
 } from "lucide-react";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const SHOWROOMS_DATA = [
   {
@@ -97,6 +98,7 @@ const SHOWROOMS_DATA = [
 const CITIES = ["Semua Kota", "Jakarta Pusat", "Jakarta Utara", "Bandung", "Surabaya", "Bali"];
 
 export default function Showrooms() {
+  useDocumentTitle("Lokasi Showroom", "Lima showroom resmi Focalpoint.pro di Jakarta, Bandung, Surabaya, dan Bali untuk uji unit dan Click & Collect.");
   const [selectedCity, setSelectedCity] = useState("Semua Kota");
   const [search, setSearch] = useState("");
 
@@ -116,11 +118,11 @@ export default function Showrooms() {
       <section className="fp-glass-bar py-10 lg:py-14">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12">
           <div className="max-w-3xl">
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#0F1B2D]">
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink">
               Showroom Focalpoint.pro
             </h1>
-            <p className="mt-3 text-sm sm:text-base text-[#3A4A63] leading-relaxed max-w-2xl">
-              Coba langsung kamera sinema, lensa, gimbal, dan pencahayaan di cabang kami atau ambil pesanan online Anda dengan <strong className="text-[#0F1B2D]">Click &amp; Collect</strong>.
+            <p className="mt-3 text-sm sm:text-base text-ink-secondary leading-relaxed max-w-2xl">
+              Coba langsung kamera sinema, lensa, gimbal, dan pencahayaan di cabang kami atau ambil pesanan online Anda dengan <strong className="text-ink">Click &amp; Collect</strong>.
             </p>
           </div>
 
@@ -136,8 +138,8 @@ export default function Showrooms() {
                   onClick={() => setSelectedCity(city)}
                   className={`rounded-full px-4 py-2 text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     selectedCity === city
-                      ? "bg-[#0F1B2D] text-white shadow-xs"
-                      : "bg-white/70 border border-white/80 text-[#3A4A63] hover:bg-white hover:text-[#0F1B2D]"
+                      ? "bg-ink text-white shadow-xs"
+                      : "bg-white/70 border border-white/80 text-ink-secondary hover:bg-white hover:text-ink"
                   }`}
                 >
                   {city}
@@ -147,14 +149,14 @@ export default function Showrooms() {
 
             <div className="relative w-full sm:max-w-xs">
               <label htmlFor="showroom-search" className="sr-only">Cari lokasi cabang</label>
-              <Search size={15} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#3A4A63]" aria-hidden="true" />
+              <Search size={15} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-secondary" aria-hidden="true" />
               <input
                 id="showroom-search"
                 type="search"
                 placeholder="Cari lokasi cabang atau alamat..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-10 w-full rounded-full border border-white/80 bg-white/70 backdrop-blur-md pl-10 pr-4 text-xs font-medium text-[#0F1B2D] placeholder:text-[#3A4A63]/80 focus:border-[#E8622C] focus:bg-white focus:outline-none transition-all shadow-xs"
+                className="h-10 w-full rounded-full border border-white/80 bg-white/70 backdrop-blur-md pl-10 pr-4 text-xs font-medium text-ink placeholder:text-ink-secondary/80 focus:border-accent focus:bg-white focus:outline-none transition-all shadow-xs"
               />
             </div>
           </div>
@@ -170,43 +172,43 @@ export default function Showrooms() {
               className="fp-glass-card !p-0 overflow-hidden flex flex-col justify-between"
             >
               <div>
-                <div className="flex items-center justify-between gap-4 border-b border-[#0F1B2D]/10 bg-surface-muted px-6 py-4 sm:px-8">
-                  <div className="inline-flex items-center gap-2 text-xs font-bold text-[#0F1B2D]">
-                    <Store size={16} className="text-[#E8622C]" aria-hidden="true" />
+                <div className="flex items-center justify-between gap-4 border-b border-ink/10 bg-surface-muted px-6 py-4 sm:px-8">
+                  <div className="inline-flex items-center gap-2 text-xs font-bold text-ink">
+                    <Store size={16} className="text-accent-strong" aria-hidden="true" />
                     <span>Showroom &amp; Pengambilan Toko</span>
                   </div>
-                  <span className="rounded-full bg-[#0F1B2D] px-3 py-1 text-[11px] font-bold text-white">
+                  <span className="rounded-full bg-ink px-3 py-1 text-[11px] font-bold text-white">
                     {showroom.city}
                   </span>
                 </div>
 
                 {/* Content Details */}
                 <div className="p-6 sm:p-8">
-                  <h2 className="font-display text-2xl font-bold text-[#0F1B2D] tracking-tight">
+                  <h2 className="font-display text-2xl font-bold text-ink tracking-tight">
                     {showroom.name}
                   </h2>
-                  <p className="mt-2 text-xs sm:text-sm font-semibold text-[#E8622C]">
+                  <p className="mt-2 text-xs sm:text-sm font-semibold text-accent-strong">
                     {showroom.highlight}
                   </p>
 
-                  <div className="mt-5 space-y-3 text-xs text-[#3A4A63]">
+                  <div className="mt-5 space-y-3 text-xs text-ink-secondary">
                     <div className="flex items-start gap-2.5">
-                      <MapPin size={16} className="text-[#0F1B2D] shrink-0 mt-0.5" aria-hidden="true" />
+                      <MapPin size={16} className="text-ink shrink-0 mt-0.5" aria-hidden="true" />
                       <span className="leading-relaxed">{showroom.address}</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <Clock size={16} className="text-[#0F1B2D] shrink-0" aria-hidden="true" />
+                      <Clock size={16} className="text-ink shrink-0" aria-hidden="true" />
                       <span>{showroom.hours}</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <Phone size={16} className="text-[#0F1B2D] shrink-0" aria-hidden="true" />
-                      <span className="font-semibold text-[#0F1B2D]">{showroom.phone}</span>
+                      <Phone size={16} className="text-ink shrink-0" aria-hidden="true" />
+                      <span className="font-semibold text-ink">{showroom.phone}</span>
                     </div>
                   </div>
 
                   {/* Facilities Grid */}
-                  <div className="mt-6 pt-5 border-t border-[#0F1B2D]/10">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#3A4A63] block mb-3">
+                  <div className="mt-6 pt-5 border-t border-ink/10">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary block mb-3">
                       Fasilitas Showroom &amp; Studio QC:
                     </span>
                     <div className="flex flex-wrap gap-2">
@@ -215,9 +217,9 @@ export default function Showrooms() {
                         return (
                           <span
                             key={idx}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/70 backdrop-blur-md px-3 py-1 text-xs font-semibold text-[#0F1B2D] shadow-2xs"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/70 backdrop-blur-md px-3 py-1 text-xs font-semibold text-ink shadow-2xs"
                           >
-                            <Icon size={13} className="text-[#E8622C]" aria-hidden="true" />
+                            <Icon size={13} className="text-accent-strong" aria-hidden="true" />
                             <span>{fac.name}</span>
                           </span>
                         );

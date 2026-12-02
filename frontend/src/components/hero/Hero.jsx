@@ -86,7 +86,9 @@ export default function Hero({ productCount = 91 }) {
           src="/hero/exterior-set.webp"
           alt="Set syuting film profesional di lapangan terbuka dengan kamera sinema di atas dolly, operator boom mic, gimbal stabilizer, lampu LED softbox, dan tenda video village"
           className="hero__exterior"
-          fetchPriority="high"
+          width={1920}
+          height={1080}
+          fetchpriority="high"
           decoding="async"
         />
         <div className="hero__set-glow" aria-hidden="true" />
@@ -102,7 +104,9 @@ export default function Hero({ productCount = 91 }) {
             src="/hero/interior-frame.webp"
             alt="Interior trailer produksi video village dengan bingkai jendela logam, kursi sutradara oranye, monitor lapangan menyala, headphone studio, dan kabel XLR"
             className="hero__interior"
-            fetchPriority="high"
+            width={1920}
+            height={1080}
+            fetchpriority="high"
             decoding="async"
           />
         </picture>

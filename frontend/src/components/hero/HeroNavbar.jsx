@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth, homeForRole } from "../../auth/AuthContext";
 import ProfileModal from "../profile/ProfileModal";
+import SearchCombobox from "./SearchCombobox";
 import "./hero.css";
 
 const PRODUCT_CATEGORIES = [
@@ -58,6 +59,7 @@ export default function HeroNavbar({ solid = false }) {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileCatOpen, setMobileCatOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
@@ -76,6 +78,7 @@ export default function HeroNavbar({ solid = false }) {
   useEffect(() => {
     setMobileOpen(false);
     setMobileCatOpen(false);
+    setMobileSearchOpen(false);
     setCategoryOpen(false);
     setUserMenuOpen(false);
   }, [location.pathname, location.search]);
@@ -192,7 +195,7 @@ export default function HeroNavbar({ solid = false }) {
             aria-label="Beranda Focalpoint Pro"
           >
             <span className="font-display text-[21px] sm:text-[22px] font-bold tracking-[-0.035em] text-white leading-none">
-              Focalpoint<span className="text-[#E8622C] font-extrabold">.pro</span>
+              Focalpoint<span className="text-accent-strong font-extrabold">.pro</span>
             </span>
           </Link>
         </div>
@@ -200,22 +203,7 @@ export default function HeroNavbar({ solid = false }) {
         {/* Tengah: Pencarian + Menu Kategori, Showroom, Lacak Pesanan, Bantuan */}
         <div className="hero__nav-center">
           {showNavbarSearch && (
-            <form
-              onSubmit={handleSearchSubmit}
-              role="search"
-              aria-label="Cari produk di katalog"
-              className="hero__nav-search"
-            >
-              <Search size={14} className="text-white/75 shrink-0" aria-hidden="true" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari kamera, lensa…"
-                aria-label="Cari kamera, lensa, atau peralatan"
-                className="hero__search-input"
-              />
-            </form>
+            <SearchCombobox variant="navbar" initialQuery={searchQuery} />
           )}
 
           <nav className="hero__nav-menu glass" aria-label="Navigasi utama">
@@ -254,7 +242,7 @@ export default function HeroNavbar({ solid = false }) {
                       to="/products"
                       role="menuitem"
                       onClick={() => setCategoryOpen(false)}
-                      className="block px-4 py-2 text-xs font-bold text-[#E8622C] hover:bg-white/10 transition-colors"
+                      className="block px-4 py-2 text-xs font-bold text-accent-strong hover:bg-white/10 transition-colors"
                     >
                       Semua Produk →
                     </Link>
@@ -330,7 +318,7 @@ export default function HeroNavbar({ solid = false }) {
                       }}
                       className="w-full flex items-center gap-3 px-4 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors text-left"
                     >
-                      <User size={14} className="text-[#E8622C] shrink-0" />
+                      <User size={14} className="text-accent-strong shrink-0" />
                       <span>Profil Saya</span>
                     </button>
 
@@ -340,7 +328,7 @@ export default function HeroNavbar({ solid = false }) {
                       onClick={() => setUserMenuOpen(false)}
                       className="w-full flex items-center gap-3 px-4 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors"
                     >
-                      <Package size={14} className="text-[#E8622C] shrink-0" />
+                      <Package size={14} className="text-accent-strong shrink-0" />
                       <span>Pesanan Saya</span>
                     </Link>
 
@@ -350,7 +338,7 @@ export default function HeroNavbar({ solid = false }) {
                       onClick={() => setUserMenuOpen(false)}
                       className="w-full flex items-center gap-3 px-4 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors"
                     >
-                      <Bookmark size={14} className="text-[#E8622C] shrink-0" />
+                      <Bookmark size={14} className="text-accent-strong shrink-0" />
                       <span>Wishlist</span>
                     </Link>
 
@@ -360,7 +348,7 @@ export default function HeroNavbar({ solid = false }) {
                       onClick={() => setUserMenuOpen(false)}
                       className="w-full flex items-center gap-3 px-4 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white transition-colors"
                     >
-                      <Bell size={14} className="text-[#E8622C] shrink-0" />
+                      <Bell size={14} className="text-accent-strong shrink-0" />
                       <span>Notifikasi</span>
                     </Link>
 
@@ -398,6 +386,18 @@ export default function HeroNavbar({ solid = false }) {
           )}
 
           <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setMobileSearchOpen(true);
+            }}
+            className="hero__burger hero__mobile-search-btn"
+            aria-label="Cari kamera, lensa, atau SKU"
+          >
+            <Search size={17} aria-hidden="true" />
+          </button>
+
+          <button
             ref={burgerBtnRef}
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -421,22 +421,18 @@ export default function HeroNavbar({ solid = false }) {
           className="hero__mobile-panel max-h-[82vh] overflow-y-auto"
           aria-label="Navigasi seluler Focalpoint"
         >
-          {/* Pencarian mobile */}
-          <form
-            onSubmit={handleSearchSubmit}
-            role="search"
-            className="mb-2 flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2"
+          {/* Pencarian mobile -> buka overlay pencarian fullscreen */}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setMobileSearchOpen(true);
+            }}
+            className="mb-2 flex w-full items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-left text-sm text-white/75"
           >
             <Search size={15} className="text-white/75 shrink-0" aria-hidden="true" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari kamera, lensa, lighting…"
-              aria-label="Cari produk"
-              className="hero__search-input w-full bg-transparent text-sm text-white placeholder-white/70 focus:outline-none border-none p-0"
-            />
-          </form>
+            <span>{searchQuery || "Cari kamera, lensa, SKU…"}</span>
+          </button>
 
           {/* Kategori dropdown mobile */}
           <button
@@ -468,7 +464,7 @@ export default function HeroNavbar({ solid = false }) {
               <Link
                 to="/products"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg px-3 py-1.5 text-xs font-bold text-[#E8622C] hover:bg-white/10"
+                className="rounded-lg px-3 py-1.5 text-xs font-bold text-accent-strong hover:bg-white/10"
               >
                 Semua Produk
               </Link>
@@ -504,7 +500,7 @@ export default function HeroNavbar({ solid = false }) {
                 }}
                 className="hero__mobile-link flex items-center gap-2.5 text-left"
               >
-                <User size={15} className="text-[#E8622C] shrink-0" aria-hidden="true" />
+                <User size={15} className="text-accent-strong shrink-0" aria-hidden="true" />
                 <span>Profil Saya</span>
               </button>
               <Link
@@ -512,7 +508,7 @@ export default function HeroNavbar({ solid = false }) {
                 onClick={() => setMobileOpen(false)}
                 className="hero__mobile-link flex items-center gap-2.5"
               >
-                <Package size={15} className="text-[#E8622C] shrink-0" aria-hidden="true" />
+                <Package size={15} className="text-accent-strong shrink-0" aria-hidden="true" />
                 <span>Pesanan Saya</span>
               </Link>
               <Link
@@ -520,7 +516,7 @@ export default function HeroNavbar({ solid = false }) {
                 onClick={() => setMobileOpen(false)}
                 className="hero__mobile-link flex items-center gap-2.5"
               >
-                <Bookmark size={15} className="text-[#E8622C] shrink-0" aria-hidden="true" />
+                <Bookmark size={15} className="text-accent-strong shrink-0" aria-hidden="true" />
                 <span>Wishlist</span>
               </Link>
               <Link
@@ -528,7 +524,7 @@ export default function HeroNavbar({ solid = false }) {
                 onClick={() => setMobileOpen(false)}
                 className="hero__mobile-link flex items-center gap-2.5"
               >
-                <Bell size={15} className="text-[#E8622C] shrink-0" aria-hidden="true" />
+                <Bell size={15} className="text-accent shrink-0" aria-hidden="true" />
                 <span>Notifikasi</span>
               </Link>
               {isInternalStaff && (
@@ -554,12 +550,20 @@ export default function HeroNavbar({ solid = false }) {
             <Link
               to="/login"
               onClick={() => setMobileOpen(false)}
-              className="hero__mobile-link text-center bg-[#E8622C] text-white"
+              className="hero__mobile-link text-center bg-accent text-white"
             >
               Masuk Akun
             </Link>
           )}
         </nav>
+      )}
+
+      {mobileSearchOpen && (
+        <SearchCombobox
+          variant="mobile-overlay"
+          initialQuery={searchQuery}
+          onCloseOverlay={() => setMobileSearchOpen(false)}
+        />
       )}
 
       <ProfileModal

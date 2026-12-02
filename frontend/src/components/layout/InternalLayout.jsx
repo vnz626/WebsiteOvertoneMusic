@@ -9,6 +9,7 @@ import StaffAttendanceGate from "../../pages/store/StaffAttendanceGate";
 import api from "../../api";
 import toast from "react-hot-toast";
 import { useConfirm } from "../ui/ConfirmDialog";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 // Nama halaman diambil dari registry menu (internalNav.js); daftar ini hanya untuk halaman di luar menu.
 function getPageName(pathname, search) {
@@ -33,6 +34,9 @@ export default function InternalLayout({ children }) {
   const confirm = useConfirm();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const currentPageTitle = getPageName(location.pathname, location.search);
+  useDocumentTitle(`${currentPageTitle} · Ruang Kerja`, null, { raw: true });
 
   function loadCurrentShift() {
     setShiftLoading(true);

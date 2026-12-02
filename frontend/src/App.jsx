@@ -2,7 +2,9 @@ import { Route, Routes, Navigate, useLocation } from "react-router-dom";
 import HeroNavbar from "./components/hero/HeroNavbar";
 import Footer from "./components/layout/Footer";
 import InternalLayout from "./components/layout/InternalLayout";
+import ScrollToTop from "./components/layout/ScrollToTop";
 import ProtectedRoute from "./auth/ProtectedRoute";
+import NotFound from "./pages/NotFound";
 
 import Login from "./pages/Login";
 import InternalLogin from "./pages/InternalLogin";
@@ -85,7 +87,8 @@ export default function App() {
   const isHomeRoute = location.pathname === "/";
 
   return (
-    <div className={`flex min-h-screen flex-col antialiased font-sans ${isInternalRoute ? "bg-canvas text-ink" : "fp-home-canvas text-[#0F1B2D]"}`}>
+    <div className={`flex min-h-screen flex-col antialiased font-sans ${isInternalRoute ? "bg-canvas text-ink" : "fp-home-canvas text-ink"}`}>
+      <ScrollToTop />
       {!isInternalRoute && !isHomeRoute && (
         <>
           <HeroNavbar solid />
@@ -468,15 +471,7 @@ export default function App() {
           </Route>
 
           {/* 404 Not Found */}
-          <Route
-            path="*"
-            element={
-              <div className="p-16 text-center text-ink-secondary">
-                <h1 className="font-display text-2xl font-bold text-ink mb-2">404 — Halaman Tidak Ditemukan</h1>
-                <p className="text-sm">Halaman yang Anda tuju tidak tersedia di Focalpoint.pro.</p>
-              </div>
-            }
-          />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       {!isInternalRoute && <Footer />}

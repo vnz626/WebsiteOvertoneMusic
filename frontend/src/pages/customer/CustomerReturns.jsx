@@ -17,6 +17,7 @@ import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
 import { formatRupiah, formatDate, errorMessage } from "../../utils/format";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 const REASON_OPTIONS = [
   { value: "sensor_defect", label: "Cacat Sensor / Dead Pixel / Back-Focus Misalignment" },
@@ -29,6 +30,7 @@ const REASON_OPTIONS = [
 ];
 
 export default function CustomerReturns() {
+  useDocumentTitle("Retur & Garansi");
   const [returns, setReturns] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -202,12 +204,12 @@ Detail tambahan: `
     <div className="min-h-screen fp-home-canvas pb-24 px-4 sm:px-6 lg:px-12 pt-8">
       <div className="mx-auto max-w-5xl space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-[#0F1B2D]/10 pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-ink/10 pb-6">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F1B2D] tracking-tight">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
               Pusat Klaim Retur &amp; Garansi
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#3A4A63] max-w-2xl">
+            <p className="mt-1 text-xs sm:text-sm text-ink-secondary max-w-2xl">
               Focalpoint Pro memberikan garansi kepuasan &amp; perlindungan kendala teknis 7 hari setelah pesanan diterima atau diambil di showroom.
             </p>
           </div>
@@ -228,8 +230,8 @@ Detail tambahan: `
             <div className="p-2 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 shrink-0 mt-0.5">
               <ShieldCheck size={20} aria-hidden="true" />
             </div>
-            <div className="text-xs text-[#3A4A63]">
-              <p className="font-bold text-[#0F1B2D] text-sm">Ketentuan Retur 7 Hari Focalpoint.pro</p>
+            <div className="text-xs text-ink-secondary">
+              <p className="font-bold text-ink text-sm">Ketentuan Retur 7 Hari Focalpoint.pro</p>
               <p className="mt-0.5 leading-relaxed">
                 Produk yang mengalami kendala fungsi atau kerusakan saat diterima dapat diajukan untuk pengembalian dana atau penggantian unit setelah diperiksa oleh tim toko dan gudang kami.
               </p>
@@ -237,7 +239,7 @@ Detail tambahan: `
           </div>
           <Link
             to="/help"
-            className="text-xs font-bold text-[#E8622C] underline hover:text-[#0F1B2D] whitespace-nowrap shrink-0"
+            className="text-xs font-bold text-accent-strong underline hover:text-ink whitespace-nowrap shrink-0"
           >
             Baca SOP Garansi Lengkap
           </Link>
@@ -246,18 +248,18 @@ Detail tambahan: `
         {/* Returns List */}
         {loading ? (
           <div className="py-20 text-center" role="status" aria-busy="true">
-            <div className="inline-block h-7 w-7 animate-spin rounded-full border-2 border-solid border-[#0F1B2D] border-r-transparent" />
-            <p className="mt-3 text-xs font-medium text-[#3A4A63]">Memuat riwayat pengajuan retur...</p>
+            <div className="inline-block h-7 w-7 animate-spin rounded-full border-2 border-solid border-ink border-r-transparent" />
+            <p className="mt-3 text-xs font-medium text-ink-secondary">Memuat riwayat pengajuan retur...</p>
           </div>
         ) : returns.length === 0 ? (
           <div className="fp-glass-card !p-12 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/80 text-[#3A4A63] border border-white shadow-xs">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/80 text-ink-secondary border border-white shadow-xs">
               <Package size={24} aria-hidden="true" />
             </span>
-            <h2 className="mt-4 font-display text-base font-bold text-[#0F1B2D]">
+            <h2 className="mt-4 font-display text-base font-bold text-ink">
               Belum Ada Pengajuan Retur
             </h2>
-            <p className="mt-1 text-xs text-[#3A4A63] max-w-sm mx-auto">
+            <p className="mt-1 text-xs text-ink-secondary max-w-sm mx-auto">
               Semua perlengkapan cinema yang Anda terima tercatat beroperasi normal. Jika terdapat kendala teknis pada pesanan yang telah diterima, silakan ajukan klaim retur.
             </p>
             <button onClick={handleOpenModal} className="fp-btn-glass-primary !py-2.5 !px-5 mt-5">
@@ -274,28 +276,28 @@ Detail tambahan: `
               >
                 <div className="space-y-3 flex-1">
                   <div className="flex flex-wrap items-center gap-3 tabular-nums">
-                    <span className="font-mono text-xs font-bold bg-white/80 text-[#0F1B2D] px-3 py-1 rounded-full border border-white shadow-2xs">
+                    <span className="font-mono text-xs font-bold bg-white/80 text-ink px-3 py-1 rounded-full border border-white shadow-2xs">
                       {item.return_number}
                     </span>
                     {renderStatusBadge(item.status)}
-                    <span className="text-[11px] text-[#3A4A63]">
+                    <span className="text-[11px] text-ink-secondary">
                       Diajukan {formatDate(item.created_at)}
                     </span>
                   </div>
 
                   <div>
-                    <h2 className="font-display text-base font-bold text-[#0F1B2D]">
+                    <h2 className="font-display text-base font-bold text-ink">
                       {item.product_name}
-                      {item.variant_name && <span className="font-normal text-[#3A4A63]"> — {item.variant_name}</span>}
+                      {item.variant_name && <span className="font-normal text-ink-secondary"> — {item.variant_name}</span>}
                     </h2>
-                    <p className="mt-0.5 text-xs text-[#3A4A63] font-mono tabular-nums">
-                      Invoice Pesanan: <strong className="text-[#0F1B2D]">{item.invoice_code}</strong>
+                    <p className="mt-0.5 text-xs text-ink-secondary font-mono tabular-nums">
+                      Invoice Pesanan: <strong className="text-ink">{item.invoice_code}</strong>
                     </p>
                   </div>
 
-                  <div className="rounded-2xl bg-white/60 p-3.5 border border-white/80 text-xs text-[#3A4A63] space-y-1 shadow-2xs">
-                    <p><strong className="text-[#0F1B2D]">Alasan Klaim:</strong> {item.reason_label || item.reason_code}</p>
-                    <p className="line-clamp-2"><strong className="text-[#0F1B2D]">Deskripsi Kendala:</strong> {item.description}</p>
+                  <div className="rounded-2xl bg-white/60 p-3.5 border border-white/80 text-xs text-ink-secondary space-y-1 shadow-2xs">
+                    <p><strong className="text-ink">Alasan Klaim:</strong> {item.reason_label || item.reason_code}</p>
+                    <p className="line-clamp-2"><strong className="text-ink">Deskripsi Kendala:</strong> {item.description}</p>
                   </div>
 
                   {item.review_note && (
@@ -311,10 +313,10 @@ Detail tambahan: `
                   )}
                 </div>
 
-                <div className="flex flex-col md:items-end justify-between gap-3 border-t md:border-t-0 md:border-l border-[#0F1B2D]/10 pt-4 md:pt-0 md:pl-6 shrink-0">
+                <div className="flex flex-col md:items-end justify-between gap-3 border-t md:border-t-0 md:border-l border-ink/10 pt-4 md:pt-0 md:pl-6 shrink-0">
                   <div className="md:text-right tabular-nums">
-                    <p className="text-[10px] font-bold text-[#3A4A63] uppercase tracking-wider">Estimasi Nilai Refund</p>
-                    <p className="font-display text-lg font-bold text-[#0F1B2D]">
+                    <p className="text-[10px] font-bold text-ink-secondary uppercase tracking-wider">Estimasi Nilai Refund</p>
+                    <p className="font-display text-lg font-bold text-ink">
                       {formatRupiah(item.refund_amount || 0)}
                     </p>
                   </div>
@@ -351,22 +353,22 @@ Detail tambahan: `
         >
           <form onSubmit={handleSubmitReturn} className="space-y-5">
             {esSession && (
-              <div className="rounded-2xl border border-[#E8622C]/30 bg-[#E8622C]/[0.06] p-4 text-xs text-[#0F1B2D]">
+              <div className="rounded-2xl border border-accent/30 bg-accent/[0.06] p-4 text-xs text-ink">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-1.5 font-bold">
-                    <Stethoscope size={14} className="text-[#E8622C]" aria-hidden="true" />
+                    <Stethoscope size={14} className="text-accent-strong" aria-hidden="true" />
                     <span>Hasil diagnosa Troubleshooter terlampir</span>
                   </div>
-                  <button type="button" onClick={detachEsSession} className="text-[11px] font-semibold text-[#3A4A63] hover:underline">
+                  <button type="button" onClick={detachEsSession} className="text-[11px] font-semibold text-ink-secondary hover:underline">
                     Lepas
                   </button>
                 </div>
-                <p className="mt-1 text-[#3A4A63]">Kode sesi {esSession.session_code}. Teknisi akan melihat hasil ini saat memeriksa unit.</p>
+                <p className="mt-1 text-ink-secondary">Kode sesi {esSession.session_code}. Teknisi akan melihat hasil ini saat memeriksa unit.</p>
                 {esSession.diagnoses?.length > 0 && (
                   <ul className="mt-1.5 space-y-0.5">
                     {esSession.diagnoses.map((d) => (
                       <li key={d.code}>
-                        {d.title} <span className="tabular-nums text-[#3A4A63]">(CF {Number(d.cf).toFixed(2)})</span>
+                        {d.title} <span className="tabular-nums text-ink-secondary">(CF {Number(d.cf).toFixed(2)})</span>
                       </li>
                     ))}
                   </ul>
@@ -376,11 +378,11 @@ Detail tambahan: `
 
             {/* Pilih Pesanan */}
             <div>
-              <label htmlFor="return-order-select" className="block text-xs font-semibold text-[#0F1B2D] uppercase tracking-wider mb-1.5">
-                Pilih Pesanan yang Ingin Diretur <span className="text-[#E8622C]">*</span>
+              <label htmlFor="return-order-select" className="block text-xs font-semibold text-ink uppercase tracking-wider mb-1.5">
+                Pilih Pesanan yang Ingin Diretur <span className="text-accent-strong">*</span>
               </label>
               {loadingOrders ? (
-                <p className="text-xs text-[#3A4A63]">Memeriksa pesanan yang memenuhi syarat...</p>
+                <p className="text-xs text-ink-secondary">Memeriksa pesanan yang memenuhi syarat...</p>
               ) : myOrders.length === 0 ? (
                 <div className="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-4 text-xs text-amber-900" role="alert">
                   Tidak ada pesanan yang memenuhi syarat retur. Hanya pesanan yang telah berstatus diterima/diambil dalam kurun waktu 7 hari terakhir yang dapat diajukan retur.
@@ -390,7 +392,7 @@ Detail tambahan: `
                   id="return-order-select"
                   value={selectedOrder}
                   onChange={(e) => setSelectedOrder(e.target.value)}
-                  className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none tabular-nums"
+                  className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-ink focus:border-accent focus:outline-none tabular-nums"
                   required
                 >
                   {myOrders.map((ord) => (
@@ -404,14 +406,14 @@ Detail tambahan: `
 
             {/* Alasan Retur */}
             <div>
-              <label htmlFor="return-reason-select" className="block text-xs font-semibold text-[#0F1B2D] uppercase tracking-wider mb-1.5">
-                Kategori Kendala / Alasan Retur <span className="text-[#E8622C]">*</span>
+              <label htmlFor="return-reason-select" className="block text-xs font-semibold text-ink uppercase tracking-wider mb-1.5">
+                Kategori Kendala / Alasan Retur <span className="text-accent-strong">*</span>
               </label>
               <select
                 id="return-reason-select"
                 value={reasonCode}
                 onChange={(e) => setReasonCode(e.target.value)}
-                className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
+                className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-ink focus:border-accent focus:outline-none"
                 required
               >
                 {REASON_OPTIONS.map((opt) => (
@@ -424,8 +426,8 @@ Detail tambahan: `
 
             {/* Deskripsi Kendala */}
             <div>
-              <label htmlFor="return-desc-input" className="block text-xs font-semibold text-[#0F1B2D] uppercase tracking-wider mb-1.5">
-                Deskripsi Rinci Kendala Teknis <span className="text-[#E8622C]">*</span>
+              <label htmlFor="return-desc-input" className="block text-xs font-semibold text-ink uppercase tracking-wider mb-1.5">
+                Deskripsi Rinci Kendala Teknis <span className="text-accent-strong">*</span>
               </label>
               <textarea
                 id="return-desc-input"
@@ -434,21 +436,21 @@ Detail tambahan: `
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Jelaskan secara spesifik gejala kendala: dead pixel pada ISO berapa, error back-focus, atau kondisi fisik saat unboxing..."
-                className="w-full rounded-2xl border border-white/80 bg-white/70 p-3 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none"
+                className="w-full rounded-2xl border border-white/80 bg-white/70 p-3 text-xs text-ink focus:border-accent focus:outline-none"
               />
             </div>
 
             {/* Solusi yang Diinginkan */}
             <div>
-              <label className="block text-xs font-semibold text-[#0F1B2D] uppercase tracking-wider mb-2">
-                Preferensi Resolusi <span className="text-[#E8622C]">*</span>
+              <label className="block text-xs font-semibold text-ink uppercase tracking-wider mb-2">
+                Preferensi Resolusi <span className="text-accent-strong">*</span>
               </label>
               <div className="grid grid-cols-2 gap-3" role="radiogroup">
                 <label
                   className={`flex items-center gap-2.5 rounded-2xl border p-3 cursor-pointer text-xs transition-all ${
                     resolution === "refund"
-                      ? "border-[#E8622C] bg-[#E8622C]/10 font-bold text-[#0F1B2D]"
-                      : "border-white/80 bg-white/60 text-[#3A4A63]"
+                      ? "border-accent bg-accent/10 font-bold text-ink"
+                      : "border-white/80 bg-white/60 text-ink-secondary"
                   }`}
                 >
                   <input
@@ -457,15 +459,15 @@ Detail tambahan: `
                     value="refund"
                     checked={resolution === "refund"}
                     onChange={(e) => setResolution(e.target.value)}
-                    className="accent-[#E8622C]"
+                    className="accent-accent"
                   />
                   <span>Pengembalian Dana Penuh (Refund)</span>
                 </label>
                 <label
                   className={`flex items-center gap-2.5 rounded-2xl border p-3 cursor-pointer text-xs transition-all ${
                     resolution === "replacement"
-                      ? "border-[#E8622C] bg-[#E8622C]/10 font-bold text-[#0F1B2D]"
-                      : "border-white/80 bg-white/60 text-[#3A4A63]"
+                      ? "border-accent bg-accent/10 font-bold text-ink"
+                      : "border-white/80 bg-white/60 text-ink-secondary"
                   }`}
                 >
                   <input
@@ -474,7 +476,7 @@ Detail tambahan: `
                     value="replacement"
                     checked={resolution === "replacement"}
                     onChange={(e) => setResolution(e.target.value)}
-                    className="accent-[#E8622C]"
+                    className="accent-accent"
                   />
                   <span>Penggantian Unit Baru (Replacement)</span>
                 </label>
@@ -483,7 +485,7 @@ Detail tambahan: `
 
             {/* Lampiran Foto Bukti */}
             <div>
-              <label htmlFor="return-photo-url" className="block text-xs font-semibold text-[#0F1B2D] uppercase tracking-wider mb-1.5">
+              <label htmlFor="return-photo-url" className="block text-xs font-semibold text-ink uppercase tracking-wider mb-1.5">
                 Lampiran Foto Bukti Kendala / Unboxing (URL Gambar)
               </label>
               <div className="flex gap-2">
@@ -493,7 +495,7 @@ Detail tambahan: `
                   value={photoInput}
                   onChange={(e) => setPhotoInput(e.target.value)}
                   placeholder="https://contoh.com/foto-bukti.jpg atau tautan foto bukti"
-                  className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-[#0F1B2D] focus:border-[#E8622C] focus:outline-none flex-1"
+                  className="w-full rounded-full border border-white/80 bg-white/70 px-4 py-2 text-xs text-ink focus:border-accent focus:outline-none flex-1"
                 />
                 <button
                   type="button"
@@ -524,7 +526,7 @@ Detail tambahan: `
             </div>
 
             {/* Tombol Submit */}
-            <div className="pt-3 border-t border-[#0F1B2D]/10 flex items-center justify-end gap-3">
+            <div className="pt-3 border-t border-ink/10 flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
@@ -554,21 +556,21 @@ Detail tambahan: `
           {activeDetail && (
             <div className="space-y-4 text-xs">
               <div className="rounded-2xl bg-white/60 p-4 border border-white/80 space-y-1.5">
-                <p><strong className="text-[#0F1B2D]">Produk:</strong> {activeDetail.product_name} {activeDetail.variant_name ? `(${activeDetail.variant_name})` : ""}</p>
-                <p><strong className="text-[#0F1B2D]">Alasan:</strong> {activeDetail.reason_label || activeDetail.reason_code}</p>
-                <p><strong className="text-[#0F1B2D]">Resolusi yang Diminta:</strong> {activeDetail.resolution_preference === "refund" ? "Pengembalian Dana (Refund)" : "Ganti Unit Baru"}</p>
+                <p><strong className="text-ink">Produk:</strong> {activeDetail.product_name} {activeDetail.variant_name ? `(${activeDetail.variant_name})` : ""}</p>
+                <p><strong className="text-ink">Alasan:</strong> {activeDetail.reason_label || activeDetail.reason_code}</p>
+                <p><strong className="text-ink">Resolusi yang Diminta:</strong> {activeDetail.resolution_preference === "refund" ? "Pengembalian Dana (Refund)" : "Ganti Unit Baru"}</p>
                 {activeDetail.es_session_code && (
-                  <p><strong className="text-[#0F1B2D]">Sesi Troubleshooter:</strong> {activeDetail.es_session_code}</p>
+                  <p><strong className="text-ink">Sesi Troubleshooter:</strong> {activeDetail.es_session_code}</p>
                 )}
-                <p><strong className="text-[#0F1B2D]">Deskripsi Kendala:</strong></p>
-                <p className="text-[#3A4A63] bg-white/80 p-2.5 rounded-xl border border-white mt-1 leading-relaxed">
+                <p><strong className="text-ink">Deskripsi Kendala:</strong></p>
+                <p className="text-ink-secondary bg-white/80 p-2.5 rounded-xl border border-white mt-1 leading-relaxed">
                   {activeDetail.description}
                 </p>
               </div>
 
               {activeDetail.photos && activeDetail.photos.length > 0 && (
                 <div>
-                  <p className="font-bold text-[#0F1B2D] uppercase tracking-wider text-[11px] mb-2">
+                  <p className="font-bold text-ink uppercase tracking-wider text-[11px] mb-2">
                     Foto Bukti yang Dilampirkan ({activeDetail.photos.length}):
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -591,7 +593,7 @@ Detail tambahan: `
                 </div>
               )}
 
-              <div className="pt-2 border-t border-[#0F1B2D]/10 flex justify-end">
+              <div className="pt-2 border-t border-ink/10 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setActiveDetail(null)}

@@ -4,8 +4,10 @@ import toast from "react-hot-toast";
 import { Heart, ArrowRight, Trash2 } from "lucide-react";
 import api from "../../api";
 import { ProductCard } from "./Home";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function Wishlist() {
+  useDocumentTitle("Wishlist");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState(null);
@@ -34,12 +36,12 @@ export default function Wishlist() {
   return (
     <div className="min-h-screen fp-home-canvas pb-24 px-4 sm:px-6 lg:px-12 pt-8">
       <div className="mx-auto max-w-[1440px]">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#0F1B2D]/10 pb-6 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-ink/10 pb-6 mb-8">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F1B2D]">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
               Wishlist Produk
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#3A4A63] max-w-2xl">
+            <p className="mt-1 text-xs sm:text-sm text-ink-secondary max-w-2xl">
               Daftar produk yang Anda simpan untuk dibandingkan atau dibeli nanti.
             </p>
           </div>
@@ -57,11 +59,11 @@ export default function Wishlist() {
           </div>
         ) : items.length === 0 ? (
           <div className="fp-glass-card !p-12 text-center max-w-lg mx-auto">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/80 border border-white text-[#3A4A63] mb-4 shadow-xs">
-              <Heart size={26} aria-hidden="true" className="text-[#E8622C]" />
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/80 border border-white text-ink-secondary mb-4 shadow-xs">
+              <Heart size={26} aria-hidden="true" className="text-accent-strong" />
             </div>
-            <h2 className="font-display font-bold text-[#0F1B2D] text-lg">Wishlist Anda Masih Kosong</h2>
-            <p className="mt-1.5 text-xs text-[#3A4A63] max-w-sm mx-auto leading-relaxed">
+            <h2 className="font-display font-bold text-ink text-lg">Wishlist Anda Masih Kosong</h2>
+            <p className="mt-1.5 text-xs text-ink-secondary max-w-sm mx-auto leading-relaxed">
               Simpan kamera, lensa, gimbal, atau perlengkapan lain saat menjelajah katalog.
             </p>
             <Link to="/products" className="fp-btn-glass-primary !py-2.5 !px-5 mt-6 inline-flex">

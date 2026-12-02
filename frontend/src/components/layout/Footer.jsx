@@ -19,11 +19,11 @@ const SHOWROOMS = [
 const INFO_LINKS = [
   { label: "Tentang Kami", to: "/help?info=tentang-kami" },
   { label: "Syarat & Ketentuan", to: "/help?info=syarat-ketentuan" },
-  { label: "Kebijakan Retur & Garansi", to: "/help?info=retur-garansi" },
+  { label: "Kebijakan Retur & Garansi", to: "/help?info=kebijakan-retur" },
   { label: "Kebijakan Privasi", to: "/help?info=privasi" },
 ];
 
-const PAYMENT_METHODS = ["Focalpoint Pay", "QRIS", "Virtual Account Bank"];
+const PAYMENT_METHODS = ["Pembayaran Simulasi (Demo)"];
 
 function FooterSection({ id, title, openId, onToggle, children }) {
   const isOpen = openId === id;
@@ -73,7 +73,7 @@ export default function Footer() {
               aria-label="Beranda Focalpoint.pro"
             >
               <span className="font-display text-2xl font-bold tracking-[-0.035em] text-white leading-none">
-                Focalpoint<span className="text-[#E8622C] font-extrabold">.pro</span>
+                Focalpoint<span className="text-accent font-extrabold">.pro</span>
               </span>
             </Link>
             <p className="mt-3 text-xs sm:text-sm leading-relaxed text-white/75">
@@ -87,7 +87,7 @@ export default function Footer() {
                   target="_blank"
                   rel="noreferrer"
                   aria-label={label}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white/80 transition-colors hover:border-[#E8622C] hover:bg-[#E8622C] hover:text-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white/80 transition-colors hover:border-accent hover:bg-accent hover:text-white"
                 >
                   <Icon size={15} aria-hidden="true" />
                 </a>
@@ -108,7 +108,7 @@ export default function Footer() {
                   <li key={s.name}>
                     <Link
                       to="/offline-stores"
-                      className="flex flex-wrap items-baseline justify-between gap-2 text-white/80 hover:text-[#E8622C] transition-colors"
+                      className="flex flex-wrap items-baseline justify-between gap-2 text-white/80 hover:text-accent transition-colors"
                     >
                       <span className="font-medium">
                         {s.name} · {s.city}
@@ -135,7 +135,7 @@ export default function Footer() {
                     href="https://wa.me/6281119002821"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-2 text-white/80 hover:text-[#E8622C] transition-colors"
+                    className="inline-flex items-center gap-2 text-white/80 hover:text-accent transition-colors"
                   >
                     <MessageCircle size={13} aria-hidden="true" />
                     <span>WhatsApp: +62 811-1900-2821</span>
@@ -144,19 +144,19 @@ export default function Footer() {
                 <li>
                   <a
                     href="mailto:halo@focalpoint.pro"
-                    className="inline-flex items-center gap-2 text-white/80 hover:text-[#E8622C] transition-colors"
+                    className="inline-flex items-center gap-2 text-white/80 hover:text-accent transition-colors"
                   >
                     <Mail size={13} aria-hidden="true" />
                     <span>halo@focalpoint.pro</span>
                   </a>
                 </li>
                 <li>
-                  <Link to="/track" className="text-white/80 hover:text-[#E8622C] transition-colors">
+                  <Link to="/track" className="text-white/80 hover:text-accent transition-colors">
                     Lacak Pesanan
                   </Link>
                 </li>
                 <li>
-                  <Link to="/help" className="text-white/80 hover:text-[#E8622C] transition-colors">
+                  <Link to="/help" className="text-white/80 hover:text-accent transition-colors">
                     Bantuan
                   </Link>
                 </li>
@@ -177,7 +177,7 @@ export default function Footer() {
                   <li key={item.to}>
                     <Link
                       to={item.to}
-                      className="text-white/80 hover:text-[#E8622C] transition-colors"
+                      className="text-white/80 hover:text-accent transition-colors"
                     >
                       {item.label}
                     </Link>

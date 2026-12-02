@@ -23,6 +23,7 @@ export default {
         },
         accent: {
           DEFAULT: "var(--color-accent)",
+          strong: "var(--color-accent-strong)",
           hover: "var(--color-accent-hover)",
           on: "var(--color-on-accent)",
           subtle: "var(--color-accent-subtle)",
