@@ -22,7 +22,7 @@ from ..security import (
     current_user,
     roles_required,
 )
-from ..serializers import order_to_dict
+from ..serializers import iso_utc, order_to_dict
 
 orders_bp = Blueprint("orders", __name__)
 
@@ -294,7 +294,7 @@ def get_order_timeline(invoice_code):
             "status": order.order_status,
             "note": f"Pesanan dibuat dan tercatat dalam sistem ({order.order_status})",
             "actor": "Sistem Focalpoint",
-            "created_at": order.created_at.isoformat() if order.created_at else None
+            "created_at": iso_utc(order.created_at)
         }]
 
     return jsonify({
@@ -354,7 +354,7 @@ def track_guest_order():
             "status": order.order_status,
             "note": f"Pesanan dibuat dan tercatat dalam sistem ({order.order_status})",
             "actor": "Sistem Focalpoint",
-            "created_at": order.created_at.isoformat() if order.created_at else None
+            "created_at": iso_utc(order.created_at)
         }]
 
     return jsonify({

@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
+import { useAuth } from "../../auth/AuthContext";
+import { normalizeRole } from "../../components/layout/internalNav";
 import ActionCardsStrip from "../../components/ui/ActionCardsStrip";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -20,6 +22,9 @@ import Modal from "../../components/ui/Modal";
 import { formatDateTime, formatRupiah } from "../../utils/format";
 
 export default function ShowroomPOS() {
+  const { role } = useAuth();
+  const isStoreStaff = normalizeRole(role) === "store_staff";
+
   const [activeShift, setActiveShift] = useState(null);
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState(2);
@@ -258,6 +263,10 @@ export default function ShowroomPOS() {
 
   function handleProcessCheckout(e) {
     e.preventDefault();
+    if (isStoreStaff && !activeShift) {
+      toast.error("Silakan check-in shift terlebih dahulu sebelum memproses transaksi kasir.");
+      return;
+    }
     if (cart.length === 0) {
       toast.error("Keranjang kasir masih kosong.");
       return;
@@ -338,22 +347,30 @@ export default function ShowroomPOS() {
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                 Cabang Aktif
               </p>
-              <select
-                value={selectedBranchId}
-                onChange={(e) => setSelectedBranchId(parseInt(e.target.value, 10))}
-                className="bg-transparent text-xs font-bold text-ink focus:outline-none cursor-pointer"
-                aria-label="Pilih Showroom Aktif"
-              >
-                {branches.length > 0 ? (
-                  branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} ({b.city})
-                    </option>
-                  ))
-                ) : (
-                  <option value={2}>Showroom Senayan City</option>
-                )}
-              </select>
+              {isStoreStaff ? (
+                <p className="text-xs font-bold text-ink" title="Terkunci sesuai cabang shift aktif">
+                  {activeShift
+                    ? `${activeShift.branch_name || currentBranch.name}`
+                    : "Belum check-in shift"}
+                </p>
+              ) : (
+                <select
+                  value={selectedBranchId}
+                  onChange={(e) => setSelectedBranchId(parseInt(e.target.value, 10))}
+                  className="bg-transparent text-xs font-bold text-ink focus:outline-none cursor-pointer"
+                  aria-label="Pilih Showroom Aktif"
+                >
+                  {branches.length > 0 ? (
+                    branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.city})
+                      </option>
+                    ))
+                  ) : (
+                    <option value={2}>Showroom Senayan City</option>
+                  )}
+                </select>
+              )}
             </div>
           </div>
 
@@ -757,10 +774,21 @@ export default function ShowroomPOS() {
               type="submit"
               variant="primary"
               className="w-full justify-center py-3"
-              disabled={cart.length === 0 || processing || (paymentMethod === "Cash" && isCashInsufficient)}
+              disabled={
+                (isStoreStaff && !activeShift) ||
+                cart.length === 0 ||
+                processing ||
+                (paymentMethod === "Cash" && isCashInsufficient)
+              }
             >
               <Printer size={16} aria-hidden="true" />
-              <span>{processing ? "Memproses..." : "Bayar & Cetak Struk"}</span>
+              <span>
+                {isStoreStaff && !activeShift
+                  ? "Check-in Shift Dahulu untuk Bayar"
+                  : processing
+                  ? "Memproses..."
+                  : "Bayar & Cetak Struk"}
+              </span>
             </Button>
           </form>
         </div>

@@ -145,6 +145,32 @@ def trigger_order_notifications(order: TPSOrder, template_key: str, actor: str =
             dedupe_key=dedupe_key
         )
 
+    # 5. Notifikasi operasional per-role untuk pesanan baru/lunas
+    if template_key in ("ready_for_pickup", "payment_confirmed"):
+        from ..constants import normalize_fulfillment_method
+        from ..notifications import notify_role
+
+        norm_method = normalize_fulfillment_method(order.fulfillment_method)
+        if norm_method == "pickup":
+            branch_label = order.pickup_branch.name if order.pickup_branch else "Showroom"
+            notify_role(
+                role="store_staff",
+                type="order",
+                title=f"Pesanan Pickup Lunas: {order.invoice_code}",
+                body=f"{order.buyer_name} — {product_name} siap diambil di {branch_label} (kode: {order.pickup_code or '-'}).",
+                link="/store/pickups",
+                dedupe_key=f"order-pickup-{order.id}",
+            )
+        elif norm_method == "delivery":
+            notify_role(
+                role="warehouse_staff",
+                type="order",
+                title=f"Pesanan Ekspedisi Lunas: {order.invoice_code}",
+                body=f"{order.buyer_name} — {product_name} ({order.shipping_courier or 'Ekspedisi'}) menunggu pengemasan & resi.",
+                link="/warehouse/orders",
+                dedupe_key=f"order-delivery-{order.id}",
+            )
+
 
 def send_email_smtp(to_email: str, subject: str, html_body: str) -> dict:
     """Mengirim email HTML via SMTP atau mock dev mode."""

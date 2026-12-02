@@ -27,6 +27,7 @@ from sqlalchemy import bindparam, text
 from ..audit import log_action
 from ..models.eis_models import EisAlert, EisAlertRule, EisKpiTarget
 from ..security import ROLE_EXECUTIVE, ROLE_SUPER_ADMIN, current_user, roles_required
+from ..serializers import iso_utc
 from ..services import eis_alerts, eis_etl, eis_kpi, eis_notify
 from ..services.eis_etl import eis_engine, to_date_key
 from ..services.eis_kpi import ACCUMULATIVE_KPIS, period_bounds, period_progress, shift_period
@@ -174,8 +175,8 @@ def _last_etl(conn):
         return None
     return {
         "run_code": r["run_code"], "job_name": r["job_name"], "status": r["status"],
-        "started_at": r["started_at"].isoformat() if r["started_at"] else None,
-        "finished_at": r["finished_at"].isoformat() if r["finished_at"] else None,
+        "started_at": iso_utc(r["started_at"]),
+        "finished_at": iso_utc(r["finished_at"]),
     }
 
 
@@ -233,11 +234,11 @@ def _alert_rows_to_json(rows):
             "period": _ym(r["period_start"]) if r["period_start"] else None,
             "metric_value": _num(r["metric_value"]), "threshold_value": _num(r["threshold_value"]),
             "message": r["message"],
-            "detected_at": r["detected_at"].isoformat() if r["detected_at"] else None,
+            "detected_at": iso_utc(r["detected_at"]),
             "acknowledged_by_name": names.get(r["acknowledged_by_staff_id"]),
-            "acknowledged_at": r["acknowledged_at"].isoformat() if r["acknowledged_at"] else None,
-            "resolved_at": r["resolved_at"].isoformat() if r["resolved_at"] else None,
-            "notified_at": r["notified_at"].isoformat() if r["notified_at"] else None,
+            "acknowledged_at": iso_utc(r["acknowledged_at"]),
+            "resolved_at": iso_utc(r["resolved_at"]),
+            "notified_at": iso_utc(r["notified_at"]),
             "drilldown_url": _drilldown_url(ref, r["kpi_code"], r["period_start"]),
         })
     return out
@@ -315,11 +316,23 @@ def overview():
             counts[sev] = int(n)
         top = conn.execute(text(_ALERT_SELECT + "WHERE a.status = 'open' "
                                 f"ORDER BY {SEVERITY_ORDER}, a.detected_at DESC LIMIT 5")).mappings().all()
+        rec_row = conn.execute(text(
+            "SELECT "
+            "COALESCE(SUM(CASE WHEN is_synthetic = 0 THEN gross_revenue ELSE 0 END), 0) AS real_revenue, "
+            "COALESCE(SUM(CASE WHEN is_synthetic = 1 THEN gross_revenue ELSE 0 END), 0) AS synthetic_revenue, "
+            "COALESCE(SUM(gross_revenue), 0) AS total_revenue "
+            "FROM eis_fact_sales_daily WHERE date_key BETWEEN :a AND :b"),
+            {"a": to_date_key(p_start), "b": to_date_key(p_end)}).mappings().first()
         payload = {
             "period": _ym(p_start), "period_start": p_start.isoformat(), "period_end": p_end.isoformat(),
             "is_period_to_date": is_ptd, "days_elapsed": elapsed, "days_total": total,
             "kpis": kpis,
             "alerts": {"open": counts, "top": _alert_rows_to_json(top)},
+            "reconciliation": {
+                "real_revenue": _num(rec_row["real_revenue"]) if rec_row else 0,
+                "synthetic_revenue": _num(rec_row["synthetic_revenue"]) if rec_row else 0,
+                "total_revenue": _num(rec_row["total_revenue"]) if rec_row else 0,
+            },
             "has_synthetic": _has_synthetic(conn, p_start, p_end),
             "last_etl": _last_etl(conn),
         }
@@ -628,7 +641,7 @@ def _target_row(r):
         "branch_key": r["branch_key"], "branch_name": r["branch_name"], "category": r["category"],
         "target_value": _num(r["target_value"]),
         "green_threshold_pct": _num(r["green_threshold_pct"]), "yellow_threshold_pct": _num(r["yellow_threshold_pct"]),
-        "notes": r["notes"], "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "notes": r["notes"], "updated_at": iso_utc(r["updated_at"]),
         "actual": _num(r["actual_value"]), "achievement_pct": _num(r["achievement_pct"]),
         "status": r["actual_status"],
         "locked": r["period_start"] < _editable_from(),
@@ -886,7 +899,7 @@ def _rule_json(r):
         "period_type": r["period_type"], "severity": r["severity"], "notify_channels": channels or [],
         "cooldown_hours": r["cooldown_hours"], "message_template": r["message_template"],
         "is_active": bool(r["is_active"]),
-        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "updated_at": iso_utc(r["updated_at"]),
     }
 
 
@@ -995,6 +1008,6 @@ def etl_runs():
             "FROM eis_etl_runs ORDER BY id DESC LIMIT :n"), {"n": limit}).mappings().all()
     return jsonify({"data": [{
         **{k: r[k] for k in ("run_code", "job_name", "triggered_by", "status", "rows_loaded", "error_message")},
-        "started_at": r["started_at"].isoformat() if r["started_at"] else None,
-        "finished_at": r["finished_at"].isoformat() if r["finished_at"] else None,
+        "started_at": iso_utc(r["started_at"]),
+        "finished_at": iso_utc(r["finished_at"]),
     } for r in rows]})

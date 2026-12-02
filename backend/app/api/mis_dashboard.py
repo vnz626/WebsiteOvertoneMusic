@@ -258,6 +258,8 @@ def _compute_executive_metrics(period: str = ""):
 def get_summary():
     """Ambil snapshot KPI terbaru untuk Dashboard MIS."""
     period = (request.args.get("period") or "").strip()
+    if period == "all":
+        period = ""
     metrics = _compute_executive_metrics(period=period)
     return jsonify({"data": metrics})
 
@@ -299,6 +301,13 @@ def get_summary_history():
 @mis_dashboard_bp.post("/sync")
 @roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER)
 def trigger_sync():
-    """Trigger full MIS sync secara manual (admin/manager only)."""
+    """Trigger full MIS sync secara manual (admin/manager only): update ringkasan bulan berjalan & bulan lalu."""
+    from .. import mis_service
+
+    sync_res = mis_service.run_full_sync()
     metrics = _compute_executive_metrics()
-    return jsonify({"message": "Sinkronisasi metrik ritel eksekutif selesai", "data": metrics})
+    return jsonify({
+        "message": "Sinkronisasi metrik ritel eksekutif selesai",
+        "sync": sync_res,
+        "data": metrics,
+    })

@@ -77,7 +77,7 @@ export default function BundleShowcase({ bundles = [], loading = false }) {
   }
 
   return (
-    <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12 py-8 sm:py-10">
+    <section id="paket-rig" className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12 py-8 sm:py-10 scroll-mt-20">
       <div className="mb-5 flex items-center justify-between gap-4">
         <h2 className="font-display text-xl sm:text-2xl font-bold text-ink">
           Paket Rig

@@ -27,7 +27,7 @@ from ..security import (
     current_user,
     roles_required,
 )
-from ..serializers import product_to_dict, brand_to_dict, variant_to_dict
+from ..serializers import iso_utc, product_to_dict, brand_to_dict, variant_to_dict
 from ..audit import log_action
 from ..services.inventory_service import InsufficientStock, apply_stock_movement
 
@@ -340,7 +340,7 @@ def list_suppliers():
             "contact_phone": b.contact_phone,
             "is_active": b.is_active,
             "products_count": b.products.count() if hasattr(b, "products") else 0,
-            "created_at": b.created_at.isoformat() if b.created_at else None,
+            "created_at": iso_utc(b.created_at),
         })
     return jsonify({"data": res, "total": len(res)})
 
@@ -619,8 +619,8 @@ def get_staff_shifts():
             "shift_mode_label": "Showroom Offline" if s.shift_mode == "offline_store" else "Online CS Specialist",
             "branch_id": s.branch_id,
             "branch_name": branch_obj.name if branch_obj else ("Online CS Specialist" if s.shift_mode == "online_cs" else "Showroom"),
-            "clock_in": s.clock_in_at.isoformat() if s.clock_in_at else None,
-            "clock_out": s.clock_out_at.isoformat() if s.clock_out_at else None,
+            "clock_in": iso_utc(s.clock_in_at),
+            "clock_out": iso_utc(s.clock_out_at),
             "duration": duration_str,
             "duration_hours": round(duration_seconds / 3600.0, 1),
             "status": s.status,

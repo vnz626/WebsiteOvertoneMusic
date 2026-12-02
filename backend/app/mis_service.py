@@ -21,7 +21,9 @@ from typing import Any
 from sqlalchemy import func, and_, extract
 
 from .extensions import db
-from .models.models import Event, Transaction, User
+from .constants import normalize_fulfillment_method
+from .serializers import iso_utc
+from .models.models import TPSOrder, TPSProduct, TPSProductVariant, TPSPurchaseOrder
 from .models.mis_models import (
     MisDashboardSummary,
     MisEventPerformance,
@@ -63,14 +65,21 @@ def _month_range(d: date):
 # 1. Sinkronisasi Dashboard Summary
 # ===========================================================================
 
-def sync_dashboard_summary(target_date: date | None = None) -> MisDashboardSummary:
-    """Buat / update baris MisDashboardSummary untuk tanggal target_date.
+def _resolve_order_unit_cogs(o) -> int:
+    if o.bundle_id and o.bundle:
+        return int(o.bundle.total_cogs or 0)
+    if o.variant:
+        return int(o.variant.cost_price or 0)
+    if o.product and o.product.variants:
+        first_var = min(o.product.variants, key=lambda v: v.id)
+        return int(first_var.cost_price or 0)
+    return 0
 
-    Default: hari ini.
-    """
+
+def sync_dashboard_summary(target_date: date | None = None) -> MisDashboardSummary:
+    """Buat / update baris MisDashboardSummary (`mis__daily_metrics`) untuk tanggal target_date."""
     today = target_date or date.today()
 
-    # Ambil atau buat baris
     row = MisDashboardSummary.query.filter_by(metric_date=today).first()
     if not row:
         row = MisDashboardSummary(
@@ -86,26 +95,27 @@ def sync_dashboard_summary(target_date: date | None = None) -> MisDashboardSumma
         )
         db.session.add(row)
 
-    # --- Event counts ---
-    row.total_events     = Event.query.filter_by(status="approved").count()
-    row.active_events    = (
-        Event.query.filter_by(status="approved")
-        .filter(Event.event_date >= today)
-        .count()
-    )
-    row.completed_events = (
-        Event.query.filter_by(status="approved")
-        .filter(Event.event_date < today)
-        .count()
-    )
+    paid_orders = TPSOrder.query.filter(
+        TPSOrder.payment_status == "paid",
+        TPSOrder.order_status != "cancelled",
+    ).all()
+    total_rev = sum(int(o.total_price or 0) - int(o.shipping_cost or 0) for o in paid_orders)
+    total_cogs = sum(_resolve_order_unit_cogs(o) * int(o.quantity or 0) for o in paid_orders)
+    gross_profit = total_rev - total_cogs
 
-    # --- Transaction / revenue counts ---
-    paid_transactions = Transaction.query.filter_by(payment_status="paid").all() if hasattr(Transaction, 'payment_status') else Transaction.query.filter_by(status="paid").all()
-    row.total_orders = len(paid_transactions)
-    row.total_revenue = sum(t.total_price for t in paid_transactions)
-    row.total_units_sold = sum(getattr(t, 'quantity', 1) for t in paid_transactions)
-    row.gross_profit = int(row.total_revenue * 0.3)
-    row.gross_margin_pct = 30.0 if row.total_revenue > 0 else 0.0
+    row.total_orders = len(paid_orders)
+    row.total_revenue = total_rev
+    row.total_cogs = total_cogs
+    row.gross_profit = gross_profit
+    row.gross_margin_pct = round((gross_profit / total_rev * 100), 2) if total_rev > 0 else 0.0
+    row.total_units_sold = sum(int(o.quantity or 0) for o in paid_orders)
+    row.pending_pos = TPSPurchaseOrder.query.filter(
+        TPSPurchaseOrder.status.in_(["submitted", "approved"])
+    ).count()
+    row.low_stock_skus_count = TPSProductVariant.query.filter(
+        TPSProductVariant.is_active.is_(True),
+        TPSProductVariant.stock <= 3,
+    ).count()
     row.last_synced_at = datetime.utcnow()
     db.session.commit()
     log.info("MIS dashboard summary synced for %s", today.isoformat())
@@ -189,196 +199,110 @@ def sync_event_performance() -> list[MisEventPerformance]:
 # 3. Sinkronisasi Revenue Summary
 # ===========================================================================
 
-def _upsert_revenue_row(
-    period_type: str,
-    label: str,
-    p_start: date,
-    p_end: date,
-    transactions: list,
-) -> MisRevenueSummary:
-    row = MisRevenueSummary.query.filter_by(
-        period_type=period_type, period_label=label
-    ).first()
-    if not row:
-        row = MisRevenueSummary(
-            period_type=period_type,
-            period_label=label,
-            period_start=p_start,
-            period_end=p_end,
-        )
-        db.session.add(row)
-
-    paid = [t for t in transactions if t.status == "paid"]
-    row.total_transactions = len(paid)
-    row.tickets_sold       = sum(t.quantity   for t in paid)
-    row.gross_revenue      = sum(t.total_price for t in paid)
-    row.refund_amount      = 0   # Phase 1: belum ada refund
-    row.net_revenue        = row.gross_revenue - row.refund_amount
-    row.period_start       = p_start
-    row.period_end         = p_end
-    row.updated_at         = datetime.utcnow()
-    return row
+def _shift_month_start(d: date, delta: int) -> date:
+    idx = (d.year * 12 + (d.month - 1)) + delta
+    return date(idx // 12, (idx % 12) + 1, 1)
 
 
 def sync_revenue_summary(
     days_back: int = 90,
     target_date: date | None = None,
 ) -> None:
-    """Buat / update MisRevenueSummary untuk daily, weekly, monthly.
+    """Sinkronkan ringkasan pendapatan MIS (`mis__executive_reports`) dari `TPSOrder`.
 
-    Mengambil semua transaksi dalam `days_back` hari ke belakang dari
-    target_date dan mengagregasinya ke tiga granularitas periode.
+    Menjaga 6 bulan kalender terakhir hingga bulan berjalan (minimal memperbarui
+    bulan berjalan dan bulan lalu), serta data harian 14 hari terakhir.
     """
     today = target_date or date.today()
-    since = today - timedelta(days=days_back)
+    cur_month = today.replace(day=1)
+    prev_month = _shift_month_start(cur_month, -1)
+    start_6m = _shift_month_start(cur_month, -5)
 
-    # Ambil seluruh transaksi relevant (verified_at atau created_at dalam range)
-    all_trx = (
-        Transaction.query
-        .filter(Transaction.created_at >= datetime.combine(since, datetime.min.time()))
-        .all()
-    )
+    paid_orders = TPSOrder.query.filter(
+        TPSOrder.payment_status == "paid",
+        TPSOrder.order_status != "cancelled",
+    ).all()
 
-    # Kelompokkan per tanggal (based on created_at date for Phase 1)
-    by_date: dict[date, list] = {}
-    for t in all_trx:
-        d = (t.verified_at or t.created_at).date()
-        by_date.setdefault(d, []).append(t)
+    by_day: dict[date, dict] = {}
+    by_month: dict[date, dict] = {}
 
-    # --- Daily ---
-    daily_rows: list[MisRevenueSummary] = []
-    for d, trx_list in sorted(by_date.items()):
-        row = _upsert_revenue_row("daily", d.isoformat(), d, d, trx_list)
-        daily_rows.append(row)
+    for o in paid_orders:
+        dt = o.paid_at or o.created_at
+        if not dt:
+            continue
+        d = dt.date()
+        m_start = d.replace(day=1)
+        rev = int(o.total_price or 0) - int(o.shipping_cost or 0)
+        cogs = _resolve_order_unit_cogs(o) * int(o.quantity or 0)
+        ch = normalize_fulfillment_method(o.fulfillment_method)
+        is_delivery = ch == "delivery"
 
-    # --- Weekly ---
-    by_week: dict[str, dict] = {}
-    for d, trx_list in by_date.items():
-        wlabel = _week_label(d)
-        if wlabel not in by_week:
-            wstart, wend = _week_range(d)
-            by_week[wlabel] = {"start": wstart, "end": wend, "trx": []}
-        by_week[wlabel]["trx"].extend(trx_list)
-    for wlabel, data in by_week.items():
-        _upsert_revenue_row("weekly", wlabel, data["start"], data["end"], data["trx"])
-
-    # --- Monthly ---
-    by_month: dict[str, dict] = {}
-    for d, trx_list in by_date.items():
-        mlabel = _month_label(d)
-        if mlabel not in by_month:
-            mstart, mend = _month_range(d)
-            by_month[mlabel] = {"start": mstart, "end": mend, "trx": []}
-        by_month[mlabel]["trx"].extend(trx_list)
-    for mlabel, data in by_month.items():
-        _upsert_revenue_row("monthly", mlabel, data["start"], data["end"], data["trx"])
-
-    # --- Hitung growth vs. periode sebelumnya (untuk monthly) ---
-    monthly_rows = (
-        MisRevenueSummary.query
-        .filter_by(period_type="monthly")
-        .order_by(MisRevenueSummary.period_start.asc())
-        .all()
-    )
-    prev_revenue = None
-    for row in monthly_rows:
-        if prev_revenue is not None and prev_revenue > 0:
-            row.revenue_growth_pct = round(
-                (row.net_revenue - prev_revenue) / prev_revenue * 100, 2
+        for bucket_map, key in ((by_day, d), (by_month, m_start)):
+            b = bucket_map.setdefault(
+                key, {"gross": 0, "cogs": 0, "delivery": 0, "pickup": 0}
             )
-        elif prev_revenue == 0:
-            row.revenue_growth_pct = None
-        prev_revenue = row.net_revenue
+            b["gross"] += rev
+            b["cogs"] += cogs
+            if is_delivery:
+                b["delivery"] += rev
+            else:
+                b["pickup"] += rev
 
-    db.session.commit()
-    log.info("MIS revenue summary synced (%d days back)", days_back)
+    now = datetime.utcnow()
+    # Pastikan 6 bulan terakhir (minimal bulan berjalan & bulan lalu) sinkron
+    for i in range(6):
+        m = _shift_month_start(start_6m, i)
+        row = MisRevenueSummary.query.filter_by(period_type="monthly", period_date=m).first()
+        stats = by_month.get(m)
+        if stats is not None or m in (prev_month, cur_month) or row is None:
+            s = stats or {"gross": 0, "cogs": 0, "delivery": 0, "pickup": 0}
+            if not row:
+                row = MisRevenueSummary(period_type="monthly", period_date=m)
+                db.session.add(row)
+            row.gross_sales = s["gross"]
+            row.cogs_total = s["cogs"]
+            row.gross_profit = s["gross"] - s["cogs"]
+            row.delivery_sales = s["delivery"]
+            row.pickup_sales = s["pickup"]
+            row.last_synced_at = now
 
-
-# ===========================================================================
-# 4. Sinkronisasi Ticket Sales Summary
-# ===========================================================================
-
-def sync_ticket_sales_summary(days_back: int = 90, target_date: date | None = None) -> None:
-    """Sinkronisasi perkembangan penjualan tiket harian per event."""
-
-    today = target_date or date.today()
+    # Sinkronkan harian untuk rentang days_back terakhir
     since = today - timedelta(days=days_back)
-
-    # Semua transaksi paid dalam range
-    paid_trx = (
-        Transaction.query
-        .filter(Transaction.status == "paid")
-        .filter(Transaction.created_at >= datetime.combine(since, datetime.min.time()))
-        .all()
-    )
-
-    # Kelompokkan per (event_id, tanggal)
-    by_event_date: dict[tuple, list] = {}
-    for t in paid_trx:
-        key = (t.event_id, (t.verified_at or t.created_at).date())
-        by_event_date.setdefault(key, []).append(t)
-
-    for (event_id, sale_date), trx_list in by_event_date.items():
-        row = MisTicketSalesSummary.query.filter_by(
-            event_id=event_id, sale_date=sale_date
-        ).first()
+    for d, s in by_day.items():
+        if d < since:
+            continue
+        row = MisRevenueSummary.query.filter_by(period_type="daily", period_date=d).first()
         if not row:
-            row = MisTicketSalesSummary(event_id=event_id, sale_date=sale_date)
+            row = MisRevenueSummary(period_type="daily", period_date=d)
             db.session.add(row)
-
-        row.tickets_sold       = sum(t.quantity    for t in trx_list)
-        row.total_transactions = len(trx_list)
-        row.daily_revenue      = sum(t.total_price for t in trx_list)
-        row.updated_at         = datetime.utcnow()
-
-    # Hitung kumulatif per event
-    all_events_ids = {k[0] for k in by_event_date.keys()}
-    for event_id in all_events_ids:
-        rows = (
-            MisTicketSalesSummary.query
-            .filter_by(event_id=event_id)
-            .order_by(MisTicketSalesSummary.sale_date.asc())
-            .all()
-        )
-        cum_tickets  = 0
-        cum_revenue  = 0
-        for row in rows:
-            cum_tickets += row.tickets_sold
-            cum_revenue += row.daily_revenue
-            row.cumulative_tickets_sold = cum_tickets
-            row.cumulative_revenue      = cum_revenue
+        row.gross_sales = s["gross"]
+        row.cogs_total = s["cogs"]
+        row.gross_profit = s["gross"] - s["cogs"]
+        row.delivery_sales = s["delivery"]
+        row.pickup_sales = s["pickup"]
+        row.last_synced_at = now
 
     db.session.commit()
-    log.info("MIS ticket sales summary synced (%d days back)", days_back)
+    log.info("MIS revenue summary synced through %s", _month_label(cur_month))
 
-
-# ===========================================================================
-# 5. Full Sync – jalankan semua proses sekaligus
-# ===========================================================================
 
 def run_full_sync(days_back: int = 90, target_date: date | None = None) -> dict[str, Any]:
-    """Jalankan seluruh proses sinkronisasi MIS sekaligus.
-
-    Dipanggil oleh:
-      - Scheduled job harian (APScheduler / Celery)
-      - Endpoint manual POST /api/mis/sync (admin only)
-    """
+    """Jalankan sinkronisasi penuh MIS (dashboard + tren pendapatan bulanan/harian)."""
     today = target_date or date.today()
     log.info("MIS full sync started for %s", today.isoformat())
 
     dashboard = sync_dashboard_summary(today)
-    sync_event_performance()
     sync_revenue_summary(days_back=days_back, target_date=today)
-    sync_ticket_sales_summary(days_back=days_back, target_date=today)
 
     log.info("MIS full sync completed")
     return {
-        "synced_at": datetime.utcnow().isoformat(),
-        "period":    today.isoformat(),
+        "synced_at": iso_utc(datetime.utcnow()),
+        "period": today.strftime("%Y-%m"),
         "dashboard": {
-            "total_events":   dashboard.total_events,
-            "total_revenue":  dashboard.total_gross_revenue,
-            "tickets_sold":   dashboard.total_tickets_sold,
+            "total_orders": dashboard.total_orders,
+            "total_revenue": dashboard.total_revenue,
+            "gross_profit": dashboard.gross_profit,
+            "units_sold": dashboard.total_units_sold,
         },
     }
 

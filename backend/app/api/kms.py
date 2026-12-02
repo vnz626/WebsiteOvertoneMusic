@@ -33,6 +33,7 @@ from ..security import (
     roles_required,
 )
 from ..audit import log_action
+from ..serializers import iso_utc
 
 kms_bp = Blueprint("kms", __name__)
 
@@ -55,8 +56,8 @@ def _article_dict(a: KMSArticle, detail: bool = False, staff_id: int = None) -> 
         "view_count": a.view_count or 0,
         "helpful_count": a.helpful_count or 0,
         "excerpt": a.excerpt or "",
-        "created_at": a.created_at.isoformat() if a.created_at else None,
-        "updated_at": a.updated_at.isoformat() if a.updated_at else None,
+        "created_at": iso_utc(a.created_at),
+        "updated_at": iso_utc(a.updated_at),
         "author_staff_id": a.author_staff_id,
         "author_name": a.author.name if a.author else "Tim Focalpoint.pro",
     }
@@ -67,7 +68,7 @@ def _article_dict(a: KMSArticle, detail: bool = False, staff_id: int = None) -> 
             article_version=current_version,
         ).first()
         d["acknowledged"] = ack is not None
-        d["acknowledged_at"] = ack.acknowledged_at.isoformat() if ack else None
+        d["acknowledged_at"] = iso_utc(ack.acknowledged_at) if ack else None
 
         if not ack:
             prev_ack = KMSSopAcknowledgement.query.filter_by(
@@ -93,7 +94,7 @@ def _faq_dict(f: KMSFAQ) -> dict:
         "answer": f.answer,
         "status": "active" if f.is_active else "inactive",
         "is_active": bool(f.is_active),
-        "created_at": f.created_at.isoformat() if f.created_at else None,
+        "created_at": iso_utc(f.created_at),
     }
 
 
@@ -306,7 +307,7 @@ def acknowledge_internal_sop(article_id):
             "version": cur_version,
             "staff_name": user.name,
             "staff_id": user.id,
-            "acknowledged_at": ack.acknowledged_at.isoformat(),
+            "acknowledged_at": iso_utc(ack.acknowledged_at),
         },
     )
 
@@ -750,6 +751,13 @@ def create_support():
         )
     )
     db.session.commit()
+    from ..notifications import notify_live_chat_queue
+
+    notify_live_chat_queue(
+        ticket_id=t.id,
+        ticket_number=t.ticket_number,
+        customer_name=name,
+    )
     return jsonify({
         "message": "Tiket bantuan berhasil dikirim",
         "id": t.id,

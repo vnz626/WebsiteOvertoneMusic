@@ -1,12 +1,13 @@
 import { Info } from "lucide-react";
 import Badge from "../../../components/ui/Badge";
 import AchievementBar from "./AchievementBar";
-import { basisLabel, changeClass, changeText, formatKpiValue, statusMeta } from "../eisFormat";
+import { basisLabel, changeClass, formatChange, formatKpiValue, statusMeta } from "../eisFormat";
 
 export default function KpiScoreCard({ kpi, active, onSelect }) {
   const meta = statusMeta(kpi.status, kpi.target !== null);
   const info = [kpi.description, kpi.formula && `Rumus: ${kpi.formula}`].filter(Boolean).join("\n");
   const compare = basisLabel(kpi.change_basis);
+  const chg = formatChange(kpi.change_pct, kpi.prev_value, kpi.actual);
 
   return (
     <article
@@ -54,8 +55,11 @@ export default function KpiScoreCard({ kpi, active, onSelect }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Badge tone={meta.tone}>{meta.label}</Badge>
-        <span className={`text-[11px] font-semibold tabular-nums ${changeClass(kpi.is_good_change)}`}>
-          {kpi.change_pct === null ? "Tanpa pembanding" : `${changeText(kpi.change_pct)} ${compare}`}
+        <span
+          className={`text-[11px] font-semibold tabular-nums ${changeClass(kpi.is_good_change)}`}
+          title={chg.title}
+        >
+          {kpi.change_pct === null ? "Tanpa pembanding" : `${chg.text} ${compare}`}
         </span>
       </div>
     </article>

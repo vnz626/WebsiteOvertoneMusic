@@ -10,7 +10,7 @@ import Skeleton from "../../components/ui/Skeleton";
 import { errorMessage } from "../../utils/format";
 import { getDrilldown, getMeta } from "./eis_api";
 import {
-  basisLabel, changeClass, changeText, formatKpiValue, formatPct, isGoodChange, periodLabel, statusMeta,
+  basisLabel, changeClass, formatAchievement, formatChange, formatKpiValue, formatPct, isGoodChange, periodLabel, statusMeta,
 } from "./eisFormat";
 import PeriodSelect from "./components/PeriodSelect";
 import SyntheticNotice from "./components/SyntheticNotice";
@@ -162,11 +162,19 @@ export default function ExecutiveDrilldown() {
                 {data.metric_meta.kpi_name} · {periodLabel(data.period)}
               </p>
               <p className="font-display text-2xl font-bold text-ink tabular-nums">{formatKpiValue(data.total, unit)}</p>
-              <p className={`text-xs font-semibold tabular-nums ${changeClass(isGoodChange(direction, data.change_pct))}`}>
-                {data.change_pct === null
-                  ? "Tanpa pembanding"
-                  : `${changeText(data.change_pct)} ${basisLabel(data.prev_basis)} (${formatKpiValue(data.prev_total, unit)})`}
-              </p>
+              {(() => {
+                const topChg = formatChange(data.change_pct, data.prev_total, data.total);
+                return (
+                  <p
+                    className={`text-xs font-semibold tabular-nums ${changeClass(isGoodChange(direction, data.change_pct))}`}
+                    title={topChg.title}
+                  >
+                    {data.change_pct === null
+                      ? "Tanpa pembanding"
+                      : `${topChg.text} ${basisLabel(data.prev_basis)} (${formatKpiValue(data.prev_total, unit)})`}
+                  </p>
+                );
+              })()}
             </div>
             {data.has_synthetic && <SyntheticNotice />}
           </div>
@@ -258,14 +266,27 @@ export default function ExecutiveDrilldown() {
                           </td>
                           <td className="px-4 py-3 text-right font-bold text-ink">{formatKpiValue(row.value, unit)}</td>
                           {additive && <td className="px-4 py-3 text-right">{formatPct(row.share_pct)}</td>}
-                          <td className={`px-4 py-3 text-right font-semibold ${changeClass(isGoodChange(direction, row.change_pct))}`}>
-                            {changeText(row.change_pct)}
-                          </td>
+                          {(() => {
+                            const rowChg = formatChange(row.change_pct, row.prev_value, row.value);
+                            return (
+                              <td
+                                className={`px-4 py-3 text-right font-semibold ${changeClass(isGoodChange(direction, row.change_pct))}`}
+                                title={rowChg.title}
+                              >
+                                {rowChg.text}
+                              </td>
+                            );
+                          })()}
                           <td className="px-4 py-3 text-right">
                             {formatKpiValue(row.target, unit)}
-                            {row.achievement_pct !== null && (
-                              <span className="block text-xs text-ink-muted">capaian {formatPct(row.achievement_pct)}</span>
-                            )}
+                            {row.achievement_pct !== null && (() => {
+                              const rowAch = formatAchievement(row.achievement_pct);
+                              return (
+                                <span className="block text-xs text-ink-muted" title={rowAch.title}>
+                                  capaian {rowAch.text}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="px-4 py-3">
                             <Badge tone={st.tone}>{st.label}</Badge>

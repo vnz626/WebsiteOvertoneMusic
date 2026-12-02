@@ -13,13 +13,14 @@ import {
 import { TrendingUp } from "lucide-react";
 import { formatRupiah } from "../../../utils/format";
 
-function shortLabel(label, period_type) {
+function shortLabel(label, period_type, isCurrentMonth = false) {
   if (!label) return "";
   if (period_type === "monthly") {
     const parts = label.split("-");
     if (parts.length >= 2) {
       const d = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
-      return d.toLocaleDateString("id-ID", { month: "short", year: "2-digit" });
+      const base = d.toLocaleDateString("id-ID", { month: "short", year: "2-digit" });
+      return isCurrentMonth ? `${base} (berjalan)` : base;
     }
   }
   if (period_type === "weekly") {
@@ -34,10 +35,11 @@ function shortLabel(label, period_type) {
 
 const CustomTooltip = ({ active, payload, label, period_type }) => {
   if (!active || !payload?.length) return null;
+  const isCurrent = Boolean(payload[0]?.payload?.is_current_month);
   return (
     <div className="rounded-sm border border-line bg-surface px-4 py-3 shadow-md tabular-nums">
       <p className="mb-1 text-xs font-bold text-ink-muted">
-        {shortLabel(label, period_type)}
+        {shortLabel(label, period_type, isCurrent)}
       </p>
       {payload.map((entry) => (
         <p key={entry.dataKey} className="text-sm font-bold" style={{ color: entry.color }}>
@@ -66,9 +68,11 @@ export default function MisRevenueChart({
 
   const chartData = (data || []).map((r) => ({
     label: r.period_label || r.period_start,
+    is_current_month: Boolean(r.is_current_month),
     gross: r.gross_revenue ?? r.gross_sales ?? 0,
     platform: r.net_revenue ?? r.gross_profit ?? Math.round((r.gross_revenue || 0) * 0.22),
   }));
+  const currentLabelSet = new Set(chartData.filter((d) => d.is_current_month).map((d) => d.label));
 
   return (
     <div className="rounded-md border border-line bg-surface p-6">
@@ -114,7 +118,7 @@ export default function MisRevenueChart({
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#DDE4EE" />
             <XAxis
               dataKey="label"
-              tickFormatter={(v) => shortLabel(v, pType)}
+              tickFormatter={(v) => shortLabel(v, pType, currentLabelSet.has(v))}
               tick={{ fontSize: 11, fill: "#64748B" }}
             />
             <YAxis

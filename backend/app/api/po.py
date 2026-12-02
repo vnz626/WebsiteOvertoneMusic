@@ -159,15 +159,23 @@ def approve_po(po_id):
         after={"status": "approved", "po_number": po.po_number, "total_cost": float(po.total_cost), "approved_by": user.id},
     )
 
-    # Notifikasi ke Finance bahwa PO siap diproses bayar
+    # Notifikasi ke Finance & Warehouse bahwa PO disetujui
     formatted_amount = f"Rp {int(po.total_cost or 0):,}".replace(",", ".")
     notify_role(
         role="finance",
         type="po_approval",
         title=f"PO Siap Dibayar: {po.po_number}",
         body=f"Purchase order {po.po_number} senilai {formatted_amount} telah disetujui Manager dan menunggu pelunasan tagihan supplier.",
-        link="/finance/transactions",
+        link="/finance/po",
         dedupe_key=f"po-{po.id}-ready-pay"
+    )
+    notify_role(
+        role="warehouse_staff",
+        type="po_approval",
+        title=f"PO Disetujui Manager: {po.po_number}",
+        body=f"Purchase order {po.po_number} senilai {formatted_amount} telah disetujui Manager dan diteruskan ke Finance untuk pembayaran.",
+        link="/warehouse/po",
+        dedupe_key=f"po-{po.id}-approved-wh"
     )
 
     return jsonify({
@@ -237,6 +245,16 @@ def pay_po(po_id):
         entity_id=str(po.id),
         before={"status": old_status, "po_number": po.po_number, "total_cost": float(po.total_cost)},
         after={"status": "paid", "po_number": po.po_number, "total_cost": float(po.total_cost), "notes": notes},
+    )
+
+    formatted_amount = f"Rp {int(po.total_cost or 0):,}".replace(",", ".")
+    notify_role(
+        role="warehouse_staff",
+        type="po_approval",
+        title=f"PO Dibayar Siap Diterima: {po.po_number}",
+        body=f"Tagihan {po.po_number} ({formatted_amount}) telah dilunasi Finance. Silakan catat penerimaan fisik saat barang tiba.",
+        link="/warehouse/po",
+        dedupe_key=f"po-{po.id}-paid-wh"
     )
 
     return jsonify({

@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { ArrowUpRight, Cpu, RotateCw } from "lucide-react";
 import api from "../../api";
 import { formatRupiah } from "../../utils/format";
+import { formatChange, periodLabel } from "../executive/eisFormat";
 import ActionCardsStrip from "../../components/ui/ActionCardsStrip";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -15,10 +16,21 @@ import PageHeader from "../../components/ui/PageHeader";
 import MisRevenueChart from "./components/MisRevenueChart";
 import { misDashboardSummary, misRevenueTrend, misTriggerSync } from "./mis_api";
 
+function recentMonths(count = 6) {
+  const now = new Date();
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+  return out;
+}
+
 export default function MisDashboard() {
   const navigate = useNavigate();
 
   const [periodType, setPeriodType] = useState("monthly");
+  const [selectedPeriod, setSelectedPeriod] = useState(() => recentMonths(1)[0]);
   const [syncing, setSyncing] = useState(false);
 
   const [summary, setSummary] = useState(null);
@@ -32,9 +44,10 @@ export default function MisDashboard() {
     setLoading(true);
     setError(null);
     try {
+      const summaryPeriod = periodType === "monthly" ? selectedPeriod : "all";
       const [sumRes, trendRes, esRes, mgrRes] = await Promise.all([
-        misDashboardSummary(periodType),
-        misRevenueTrend(periodType, periodType === "daily" ? 14 : 12),
+        misDashboardSummary(summaryPeriod),
+        misRevenueTrend(periodType, periodType === "daily" ? 14 : 6),
         api.get("/es/analytics").catch(() => null),
         api.get("/manager/summary").catch(() => ({ data: { data: {} } })),
       ]);
@@ -50,7 +63,7 @@ export default function MisDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [periodType]);
+  }, [periodType, selectedPeriod]);
 
   useEffect(() => {
     fetchData();
@@ -82,7 +95,10 @@ export default function MisDashboard() {
   const revenueDeltaPct =
     revLen >= 2 && prevRev > 0
       ? Number((((lastRev - prevRev) / prevRev) * 100).toFixed(1))
+      : revLen >= 2 && prevRev === 0 && lastRev > 0
+      ? 100
       : null;
+  const revenueDeltaFmt = formatChange(revenueDeltaPct, prevRev, lastRev);
 
   const branchPerformance = summary?.branch_performance || [];
 
@@ -147,31 +163,48 @@ export default function MisDashboard() {
         title="Dashboard MIS"
         description="Ringkasan omset, laba kotor, komposisi kanal, dan performa cabang."
         secondaryActions={
-          <div className="inline-flex rounded-sm border border-line bg-surface p-0.5" role="tablist" aria-label="Pilih periode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={periodType === "daily"}
-              onClick={() => setPeriodType("daily")}
-              className={`rounded-xs px-3 py-1.5 text-xs font-semibold transition-colors ${
-                periodType === "daily" ? "bg-ink text-surface" : "text-ink-secondary hover:text-ink"
-              }`}
-            >
-              Harian (14 Hari)
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={periodType === "monthly"}
-              onClick={() => setPeriodType("monthly")}
-              className={`rounded-xs px-3 py-1.5 text-xs font-semibold transition-colors ${
-                periodType === "monthly"
-                  ? "bg-ink text-surface"
-                  : "text-ink-secondary hover:text-ink"
-              }`}
-            >
-              Bulanan
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {periodType === "monthly" && (
+              <select
+                aria-label="Pilih bulan laporan MIS"
+                value={selectedPeriod}
+                onChange={(e) => setSelectedPeriod(e.target.value)}
+                className="rounded-sm border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink"
+              >
+                {recentMonths(6).map((m) => (
+                  <option key={m} value={m}>
+                    {periodLabel(m)}
+                  </option>
+                ))}
+                <option value="all">Sepanjang waktu</option>
+              </select>
+            )}
+            <div className="inline-flex rounded-sm border border-line bg-surface p-0.5" role="tablist" aria-label="Pilih periode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={periodType === "daily"}
+                onClick={() => setPeriodType("daily")}
+                className={`rounded-xs px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  periodType === "daily" ? "bg-ink text-surface" : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                Harian (14 Hari)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={periodType === "monthly"}
+                onClick={() => setPeriodType("monthly")}
+                className={`rounded-xs px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  periodType === "monthly"
+                    ? "bg-ink text-surface"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                Bulanan
+              </button>
+            </div>
           </div>
         }
         action={
@@ -211,11 +244,20 @@ export default function MisDashboard() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">
         <div className="rounded-md border border-line bg-surface p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-ink-secondary">Total Omset</span>
+            <span className="text-xs font-semibold text-ink-secondary">
+              Total Omset{periodType === "monthly" ? ` (${selectedPeriod === "all" ? "Sepanjang waktu" : periodLabel(selectedPeriod)})` : ""}
+            </span>
             {revenueDeltaPct !== null && (
-              <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-ink-secondary">
+              <span
+                className="inline-flex items-center gap-0.5 text-xs font-semibold text-ink-secondary"
+                title={revenueDeltaFmt.title}
+              >
                 <ArrowUpRight size={13} aria-hidden="true" />
-                {revenueDeltaPct >= 0 ? `+${revenueDeltaPct}%` : `${revenueDeltaPct}%`}
+                {revenueDeltaFmt.isExtreme
+                  ? revenueDeltaFmt.text
+                  : revenueDeltaPct >= 0
+                  ? `+${revenueDeltaPct}%`
+                  : `${revenueDeltaPct}%`}
               </span>
             )}
           </div>

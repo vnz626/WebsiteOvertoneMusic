@@ -15,6 +15,7 @@ from flask import Blueprint, jsonify, request
 from ..models.mis_models import MisTicketSalesSummary, MisEventPerformance
 from ..security import ROLE_FINANCE, ROLE_MANAGER, ROLE_SUPER_ADMIN, roles_required
 from .. import mis_service
+from ..serializers import iso_utc
 
 mis_tickets_bp = Blueprint("mis_tickets", __name__)
 
@@ -28,7 +29,7 @@ def _ticket_sale_to_dict(row: MisTicketSalesSummary) -> dict:
         "daily_revenue":           row.daily_revenue,
         "cumulative_tickets_sold": row.cumulative_tickets_sold,
         "cumulative_revenue":      row.cumulative_revenue,
-        "updated_at":              row.updated_at.isoformat() if row.updated_at else None,
+        "updated_at":              iso_utc(row.updated_at),
     }
 
 

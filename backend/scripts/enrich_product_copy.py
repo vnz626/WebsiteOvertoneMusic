@@ -92,24 +92,14 @@ def _format_specs(raw_specs: str) -> str:
 
 
 def _build_description(base_desc: str, formatted_specs: str, warranty_months: int) -> str:
+    """Bangun deskripsi fokus kegunaan produksi (2-4 kalimat, tanpa mengulang tabel spesifikasi)."""
     base = SUPERLATIVES.sub("", (base_desc or "").strip()).strip()
     if base and not base.endswith("."):
         base += "."
-    spec_phrases = []
-    for seg in formatted_specs.split(";"):
-        seg = seg.strip()
-        if not seg:
-            continue
-        m = re.match(r"^([^:]{2,40}):\s+(.+)$", seg)
-        if m:
-            lbl, val = m.group(1).strip(), m.group(2).strip()
-            spec_phrases.append(f"{lbl.lower()} {val}" if lbl.lower() != "spesifikasi" else val)
-        else:
-            spec_phrases.append(seg)
-    summary_clause = ", ".join(spec_phrases[:3])
     sentences = [base] if base else []
-    if summary_clause:
-        sentences.append(f"Spesifikasi utama mencakup {summary_clause}.")
+    sentences.append(
+        "Dirancang untuk alur kerja produksi lapangan maupun studio yang membutuhkan keandalan tinggi dari praproduksi hingga pascaproduksi."
+    )
     sentences.append(f"Dilengkapi garansi resmi {int(warranty_months or 12)} bulan.")
     return " ".join(sentences)
 

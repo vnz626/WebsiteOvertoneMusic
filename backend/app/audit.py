@@ -12,13 +12,16 @@ from flask_jwt_extended import verify_jwt_in_request
 from .extensions import db
 from .models.models import OASAuditLog, OASStaff, TPSCustomer
 from .security import current_user
+from .serializers import iso_utc
 
 logger = logging.getLogger(__name__)
 
 
 def _json_serial(obj):
     """JSON serializer fallback for objects not serializable by default json code."""
-    if isinstance(obj, (datetime, date)):
+    if isinstance(obj, datetime):
+        return iso_utc(obj)
+    if isinstance(obj, date):
         return obj.isoformat()
     if isinstance(obj, Decimal):
         return float(obj)

@@ -181,6 +181,19 @@ export default function HeroNavbar({ solid = false }) {
   const isInternalStaff = INTERNAL_ROLES.includes(role);
   const showNavbarSearch = solid || scrolled;
 
+  const openMobileSearch = () => {
+    setMobileOpen(false);
+    if (location.pathname === "/products") {
+      const catInput = document.getElementById("catalog-search-input");
+      if (catInput) {
+        catInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        window.setTimeout(() => catInput.focus(), 180);
+        return;
+      }
+    }
+    setMobileSearchOpen(true);
+  };
+
   return (
     <>
       <header
@@ -387,10 +400,7 @@ export default function HeroNavbar({ solid = false }) {
 
           <button
             type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              setMobileSearchOpen(true);
-            }}
+            onClick={openMobileSearch}
             className="hero__burger hero__mobile-search-btn"
             aria-label="Cari kamera, lensa, atau SKU"
           >
@@ -424,10 +434,7 @@ export default function HeroNavbar({ solid = false }) {
           {/* Pencarian mobile -> buka overlay pencarian fullscreen */}
           <button
             type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              setMobileSearchOpen(true);
-            }}
+            onClick={openMobileSearch}
             className="mb-2 flex w-full items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2.5 text-left text-sm text-white/75"
           >
             <Search size={15} className="text-white/75 shrink-0" aria-hidden="true" />

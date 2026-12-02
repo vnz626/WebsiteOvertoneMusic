@@ -136,31 +136,36 @@ def notify_po_pending_approval(po_id: int, po_number: str, total_amount: float =
         type="po_approval",
         title=f"PO Menunggu Approval: {po_number}",
         body=f"Purchase order {po_number} senilai {formatted_amount} membutuhkan persetujuan Anda.",
-        link="/manager/inventory",
+        link="/manager/po",
         dedupe_key=f"po-{po_id}-pending"
     )
 
 
-def notify_low_stock(variant_id: int, sku: str, product_name: str, current_stock: int, threshold: int = 5):
-    """Trigger: Stok Kritis / Menipis ke Warehouse Staff."""
-    return notify_role(
-        role="warehouse_staff",
-        type="stock_alert",
-        title=f"Peringatan Stok Menipis: {sku}",
-        body=f"Stok untuk '{product_name}' (SKU: {sku}) tersisa {current_stock} unit (di bawah batas minimum {threshold}).",
-        link="/warehouse/inventory",
-        dedupe_key=f"stock-variant-{variant_id}-low-{current_stock}"
-    )
+def notify_low_stock(variant_id: int, sku: str, product_name: str, current_stock: int, threshold: int = 3):
+    """Trigger: Stok Kritis / Menipis ke Warehouse Staff & Manager."""
+    created = []
+    for target_role in ("warehouse_staff", "manager"):
+        created.extend(
+            notify_role(
+                role=target_role,
+                type="stock_alert",
+                title=f"Peringatan Stok Menipis: {sku}",
+                body=f"Stok untuk '{product_name}' (SKU: {sku}) tersisa {current_stock} unit (batas minimum {threshold}).",
+                link="/warehouse/inventory",
+                dedupe_key=f"stock-variant-{variant_id}-low"
+            )
+        )
+    return created
 
 
 def notify_live_chat_queue(ticket_id: int, ticket_number: str, customer_name: str = "Pelanggan"):
-    """Trigger: Pelanggan Menunggu Bantuan Live Chat ke Store Staff."""
+    """Trigger: Tiket Bantuan Pelanggan Baru ke Store Staff."""
     return notify_role(
         role="store_staff",
         type="support_ticket",
-        title="Antrean Live Chat Baru",
-        body=f"{customer_name} ({ticket_number}) sedang menunggu konfirmasi konsultasi cinema gear.",
-        link="/store/live-chat",
+        title=f"Tiket Bantuan Baru: {ticket_number}",
+        body=f"{customer_name} mengirim tiket bantuan ({ticket_number}) dan menunggu respons showroom.",
+        link="/store/tickets",
         dedupe_key=f"ticket-{ticket_id}-waiting"
     )
 

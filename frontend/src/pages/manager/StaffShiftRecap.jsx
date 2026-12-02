@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
-import { formatWibDateTime } from "../../utils/format";
+import { formatWibDateTime, parseServerDate } from "../../utils/format";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
@@ -15,12 +15,8 @@ function computeDurationHours(shift) {
     return Number(shift.duration_hours || 0);
   }
   if (clockIn) {
-    const startMs = new Date(
-      /(?:Z|[+-]\d{2}:?\d{2})$/i.test(clockIn) ? clockIn : `${clockIn}Z`
-    ).getTime();
-    const endMs = clockOut
-      ? new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(clockOut) ? clockOut : `${clockOut}Z`).getTime()
-      : Date.now();
+    const startMs = parseServerDate(clockIn)?.getTime() ?? NaN;
+    const endMs = clockOut ? (parseServerDate(clockOut)?.getTime() ?? NaN) : Date.now();
     if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs >= startMs) {
       return (endMs - startMs) / 3600000;
     }

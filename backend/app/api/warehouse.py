@@ -283,17 +283,6 @@ def add_inventory_log():
         },
     )
 
-    # Trigger Notifikasi Stok Menipis ke Tim Gudang
-    if stock_after <= 3:
-        product_name = variant.product.name if variant.product else variant.variant_name
-        notify_low_stock(
-            variant_id=variant.id,
-            sku=variant.sku_code,
-            product_name=product_name,
-            current_stock=stock_after,
-            threshold=3
-        )
-
     return jsonify({
         "message": "Penyesuaian stok berhasil disimpan",
         "data": inventory_log_to_dict(log_entry),

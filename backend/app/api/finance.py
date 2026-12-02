@@ -4,8 +4,9 @@ API Finance:
 2. Memproses refund pesanan batal / retur pelanggan.
 3. Laporan keuangan: Omset Penjualan, HPP (Cost of Goods Sold), Laba Kotor (Gross Margin), Margin %.
 """
-from datetime import datetime
+from datetime import date, datetime
 import math
+import re
 from flask import Blueprint, jsonify, request
 from sqlalchemy import func
 
@@ -20,6 +21,7 @@ from ..security import (
 )
 from ..serializers import purchase_order_to_dict, order_to_dict
 from ..audit import log_action
+from ..notifications import notify_role
 from ..services.outbox_service import trigger_order_notifications
 
 finance_bp = Blueprint("finance", __name__)
@@ -75,6 +77,16 @@ def finance_pay_po(po_id):
         entity_id=str(po.id),
         before={"status": old_status, "po_number": po.po_number, "total_cost": float(po.total_cost)},
         after={"status": "paid", "po_number": po.po_number, "total_cost": float(po.total_cost), "notes": notes},
+    )
+
+    formatted_amount = f"Rp {int(po.total_cost or 0):,}".replace(",", ".")
+    notify_role(
+        role="warehouse_staff",
+        type="po_approval",
+        title=f"PO Dibayar Siap Diterima: {po.po_number}",
+        body=f"Tagihan {po.po_number} ({formatted_amount}) telah dilunasi Finance. Silakan catat penerimaan fisik saat barang tiba.",
+        link="/warehouse/po",
+        dedupe_key=f"po-{po.id}-paid-wh"
     )
 
     return jsonify({
@@ -210,17 +222,47 @@ def _resolve_order_unit_cogs(o) -> int:
     return 0
 
 
+_PNL_PERIOD_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+def _shift_ym(year: int, month: int, delta: int) -> str:
+    idx = (year * 12 + (month - 1)) + delta
+    return f"{idx // 12:04d}-{(idx % 12) + 1:02d}"
+
+
 @finance_bp.get("/pnl")
 @roles_required(ROLE_FINANCE, ROLE_SUPER_ADMIN)
 def get_pnl_report():
     """Laporan Pendapatan Penjualan vs HPP (Harga Pokok Penjualan) & Laba Kotor (identik dengan MIS/EIS)."""
-    period = (request.args.get("period") or "").strip()
+    raw_period = (request.args.get("period") or "").strip().lower()
+    today = date.today()
+    cur_ym = today.strftime("%Y-%m")
+    if raw_period == "all":
+        effective_period = "all"
+    elif _PNL_PERIOD_RE.match(raw_period):
+        effective_period = raw_period
+    else:
+        effective_period = cur_ym
+
+    ym_rows = (
+        db.session.query(func.date_format(func.coalesce(TPSOrder.paid_at, TPSOrder.created_at), "%Y-%m"))
+        .filter(TPSOrder.payment_status == "paid", TPSOrder.order_status != "cancelled")
+        .distinct()
+        .all()
+    )
+    periods_set = {r[0] for r in ym_rows if r[0]}
+    for i in range(6):
+        periods_set.add(_shift_ym(today.year, today.month, -i))
+    available_periods = sorted(periods_set, reverse=True)
+
     query = TPSOrder.query.filter(
         TPSOrder.payment_status == "paid",
         TPSOrder.order_status != "cancelled",
     )
-    if period:
-        query = query.filter(func.date_format(func.coalesce(TPSOrder.paid_at, TPSOrder.created_at), "%Y-%m") == period)
+    if effective_period != "all":
+        query = query.filter(
+            func.date_format(func.coalesce(TPSOrder.paid_at, TPSOrder.created_at), "%Y-%m") == effective_period
+        )
 
     paid_orders = query.all()
 
@@ -283,7 +325,8 @@ def get_pnl_report():
     top_products = sorted(product_pnl_map.values(), key=lambda x: x["gross_profit"], reverse=True)
 
     return jsonify({
-        "period": period or "all",
+        "period": effective_period,
+        "available_periods": available_periods,
         "summary": {
             "total_revenue": total_revenue,
             "total_shipping_revenue": total_shipping_revenue,

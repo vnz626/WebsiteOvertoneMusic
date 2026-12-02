@@ -8,8 +8,8 @@ import api from "../../api";
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 
-export const misDashboardSummary = (period_type = "daily") =>
-  api.get("/mis/dashboard/summary", { params: { period_type } });
+export const misDashboardSummary = (period = "all") =>
+  api.get("/mis/dashboard/summary", { params: { period } });
 
 export const misDashboardHistory = (period_type = "daily", limit = 30) =>
   api.get("/mis/dashboard/summary/history", { params: { period_type, limit } });
@@ -19,7 +19,7 @@ export const misTriggerSync = (days_back = 90) =>
 
 // ─── Revenue ─────────────────────────────────────────────────────────────────
 
-export const misRevenueTrend = (period_type = "monthly", limit = 12) =>
+export const misRevenueTrend = (period_type = "monthly", limit = 6) =>
   api.get("/mis/revenue/trend", { params: { period_type, limit } });
 
 export const misRevenueByEvent = (sort_by = "revenue", limit = 10) =>

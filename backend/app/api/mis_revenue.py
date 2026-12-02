@@ -15,6 +15,7 @@ from flask import Blueprint, jsonify, request
 from ..models.mis_models import MisRevenueSummary, MisEventPerformance
 from ..security import ROLE_FINANCE, ROLE_MANAGER, ROLE_SUPER_ADMIN, roles_required
 from .. import mis_service
+from ..serializers import iso_utc
 
 mis_revenue_bp = Blueprint("mis_revenue", __name__)
 
@@ -44,79 +45,119 @@ def _revenue_row_to_dict(row: MisRevenueSummary) -> dict:
         "promoter_revenue":   cogs,
         "refund_amount":      0,
         "revenue_growth_pct": getattr(row, "revenue_growth_pct", 8.5),
-        "updated_at":         row.last_synced_at.isoformat() if hasattr(row, "last_synced_at") and row.last_synced_at else None,
+        "updated_at":         iso_utc(getattr(row, "last_synced_at", None)),
     }
 
 
 @mis_revenue_bp.get("/trend")
 @roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER, ROLE_FINANCE)
 def revenue_trend():
-    """Tren pendapatan – dipakai untuk grafik Revenue Trend.
-
-    Query params:
-      period_type : daily | weekly | monthly  (default: monthly)
-      limit       : jumlah periode (default: 12, max: 90)
-    """
+    """Tren pendapatan – selalu 6 bulan terakhir hingga bulan berjalan untuk monthly."""
     period_type = request.args.get("period_type", "monthly")
-    limit = min(int(request.args.get("limit", 12)), 90)
+    default_limit = 6 if period_type == "monthly" else 14
+    limit = min(int(request.args.get("limit", default_limit)), 90)
+
+    if period_type == "monthly":
+        today = date.today()
+        cur_month = today.replace(day=1)
+        prev_month = mis_service._shift_month_start(cur_month, -1)
+        months_count = max(1, min(limit, 12))
+        start_month = mis_service._shift_month_start(cur_month, -(months_count - 1))
+        month_dates = [mis_service._shift_month_start(start_month, i) for i in range(months_count)]
+
+        stored = {
+            r.period_date: r
+            for r in MisRevenueSummary.query.filter(
+                MisRevenueSummary.period_type == "monthly",
+                MisRevenueSummary.period_date >= start_month,
+                MisRevenueSummary.period_date <= cur_month,
+            ).all()
+        }
+
+        from collections import defaultdict
+        from ..models.models import TPSOrder
+
+        orders = TPSOrder.query.filter(
+            TPSOrder.payment_status == "paid",
+            TPSOrder.order_status != "cancelled",
+        ).all()
+        live_by_month = defaultdict(lambda: {"gross": 0, "cogs": 0, "count": 0, "units": 0})
+        for o in orders:
+            dt = o.paid_at or o.created_at
+            if not dt:
+                continue
+            m_start = dt.date().replace(day=1)
+            rev = int(o.total_price or 0) - int(o.shipping_cost or 0)
+            cogs = mis_service._resolve_order_unit_cogs(o) * int(o.quantity or 0)
+            live_by_month[m_start]["gross"] += rev
+            live_by_month[m_start]["cogs"] += cogs
+            live_by_month[m_start]["count"] += 1
+            live_by_month[m_start]["units"] += int(o.quantity or 0)
+
+        data = []
+        for m_start in month_dates:
+            r = stored.get(m_start)
+            live = live_by_month.get(m_start)
+            if m_start in (prev_month, cur_month) or (live is not None and (r is None or m_start >= prev_month)):
+                gross = live["gross"] if live else (getattr(r, "gross_sales", 0) if r else 0)
+                cogs = live["cogs"] if live else (getattr(r, "cogs_total", 0) if r else 0)
+                profit = gross - cogs
+                tx_cnt = live["count"] if live else 0
+                units = live["units"] if live else 0
+                updated_at = iso_utc(r.last_synced_at) if r and r.last_synced_at else None
+            elif r is not None:
+                gross = int(r.gross_sales or 0)
+                cogs = int(r.cogs_total or 0)
+                profit = int(r.gross_profit if r.gross_profit is not None else gross - cogs)
+                tx_cnt = live["count"] if live else 0
+                units = live["units"] if live else 0
+                updated_at = iso_utc(r.last_synced_at) if r.last_synced_at else None
+            else:
+                gross = 0
+                cogs = 0
+                profit = 0
+                tx_cnt = 0
+                units = 0
+                updated_at = None
+
+            margin_pct = round((profit / gross * 100), 1) if gross > 0 else 0.0
+            data.append({
+                "period_type": "monthly",
+                "period_label": m_start.strftime("%Y-%m"),
+                "period_start": m_start.isoformat(),
+                "period_end": m_start.isoformat(),
+                "is_current_month": m_start == cur_month,
+                "total_transactions": tx_cnt,
+                "tickets_sold": units,
+                "units_sold": units,
+                "gross_revenue": gross,
+                "total_revenue": gross,
+                "cogs": cogs,
+                "net_revenue": profit,
+                "gross_profit": profit,
+                "margin_pct": margin_pct,
+                "platform_revenue": profit,
+                "promoter_revenue": cogs,
+                "refund_amount": 0,
+                "updated_at": updated_at,
+            })
+
+        return jsonify({
+            "data": data,
+            "total": len(data),
+            "period_type": period_type,
+        })
 
     rows = mis_service.get_revenue_trend(period_type=period_type, limit=limit)
     if rows:
         rows = list(reversed(rows))
         data = [_revenue_row_to_dict(r) for r in rows]
     else:
-        # Fallback langsung hitung real-time dari TPSOrder
-        from collections import defaultdict
-        from ..models.models import TPSOrder
-        orders = TPSOrder.query.filter(
-            TPSOrder.payment_status.in_(["paid", "completed", "picked_up", "delivered"])
-        ).order_by(TPSOrder.created_at.asc()).all()
-        
-        grouped = defaultdict(lambda: {"gross": 0, "cogs": 0, "count": 0, "tickets": 0, "date": None})
-        for o in orders:
-            dt = o.paid_at or o.created_at
-            if not dt:
-                continue
-            if period_type == "daily":
-                key = dt.strftime("%Y-%m-%d")
-            else:
-                key = dt.strftime("%Y-%m")
-            
-            unit_cost = 0
-            if o.variant and o.variant.cost_price:
-                unit_cost = o.variant.cost_price
-            
-            grouped[key]["gross"] += (o.total_price or 0)
-            grouped[key]["cogs"] += unit_cost * (o.quantity or 1)
-            grouped[key]["count"] += 1
-            grouped[key]["tickets"] += (o.quantity or 1)
-            grouped[key]["date"] = dt.date()
-        
         data = []
-        for key in sorted(grouped.keys())[-limit:]:
-            item = grouped[key]
-            gross = item["gross"]
-            cogs = item["cogs"]
-            profit = gross - cogs
-            data.append({
-                "period_type": period_type,
-                "period_label": key,
-                "period_start": item["date"].isoformat() if item["date"] else None,
-                "period_end": item["date"].isoformat() if item["date"] else None,
-                "total_transactions": item["count"],
-                "tickets_sold": item["tickets"],
-                "gross_revenue": gross,
-                "platform_revenue": int(round(gross * 0.05)),
-                "promoter_revenue": int(round(gross * 0.95)),
-                "refund_amount": 0,
-                "net_revenue": profit,
-                "revenue_growth_pct": 8.5,
-                "updated_at": None,
-            })
 
     return jsonify({
-        "data":        data,
-        "total":       len(data),
+        "data": data,
+        "total": len(data),
         "period_type": period_type,
     })
 

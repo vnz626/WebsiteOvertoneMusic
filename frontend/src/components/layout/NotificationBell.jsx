@@ -12,16 +12,11 @@ import {
 } from "lucide-react";
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
+import { formatRelative } from "../../utils/format";
 
 function timeAgo(iso) {
   if (!iso) return "";
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(diffMs / 60000);
-  if (min < 1) return "Baru saja";
-  if (min < 60) return `${min}m lalu`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}j lalu`;
-  return `${Math.floor(hr / 24)}h lalu`;
+  return formatRelative(iso);
 }
 
 function getNotificationIcon(type, category) {

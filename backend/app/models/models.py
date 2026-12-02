@@ -10,6 +10,7 @@ from datetime import datetime
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..extensions import db
+from ..serializers import iso_utc
 
 
 # ============================================================================
@@ -54,7 +55,7 @@ class OASStaff(db.Model):
             "branch_id": self.branch_id,
             "branch_name": self.branch.name if self.branch else None,
             "is_active": self.is_active,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -105,9 +106,9 @@ class OASNotification(db.Model):
             "body": self.body,
             "link": self.link,
             "is_read": self.is_read,
-            "read_at": self.read_at.isoformat() if self.read_at else None,
+            "read_at": iso_utc(self.read_at),
             "dedupe_key": self.dedupe_key,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -142,9 +143,9 @@ class OASNotificationOutbox(db.Model):
             "status": self.status,
             "attempts": self.attempts,
             "last_error": self.last_error,
-            "scheduled_at": self.scheduled_at.isoformat() if self.scheduled_at else None,
-            "sent_at": self.sent_at.isoformat() if self.sent_at else None,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "scheduled_at": iso_utc(self.scheduled_at),
+            "sent_at": iso_utc(self.sent_at),
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -196,7 +197,7 @@ class OASAuditLog(db.Model):
             "after_json": self.after_json,
             "ip": self.ip,
             "user_agent": self.user_agent,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -241,7 +242,7 @@ class TPSCustomer(db.Model):
             "is_active": self.is_active,
             "notify_email": bool(self.notify_email),
             "notify_whatsapp": bool(self.notify_whatsapp),
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -506,7 +507,7 @@ class TPSOrderStatusHistory(db.Model):
             "status": self.status,
             "note": self.note,
             "actor": self.actor or "Sistem OAS/TPS",
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -550,14 +551,14 @@ class TPSReturnRequest(db.Model):
             warranty_months = int(getattr(product, "warranty_months", None) or 12)
             purchased = self.order.paid_at or self.order.created_at
             if purchased:
-                order_purchased_at = purchased.isoformat()
+                order_purchased_at = iso_utc(purchased)
                 m_idx = purchased.month - 1 + warranty_months
                 y = purchased.year + m_idx // 12
                 m = m_idx % 12 + 1
                 leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
                 max_day = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
                 end_dt = purchased.replace(year=y, month=m, day=min(purchased.day, max_day))
-                warranty_end = end_dt.isoformat()
+                warranty_end = iso_utc(end_dt)
                 claimed = self.created_at or datetime.utcnow()
                 is_within_warranty = claimed <= end_dt
 
@@ -578,11 +579,11 @@ class TPSReturnRequest(db.Model):
             "reviewed_by": self.reviewed_by,
             "reviewer_name": self.reviewer.name if self.reviewer else None,
             "review_note": self.review_note,
-            "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
+            "reviewed_at": iso_utc(self.reviewed_at),
             "received_by": self.received_by,
             "receiver_name": self.receiver.name if self.receiver else None,
             "received_note": self.received_note,
-            "received_at": self.received_at.isoformat() if self.received_at else None,
+            "received_at": iso_utc(self.received_at),
             "refund_amount": float(self.refund_amount) if self.refund_amount is not None else (float(self.order.total_price) if self.order else 0),
             "photos": [p.photo_url for p in self.photos.all()],
             "es_session_code": self.es_session_code,
@@ -590,8 +591,8 @@ class TPSReturnRequest(db.Model):
             "order_purchased_at": order_purchased_at,
             "warranty_end": warranty_end,
             "is_within_warranty": is_within_warranty,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_utc(self.created_at),
+            "updated_at": iso_utc(self.updated_at),
         }
 
 
@@ -609,7 +610,7 @@ class TPSReturnRequestPhoto(db.Model):
             "id": self.id,
             "return_request_id": self.return_request_id,
             "photo_url": self.photo_url,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -658,7 +659,7 @@ class TPSProductReview(db.Model):
             "title": self.title,
             "comment": self.comment,
             "is_verified_purchase": self.is_verified_purchase,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -758,11 +759,11 @@ class OASStaffShift(db.Model):
             "shift_mode": self.shift_mode,
             "branch_id": self.branch_id,
             "branch_name": self.branch.name if self.branch else ("Online CS Specialist" if self.shift_mode == "online_cs" else "Showroom"),
-            "clock_in_at": self.clock_in_at.isoformat() if self.clock_in_at else None,
-            "clock_out_at": self.clock_out_at.isoformat() if self.clock_out_at else None,
+            "clock_in_at": iso_utc(self.clock_in_at),
+            "clock_out_at": iso_utc(self.clock_out_at),
             "status": self.status,
             "notes": self.notes,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -792,7 +793,7 @@ class TPSBranchStock(db.Model):
             "branch_type": self.branch.branch_type if self.branch else None,
             "branch_city": self.branch.city if self.branch else None,
             "quantity": self.quantity,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_at": iso_utc(self.updated_at),
         }
 
 
@@ -846,8 +847,8 @@ class TPSStockTransfer(db.Model):
             "processor_name": self.processor.name if self.processor else None,
             "status": self.status,
             "notes": self.notes,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_utc(self.created_at),
+            "updated_at": iso_utc(self.updated_at),
         }
 
 
@@ -895,8 +896,8 @@ class TPSBundle(db.Model):
             "creator_name": self.creator.name if self.creator else "Store Manager",
             "items_count": self.items.count(),
             "items": items_list,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": iso_utc(self.created_at),
+            "updated_at": iso_utc(self.updated_at),
         }
 
 
@@ -918,6 +919,8 @@ class TPSBundleItem(db.Model):
             "id": self.id,
             "bundle_id": self.bundle_id,
             "variant_id": self.variant_id,
+            "product_id": p.id if p else None,
+            "category": p.category if p else None,
             "qty": self.qty,
             "sku_code": v.sku_code if v else None,
             "variant_name": v.variant_name if v else None,
@@ -1012,7 +1015,7 @@ class KMSSopAcknowledgement(db.Model):
             "sop_code": self.article.sop_code if self.article else None,
             "sop_title": self.article.title if self.article else None,
             "article_version": self.article_version,
-            "acknowledged_at": self.acknowledged_at.isoformat() if self.acknowledged_at else None,
+            "acknowledged_at": iso_utc(self.acknowledged_at),
         }
 
 
@@ -1072,7 +1075,7 @@ class DSSCriterion(db.Model):
             "weight": round(float(self.weight), 4) if self.weight is not None else 0.0,
             "description": self.description,
             "ranges": [r.to_dict() for r in self.subcriteria_ranges.order_by(DSSSubcriterionRange.score_value.desc()).all()],
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_at": iso_utc(self.updated_at),
         }
 
 
@@ -1125,7 +1128,7 @@ class DSSAHPMatrix(db.Model):
             "comparison_value": float(self.comparison_value),
             "updated_by": self.updated_by,
             "updated_by_name": self.staff.name if self.staff else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "updated_at": iso_utc(self.updated_at),
         }
 
 
@@ -1166,7 +1169,7 @@ class DSSSession(db.Model):
             "consistency_ratio": round(float(self.consistency_ratio), 5) if self.consistency_ratio is not None else None,
             "is_consistent": (self.consistency_ratio is not None and self.consistency_ratio <= 0.10),
             "status": self.status,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
             "total_skus": self.topsis_results.count(),
             "within_budget_skus": self.topsis_results.filter_by(is_within_budget=True).count(),
         }
@@ -1283,7 +1286,7 @@ class ESSymptomFact(db.Model):
             "is_entry": bool(self.is_entry),
             "audience": self.audience,
             "is_auto": self.fact_code.startswith("A_"),
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -1327,7 +1330,7 @@ class ESRule(db.Model):
             "kms_article_title": self.kms_article.title if self.kms_article else None,
             "kms_sop_code": getattr(self.kms_article, "sop_code", None) if self.kms_article else None,
             "is_active": self.is_active,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 
@@ -1398,7 +1401,7 @@ class ESConsultation(db.Model):
             "confidence_score": float(self.confidence_score),
             "expert_advice": self.expert_advice,
             "recommended_payload_json": self.recommended_payload_json,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "created_at": iso_utc(self.created_at),
         }
 
 

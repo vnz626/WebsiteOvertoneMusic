@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ChevronDown, Eye, EyeOff, ShieldCheck, Zap } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, LogOut, ShieldCheck, Zap } from "lucide-react";
 import api from "../api";
 import { useAuth, homeForRole } from "../auth/AuthContext";
 import Button from "../components/ui/Button";
@@ -26,8 +26,54 @@ export default function InternalLogin() {
   const [demoOpen, setDemoOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const { login } = useAuth();
+  const { isAuthenticated, role, user, login, logout } = useAuth();
   const navigate = useNavigate();
+
+  const isInternalRole = Boolean(
+    isAuthenticated &&
+      role &&
+      role !== "user" &&
+      role !== "customer" &&
+      homeForRole(role) !== "/products"
+  );
+  if (isInternalRole) {
+    return <Navigate to={homeForRole(role)} replace />;
+  }
+
+  if (isAuthenticated) {
+    return (
+      <div className="flex min-h-[calc(100vh-72px)] items-center justify-center bg-canvas p-4 sm:p-6 text-ink">
+        <Card className="w-full max-w-md border border-line bg-surface p-6 sm:p-8 text-center space-y-4">
+          <span className="font-display text-xl font-bold tracking-tight text-ink">
+            FOCALPOINT<span className="text-accent font-extrabold">.PRO</span>
+          </span>
+          <h1 className="text-lg font-display font-bold text-ink">
+            Anda masuk sebagai pelanggan
+          </h1>
+          <p className="text-xs text-ink-secondary">
+            Akun aktif saat ini (<strong className="text-ink">{user?.email || user?.name || "Pelanggan"}</strong>) hanya memiliki akses etalase pelanggan. Keluar terlebih dahulu untuk masuk sebagai staf internal.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <Button
+              type="button"
+              variant="primary"
+              className="flex-1 justify-center"
+              onClick={() => logout()}
+            >
+              <LogOut size={14} aria-hidden="true" />
+              <span>Keluar</span>
+            </Button>
+            <Link
+              to="/"
+              className="inline-flex flex-1 items-center justify-center rounded-sm border border-line bg-surface px-4 py-2 text-xs font-bold text-ink hover:bg-surface-muted"
+            >
+              Kembali ke Beranda
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   const update = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 

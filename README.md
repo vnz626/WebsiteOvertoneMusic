@@ -65,6 +65,8 @@ flowchart LR
 | **Sumber Data** | Database operasional + tabel ringkasan `mis__*` | Data mart terpisah `focalpoint_eis` (*star schema*) |
 | **Interaksi Utama** | Membaca grafik omset, L/R, performa cabang | Scorecard vs target, drill-down 5 level, peringatan, penetapan target KPI |
 
+- **Definisi Omset Terpadu (Finance P&L = MIS = EIS)**: Di ketiga subsistem, **Omset Penjualan** didefinisikan seragam sebagai pendapatan bersih barang **tanpa ongkos kirim** (`SUM(total_price - shipping_cost)`) dari seluruh transaksi lunas dan tidak dibatalkan (`payment_status = 'paid'` dan `order_status <> 'cancelled'`), dikelompokkan menurut tanggal pelunasan (`COALESCE(paid_at, created_at)`). Ringkasan Eksekutif EIS menampilkan kotak **Rekonsiliasi** yang memisahkan omset transaksi riil (`is_synthetic = 0`) agar identik angka-demi-angka dengan Laporan Laba Rugi Finance (`/finance/dashboard`) dan Dashboard MIS bulanan (`/admin/mis`), di samping data simulasi historis (`is_synthetic = 1`).
+
 ---
 
 ## Subsistem Enterprise

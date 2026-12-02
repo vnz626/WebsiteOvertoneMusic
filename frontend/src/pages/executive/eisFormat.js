@@ -1,4 +1,4 @@
-import { formatRupiah } from "../../utils/format";
+import { formatRupiah, formatRelative as fmtRelative, formatWibDateTime, parseServerDate } from "../../utils/format";
 
 const MONTHS = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -84,21 +84,55 @@ export function basisLabel(basis) {
 
 export function formatWib(iso) {
   if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const text = d.toLocaleString("id-ID", {
-    day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta",
-  });
-  return `${text} WIB`;
+  const d = parseServerDate(iso);
+  if (!d) return iso;
+  return formatWibDateTime(d);
 }
 
 export function relativeTime(iso) {
   if (!iso) return "";
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (diff < 60) return "baru saja";
-  if (diff < 3600) return `${Math.floor(diff / 60)} menit lalu`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} jam lalu`;
-  return `${Math.floor(diff / 86400)} hari lalu`;
+  return fmtRelative(iso);
+}
+
+/** Format persentase capaian target; nilai > 300% diringkas agar tidak menipu mata. */
+export function formatAchievement(value) {
+  if (value === null || value === undefined) {
+    return { text: "—", title: "", isExtreme: false };
+  }
+  const num = Number(value);
+  const exact = formatPct(num);
+  if (num > 300) {
+    return { text: "> 3× target", title: `Capaian persis: ${exact}`, isExtreme: true };
+  }
+  return { text: exact, title: exact, isExtreme: false };
+}
+
+/**
+ * Format persentase perubahan; bila pembanding sangat kecil (< 10% nilai sekarang atau 0)
+ * atau lonjakan ekstrem (> 300%), tampilkan label kualitatif + angka persis di tooltip.
+ */
+export function formatChange(changePct, prevValue, currentValue) {
+  if (changePct === null || changePct === undefined) {
+    return { text: "—", title: "", isExtreme: false };
+  }
+  const ch = Number(changePct);
+  const exact = changeText(ch);
+  const prevNum = prevValue !== null && prevValue !== undefined ? Number(prevValue) : null;
+  const curNum = currentValue !== null && currentValue !== undefined ? Number(currentValue) : null;
+
+  if (prevNum === 0 && curNum !== null && curNum > 0) {
+    return { text: "Baru ada data", title: `Perubahan persis: ${exact}`, isExtreme: true };
+  }
+  const smallBase =
+    prevNum !== null && curNum !== null && Math.abs(curNum) > 0 && Math.abs(prevNum) < 0.1 * Math.abs(curNum);
+  if (smallBase || Math.abs(ch) > 300) {
+    return {
+      text: ch >= 0 ? "Naik tajam" : "Turun tajam",
+      title: `Perubahan persis: ${exact}`,
+      isExtreme: true,
+    };
+  }
+  return { text: exact, title: exact, isExtreme: false };
 }
 
 /** Unit nilai alert: tergantung metrik aturan. */

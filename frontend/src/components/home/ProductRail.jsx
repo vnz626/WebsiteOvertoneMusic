@@ -39,7 +39,17 @@ export default function ProductRail({
           ))}
         </div>
       ) : (
-        <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar lg:grid lg:grid-cols-4 lg:overflow-visible lg:pb-0">
+        <div
+          className={`flex gap-4 overflow-x-auto pb-2 no-scrollbar lg:grid lg:overflow-visible lg:pb-0 ${
+            products.length === 1
+              ? "lg:grid-cols-1"
+              : products.length === 2
+              ? "lg:grid-cols-2"
+              : products.length === 3
+              ? "lg:grid-cols-3"
+              : "lg:grid-cols-4"
+          }`}
+        >
           {products.map((product) => (
             <div key={product.id} className="w-[235px] shrink-0 lg:w-auto">
               <ProductCard product={product} />

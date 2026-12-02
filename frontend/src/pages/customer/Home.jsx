@@ -6,6 +6,7 @@ import ProductRail from "../../components/home/ProductRail";
 import BundleShowcase from "../../components/home/BundleShowcase";
 import ShowroomStrip from "../../components/home/ShowroomStrip";
 import ProductCard from "../../components/home/ProductCard";
+import Reveal from "../../components/ui/Reveal";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export { ProductCard };
@@ -31,7 +32,7 @@ export default function Home() {
             .then((r) => (r.ok ? r.json() : {}))
             .catch(() => ({})),
           fetch("/api/store/bundles").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-          fetch("/api/products?sort=newest&limit=8")
+          fetch("/api/products?sort=newest&limit=8&diversify=1")
             .then((r) => (r.ok ? r.json() : {}))
             .catch(() => ({})),
           fetch("/api/products?sort=best_selling&limit=8")
@@ -72,27 +73,39 @@ export default function Home() {
     <div className="min-h-screen">
       <Hero productCount={totalProducts} />
       <TrustStrip />
-      <CategoryTiles tiles={meta.category_tiles} loading={loadingMeta} />
-      <ProductRail
-        title="Promo Clearance"
-        seeAllHref="/products?clearance=1"
-        products={clearanceProducts}
-        loading={loadingRails}
-      />
-      <BundleShowcase bundles={bundles} loading={loadingRails} />
-      <ProductRail
-        title="Terbaru"
-        seeAllHref="/products?sort=newest"
-        products={newestProducts}
-        loading={loadingRails}
-      />
-      <ProductRail
-        title="Terlaris"
-        seeAllHref="/products?sort=best_selling"
-        products={bestSellingProducts}
-        loading={loadingRails}
-      />
-      <ShowroomStrip branches={meta.branches} />
+      <Reveal>
+        <CategoryTiles tiles={meta.category_tiles} loading={loadingMeta} />
+      </Reveal>
+      <Reveal>
+        <ProductRail
+          title="Promo Clearance"
+          seeAllHref="/products?clearance=1"
+          products={clearanceProducts}
+          loading={loadingRails}
+        />
+      </Reveal>
+      <Reveal>
+        <BundleShowcase bundles={bundles} loading={loadingRails} />
+      </Reveal>
+      <Reveal>
+        <ProductRail
+          title="Terbaru"
+          seeAllHref="/products?sort=newest"
+          products={newestProducts}
+          loading={loadingRails}
+        />
+      </Reveal>
+      <Reveal>
+        <ProductRail
+          title="Terlaris"
+          seeAllHref="/products?sort=best_selling"
+          products={bestSellingProducts}
+          loading={loadingRails}
+        />
+      </Reveal>
+      <Reveal>
+        <ShowroomStrip branches={meta.branches} />
+      </Reveal>
     </div>
   );
 }

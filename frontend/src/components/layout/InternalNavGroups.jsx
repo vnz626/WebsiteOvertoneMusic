@@ -14,8 +14,8 @@ function readCollapsed() {
   }
 }
 
-/** Daftar menu drawer, dikelompokkan per subsistem SI. */
-export default function InternalNavGroups({ groups, location, onNavigate }) {
+/** Daftar menu sidebar/drawer, dikelompokkan per subsistem SI. */
+export default function InternalNavGroups({ groups, location, onNavigate, compact = false }) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
   function toggle(code) {
@@ -31,6 +31,47 @@ export default function InternalNavGroups({ groups, location, onNavigate }) {
   }
 
   const collapsible = groups.length > 1;
+
+  if (compact) {
+    return (
+      <nav aria-label="Menu per subsistem" className="divide-y divide-line">
+        {groups.map((group) => (
+          <div key={group.code} className="py-2 first:pt-0 space-y-1">
+            <div
+              title={`${group.code} — ${group.name}`}
+              className="text-center text-[9px] font-extrabold tracking-wider text-ink-muted uppercase select-none"
+            >
+              {group.code}
+            </div>
+            <ul className="space-y-1">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isItemActive(item, location.pathname, location.search);
+                return (
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      onClick={onNavigate}
+                      title={`${group.code} · ${item.label}`}
+                      aria-label={item.label}
+                      aria-current={active ? "page" : undefined}
+                      className={`mx-auto flex h-9 w-9 items-center justify-center rounded-md transition-colors duration-fast ${
+                        active
+                          ? "bg-accent/10 text-accent font-bold"
+                          : "text-ink-secondary hover:bg-surface-muted hover:text-ink"
+                      }`}
+                    >
+                      <Icon size={17} aria-hidden="true" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    );
+  }
 
   return (
     <nav aria-label="Menu per subsistem" className="divide-y divide-line">

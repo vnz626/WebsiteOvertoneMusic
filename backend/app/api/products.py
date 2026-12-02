@@ -211,7 +211,10 @@ def _list_products_handler():
                 TPSOrder.product_id.label("pid"),
                 func.coalesce(func.sum(TPSOrder.quantity), 0).label("sold_qty"),
             )
-            .filter(TPSOrder.payment_status == "paid")
+            .filter(
+                TPSOrder.payment_status == "paid",
+                TPSOrder.order_status != "cancelled",
+            )
             .group_by(TPSOrder.product_id)
             .subquery()
         )
@@ -226,7 +229,34 @@ def _list_products_handler():
     limit = None
     page = 1
     pages = 1
-    if raw_limit is not None and str(raw_limit).strip() != "":
+    diversify = (request.args.get("diversify") or "").strip().lower() in ("1", "true", "yes")
+    if diversify and sort_param == "newest" and raw_limit:
+        try:
+            limit = max(1, min(100, int(raw_limit)))
+        except (TypeError, ValueError):
+            limit = 8
+        pages = max(1, math.ceil(total / limit)) if limit else 1
+        all_newest = ordered_query.all()
+        by_cat = {}
+        for prod in all_newest:
+            by_cat.setdefault(prod.category or "Lainnya", []).append(prod)
+        # Round-robin antar kategori agar beranda menampilkan beragam gear
+        cats = list(by_cat.keys())
+        items = []
+        idx = 0
+        while len(items) < limit:
+            added = False
+            for cat_name in cats:
+                bucket = by_cat[cat_name]
+                if idx < len(bucket):
+                    items.append(bucket[idx])
+                    added = True
+                    if len(items) >= limit:
+                        break
+            if not added:
+                break
+            idx += 1
+    elif raw_limit is not None and str(raw_limit).strip() != "":
         try:
             limit = max(1, min(100, int(raw_limit)))
         except (TypeError, ValueError):

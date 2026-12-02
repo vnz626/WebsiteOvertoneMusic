@@ -9,6 +9,7 @@ from ..extensions import db
 from ..models.models import TPSProduct, TPSProductVariant, TPSOrder
 from ..security import roles_required, ROLE_SUPER_ADMIN, ROLE_MANAGER, ROLE_FINANCE
 from ..audit import log_action
+from ..serializers import iso_utc
 
 clearance_bp = Blueprint("clearance", __name__)
 
@@ -115,7 +116,7 @@ def get_aging_analysis():
             "stock": stock_qty,
             "cost_price": cost_price,
             "price": selling_price,
-            "stock_in_date": stock_in.isoformat() if stock_in else None,
+            "stock_in_date": iso_utc(stock_in),
             "aging_days": aging_days,
             "aging_bucket": bucket,
             "frozen_capital": frozen_capital,

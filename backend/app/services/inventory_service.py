@@ -3,6 +3,9 @@
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy import event
+from sqlalchemy.orm import Session
+
 from ..constants import STOCK_MOVEMENT_TYPES
 from ..extensions import db
 from ..models.models import (
@@ -213,4 +216,36 @@ def apply_stock_movement(
     )
     db.session.add(log)
     db.session.flush()
+
+    if movement_type not in ("transfer_out", "transfer_in") and delta < 0 and stock_after <= 3:
+        prod_name = variant.product_rel.name if getattr(variant, "product_rel", None) else variant.variant_name
+        queue = db.session.info.setdefault("_pending_low_stock", [])
+        queue.append((variant.id, variant.sku_code, prod_name or variant.variant_name, stock_after))
+
     return log
+
+
+@event.listens_for(Session, "after_commit")
+def _dispatch_low_stock_notifications(session: Session):
+    pending = session.info.pop("_pending_low_stock", None)
+    if not pending:
+        return
+    # Dedupe dalam satu transaksi lalu kirim ke warehouse_staff & manager
+    from ..notifications import notify_low_stock
+
+    seen = {}
+    for vid, sku, prod_name, cur_stock in pending:
+        seen[vid] = (sku, prod_name, cur_stock)
+    for vid, (sku, prod_name, cur_stock) in seen.items():
+        notify_low_stock(
+            variant_id=vid,
+            sku=sku,
+            product_name=prod_name,
+            current_stock=cur_stock,
+            threshold=3,
+        )
+
+
+@event.listens_for(Session, "after_rollback")
+def _clear_low_stock_notifications(session: Session):
+    session.info.pop("_pending_low_stock", None)

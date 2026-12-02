@@ -6,7 +6,7 @@ serta endpoint proses antrean outbox.
 from datetime import datetime
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 
 from ..extensions import db
 from ..models.models import OASNotification, OASNotificationOutbox, OASStaff
@@ -24,7 +24,7 @@ notifications_bp = Blueprint("notifications", __name__)
 
 
 def _user_notification_query(user):
-    """Query notifikasi yang relevan untuk user (berdasarkan ID atau role broadcast)."""
+    """Query notifikasi yang relevan untuk user (hindari duplikasi antar staf ber-role sama & tabrakan ID customer)."""
     if not user:
         return None
 
@@ -33,12 +33,21 @@ def _user_notification_query(user):
         user_role = getattr(user, "role", None)
         return OASNotification.query.filter(
             or_(
-                OASNotification.recipient_id == user.id,
-                OASNotification.recipient_role == user_role
+                and_(
+                    OASNotification.recipient_type == "staff",
+                    OASNotification.recipient_id == user.id,
+                ),
+                and_(
+                    OASNotification.recipient_id.is_(None),
+                    OASNotification.recipient_role == user_role,
+                ),
             )
         )
     # Jika customer / user biasa
-    return OASNotification.query.filter_by(recipient_id=user.id)
+    return OASNotification.query.filter(
+        OASNotification.recipient_type == "customer",
+        OASNotification.recipient_id == user.id,
+    )
 
 
 @notifications_bp.get("")

@@ -1,4 +1,18 @@
 """Ubah objek model database Focalpoint.pro jadi dictionary JSON yang rapi untuk Frontend."""
+from datetime import date, datetime, timezone
+
+
+def iso_utc(dt):
+    """Kembalikan string ISO-8601 UTC berakhiran 'Z' untuk datetime naif UTC; biarkan pure date apa adanya."""
+    if dt is None:
+        return None
+    if isinstance(dt, datetime):
+        if dt.tzinfo is not None:
+            return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        return dt.isoformat() + "Z"
+    if isinstance(dt, date):
+        return dt.isoformat()
+    return str(dt)
 
 
 def branch_to_dict(b):
@@ -61,7 +75,7 @@ def variant_to_dict(v):
         "tickets_sold": 0,
         "weight_kg": float(getattr(v, "weight_kg", 1.0) or 1.0),
         "is_active": getattr(v, "is_active", True),
-        "stock_in_date": stock_in_date.isoformat() if stock_in_date else None,
+        "stock_in_date": iso_utc(stock_in_date),
         "discount_percent": discount_percent,
         "clearance_price": float(clearance_price) if clearance_price is not None else None,
         "is_clearance_active": is_clearance_active,
@@ -148,7 +162,7 @@ def product_to_dict(p, detail=False, rating_info=None):
         "remaining_quota": total_stock,
         "status": p.status,
         "approval_status": getattr(p, "approval_status", p.status),
-        "created_at": p.created_at.isoformat() if p.created_at else None,
+        "created_at": iso_utc(p.created_at),
         "variants": variants_list,
         "tiers": variants_list,  # compatibility fallback for frontend
     }
@@ -202,7 +216,7 @@ def product_to_dict(p, detail=False, rating_info=None):
                 "specifications": raw_specs,
                 "specs_list": parse_specifications(raw_specs),
                 "created_by": p.created_by,
-                "created_at": p.created_at.isoformat() if p.created_at else None,
+                "created_at": iso_utc(p.created_at),
             }
         )
     return data
@@ -249,8 +263,8 @@ def order_to_dict(o, with_product=True):
         "buyer_phone": o.buyer_phone,
         "handled_by_staff_id": getattr(o, "handled_by_staff_id", None),
         "handled_by_staff": staff_obj.name if staff_obj else None,
-        "paid_at": o.paid_at.isoformat() if getattr(o, "paid_at", None) else None,
-        "created_at": o.created_at.isoformat() if o.created_at else None,
+        "paid_at": iso_utc(getattr(o, "paid_at", None)),
+        "created_at": iso_utc(o.created_at),
     }
 
     if with_product and prod_obj:
@@ -287,8 +301,8 @@ def purchase_order_to_dict(po):
         "received_by": po.received_by,
         "receiver_name": po.receiver.name if po.receiver else None,
         "notes": po.notes,
-        "created_at": po.created_at.isoformat() if po.created_at else None,
-        "updated_at": po.updated_at.isoformat() if po.updated_at else None,
+        "created_at": iso_utc(po.created_at),
+        "updated_at": iso_utc(po.updated_at),
     }
 
 
@@ -312,7 +326,7 @@ def inventory_log_to_dict(log):
         "reference_id": log.reference_id,
         "logged_by": log.logged_by,
         "operator_name": log.staff.name if log.staff else "System",
-        "created_at": log.created_at.isoformat() if log.created_at else None,
+        "created_at": iso_utc(log.created_at),
     }
 
 
@@ -329,7 +343,7 @@ def user_to_dict(u):
         "branch_id": getattr(u, "branch_id", None),
         "address": getattr(u, "address", None),
         "is_active": bool(u.is_active),
-        "created_at": u.created_at.isoformat() if u.created_at else None,
+        "created_at": iso_utc(u.created_at),
     }
 
 

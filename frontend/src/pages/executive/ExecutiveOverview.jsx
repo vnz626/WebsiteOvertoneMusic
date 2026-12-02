@@ -8,7 +8,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import Skeleton, { SkeletonGrid } from "../../components/ui/Skeleton";
 import { errorMessage } from "../../utils/format";
 import { getMeta, getOverview, getTrend, runEtl } from "./eis_api";
-import { formatWib, periodLabel } from "./eisFormat";
+import { formatWib, formatKpiValue, periodLabel } from "./eisFormat";
 import PeriodSelect from "./components/PeriodSelect";
 import KpiScoreCard from "./components/KpiScoreCard";
 import KpiTrendChart from "./components/KpiTrendChart";
@@ -125,6 +125,21 @@ export default function ExecutiveOverview() {
             </p>
             {overview.has_synthetic && <SyntheticNotice />}
           </div>
+
+          {overview.reconciliation && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface px-4 py-2.5 text-xs text-ink-secondary tabular-nums">
+              <span>
+                <strong className="text-ink">Rekonsiliasi ({periodLabel(overview.period)}):</strong>{" "}
+                Omset transaksi riil bulan ini:{" "}
+                <strong className="text-ink">{formatKpiValue(overview.reconciliation.real_revenue, "IDR")}</strong>{" "}
+                (sama dengan Laporan Laba Rugi). Data simulasi:{" "}
+                <strong className="text-ink">{formatKpiValue(overview.reconciliation.synthetic_revenue, "IDR")}</strong>.
+              </span>
+              <Link to="/finance/dashboard" className="font-bold text-accent hover:underline shrink-0">
+                Buka Laba Rugi →
+              </Link>
+            </div>
+          )}
 
           {overview.kpis.length === 0 ? (
             <EmptyState title="Belum ada data KPI untuk periode ini" action={refreshButton} />

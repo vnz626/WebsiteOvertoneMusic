@@ -23,7 +23,7 @@ import ProductImage from "../../components/ui/ProductImage";
 import ProductCard from "../../components/home/ProductCard";
 import Skeleton from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
-import { formatRupiah } from "../../utils/format";
+import { formatDate, formatRupiah } from "../../utils/format";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function ProductDetail() {
@@ -40,7 +40,7 @@ export default function ProductDetail() {
   const [saved, setSaved] = useState(false);
   const [notifyRequested, setNotifyRequested] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState("");
-  const [bundles, setBundles] = useState([]);
+  const [allBundles, setAllBundles] = useState([]);
 
   // Ulasan
   const [reviewsList, setReviewsList] = useState([]);
@@ -99,7 +99,7 @@ export default function ProductDetail() {
     fetch("/api/store/bundles")
       .then((r) => (r.ok ? r.json() : {}))
       .then((d) => {
-        if (Array.isArray(d?.data)) setBundles(d.data.slice(0, 2));
+        if (Array.isArray(d?.data)) setAllBundles(d.data);
       })
       .catch(() => {});
   }, [id]);
@@ -215,13 +215,68 @@ export default function ProductDetail() {
 
   function share() {
     const url = window.location.href;
-    if (navigator.share) {
-      navigator.share({ title: instrument?.name, url }).catch(() => {});
-    } else {
-      navigator.clipboard?.writeText(url);
-      toast.success("Tautan produk disalin.");
+    const notifyCopied = () => toast.success("Link disalin");
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(url)
+        .then(notifyCopied)
+        .catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = url;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand("copy");
+            notifyCopied();
+          } catch {
+            toast.error("Gagal menyalin link");
+          } finally {
+            document.body.removeChild(ta);
+          }
+        });
+      return;
+    }
+    const ta = document.createElement("textarea");
+    ta.value = url;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      notifyCopied();
+    } catch {
+      toast.error("Gagal menyalin link");
+    } finally {
+      document.body.removeChild(ta);
     }
   }
+
+  const { matchedBundles, bundleHeading } = useMemo(() => {
+    if (!instrument || allBundles.length === 0) {
+      return { matchedBundles: [], bundleHeading: "" };
+    }
+    const variantIdSet = new Set((variants || []).map((v) => v.id));
+    const direct = allBundles.filter((b) =>
+      (b.items || []).some(
+        (it) => it.product_id === instrument.id || (it.variant_id && variantIdSet.has(it.variant_id))
+      )
+    );
+    if (direct.length > 0) {
+      return { matchedBundles: direct.slice(0, 2), bundleHeading: "Ada di paket ini" };
+    }
+    const related = allBundles.filter((b) =>
+      (b.items || []).some((it) => it.category && instrument.category && it.category === instrument.category)
+    );
+    if (related.length > 0) {
+      return { matchedBundles: related.slice(0, 2), bundleHeading: "Paket terkait" };
+    }
+    return { matchedBundles: [], bundleHeading: "" };
+  }, [allBundles, instrument, variants]);
 
   if (loading) {
     return (
@@ -588,16 +643,16 @@ export default function ProductDetail() {
             </section>
 
             {/* Paket Bundling */}
-            {bundles.length > 0 && (
+            {matchedBundles.length > 0 && (
               <section className="fp-dark-glass-section !rounded-3xl p-6 lg:p-7 border border-white/10">
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="font-display font-bold text-base text-white uppercase tracking-wider">
-                    Rekomendasi Paket Rig
+                    {bundleHeading}
                   </h2>
                   <span className="text-xs font-bold text-orange-300">Harga Paket</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {bundles.map((b) => (
+                  {matchedBundles.map((b) => (
                     <div
                       key={b.id}
                       className="fp-glass-card-dark p-4 flex flex-col justify-between"
@@ -1158,13 +1213,7 @@ export default function ProductDetail() {
                             {"☆".repeat(Math.max(0, 5 - (rev.rating || 5)))}
                           </div>
                           <time className="block text-xs text-ink-secondary mt-0.5 tabular-nums">
-                            {rev.created_at
-                              ? new Date(rev.created_at).toLocaleDateString("id-ID", {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                })
-                              : "Baru saja"}
+                            {rev.created_at ? formatDate(rev.created_at) : "Baru saja"}
                           </time>
                         </div>
                       </div>

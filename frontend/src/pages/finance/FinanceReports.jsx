@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatRupiah,
 } from "../../utils/format";
+import { periodLabel } from "../executive/eisFormat";
 import ActionCardsStrip from "../../components/ui/ActionCardsStrip";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -13,17 +14,23 @@ import DataTable from "../../components/ui/DataTable";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 
+function currentYm() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
 export default function FinanceReports() {
+  const [period, setPeriod] = useState(currentYm);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [pnl, setPnl] = useState({ summary: {}, breakdown: [] });
+  const [pnl, setPnl] = useState({ period: "", available_periods: [], summary: {}, breakdown: [] });
   const [stats, setStats] = useState({});
 
-  function loadPnlData() {
+  function loadPnlData(selectedPeriod = period) {
     setLoading(true);
     setError(null);
     Promise.all([
-      api.get("/finance/pnl"),
+      api.get("/finance/pnl", { params: { period: selectedPeriod } }),
       api.get("/finance/stats").catch(() => ({ data: { data: {} } })),
     ])
       .then(([pnlRes, statsRes]) => {
@@ -38,8 +45,12 @@ export default function FinanceReports() {
   }
 
   useEffect(() => {
-    loadPnlData();
-  }, []);
+    loadPnlData(period);
+  }, [period]);
+
+  const activePeriod = pnl.period || period;
+  const activePeriodText = activePeriod === "all" ? "Sepanjang waktu" : periodLabel(activePeriod);
+  const availablePeriods = pnl.available_periods?.length ? pnl.available_periods : [currentYm()];
 
   const breakdownList = pnl.breakdown || [];
   const totalRev = pnl.summary?.total_revenue || 0;
@@ -115,12 +126,30 @@ export default function FinanceReports() {
       <div className="print:hidden space-y-6">
         <PageHeader
           title="Laporan Laba Rugi (P&L)"
-          description="Ringkasan omset penjualan, HPP pengadaan, dan laba kotor perusahaan."
+          description={`Ringkasan omset penjualan barang (tanpa ongkir), HPP, dan laba kotor · ${activePeriodText}.`}
           secondaryActions={
-            <Button variant="secondary" size="sm" onClick={loadPnlData} disabled={loading}>
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} aria-hidden="true" />
-              Muat Ulang
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="finance-period" className="flex items-center gap-2 text-xs font-semibold text-ink-secondary">
+                <span className="sr-only sm:not-sr-only">Periode</span>
+                <select
+                  id="finance-period"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                  className="rounded-sm border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink"
+                >
+                  {availablePeriods.map((p) => (
+                    <option key={p} value={p}>
+                      {periodLabel(p)}
+                    </option>
+                  ))}
+                  <option value="all">Sepanjang waktu</option>
+                </select>
+              </label>
+              <Button variant="secondary" size="sm" onClick={() => loadPnlData(period)} disabled={loading}>
+                <RefreshCw size={13} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+                Muat Ulang
+              </Button>
+            </div>
           }
           action={
             <Button variant="primary" size="sm" onClick={() => window.print()}>
@@ -140,7 +169,7 @@ export default function FinanceReports() {
             Focalpoint.pro
           </h2>
           <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-ink-secondary">
-            Laporan Laba Rugi Komprehensif
+            Laporan Laba Rugi Komprehensif · {activePeriodText}
           </p>
         </div>
         <div className="text-right text-xs tabular-nums">
@@ -155,7 +184,7 @@ export default function FinanceReports() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">
         <div className="rounded-md border border-line bg-surface p-4">
           <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-            Total Omset Penjualan
+            Omset Penjualan ({activePeriodText})
           </span>
           <p className="mt-1.5 font-display text-xl font-bold text-ink">
             {formatRupiah(totalRev)}
@@ -165,7 +194,7 @@ export default function FinanceReports() {
 
         <div className="rounded-md border border-line bg-surface p-4">
           <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-            Total HPP (COGS)
+            HPP / COGS ({activePeriodText})
           </span>
           <p className="mt-1.5 font-display text-xl font-bold text-ink-secondary">
             {formatRupiah(totalCogs)}
@@ -176,7 +205,7 @@ export default function FinanceReports() {
         <div className="rounded-md border border-line bg-surface p-4">
           <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-status-success">
             <TrendingUp size={13} aria-hidden="true" />
-            Laba Kotor
+            Laba Kotor ({activePeriodText})
           </span>
           <p className="mt-1.5 font-display text-xl font-bold text-status-success">
             {formatRupiah(grossProfit)}
@@ -188,7 +217,7 @@ export default function FinanceReports() {
 
         <div className="rounded-md border border-line bg-surface p-4">
           <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-            Unit Terjual
+            Unit Terjual ({activePeriodText})
           </span>
           <p className="mt-1.5 font-display text-xl font-bold text-ink">
             {breakdownList.reduce((acc, c) => acc + (c.units_sold || 0), 0)}{" "}

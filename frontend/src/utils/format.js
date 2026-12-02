@@ -13,20 +13,27 @@ export function formatPercent(value, digits = 1) {
   return `${num.toFixed(digits).replace(".", ",")}%`;
 }
 
-export function parseUtcDate(value) {
+export function parseServerDate(value) {
   if (!value) return null;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   const raw = String(value).trim();
   if (!raw) return null;
-  // String ISO dari SQLAlchemy/MySQL sering tanpa akhiran zona waktu; anggap UTC lalu tampilkan ke WIB
+  // Pure date YYYY-MM-DD: jangan digeser ke UTC midnight hari sebelumnya
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d, 0, 0, 0));
+  }
+  // String ISO dari SQLAlchemy/MySQL tanpa zona waktu dianggap UTC lalu ditampilkan ke WIB
   const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
   const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
   const d = new Date(hasTz ? normalized : `${normalized}Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+export const parseUtcDate = parseServerDate;
+
 export function formatDate(value) {
-  const d = parseUtcDate(value) || (value ? new Date(value) : null);
+  const d = parseServerDate(value) || (value ? new Date(value) : null);
   if (!d || Number.isNaN(d.getTime())) return value || "-";
   return d.toLocaleDateString("id-ID", {
     timeZone: "Asia/Jakarta",
@@ -37,7 +44,7 @@ export function formatDate(value) {
 }
 
 export function formatDateTime(value) {
-  const d = parseUtcDate(value);
+  const d = parseServerDate(value);
   if (!d) return "-";
   const datePart = d.toLocaleDateString("id-ID", {
     timeZone: "Asia/Jakarta",
@@ -55,7 +62,7 @@ export function formatDateTime(value) {
 }
 
 export function formatRelative(value) {
-  const d = parseUtcDate(value);
+  const d = parseServerDate(value);
   if (!d) return "-";
   const diffSec = Math.round((Date.now() - d.getTime()) / 1000);
   if (diffSec < 60) return "Baru saja";
@@ -73,7 +80,7 @@ export function formatWibDateTime(value) {
 }
 
 export function formatWibTime(value) {
-  const d = parseUtcDate(value);
+  const d = parseServerDate(value);
   if (!d) return "-";
   const timePart = d.toLocaleTimeString("id-ID", {
     timeZone: "Asia/Jakarta",

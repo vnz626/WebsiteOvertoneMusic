@@ -35,7 +35,7 @@ from ..security import (
     roles_required,
     parse_identity,
 )
-from ..serializers import product_to_dict, order_to_dict
+from ..serializers import iso_utc, product_to_dict, order_to_dict
 from ..services.inventory_service import InsufficientStock, apply_stock_movement
 from ..services.outbox_service import trigger_order_notifications
 from ..audit import log_action
@@ -235,8 +235,8 @@ def _ticket_to_dict(t, include_messages=False):
         "assigned_staff_name": t.assigned_staff.name if t.assigned_staff else None,
         "messages_count": len(all_msgs),
         "latest_message": last_msg,
-        "created_at": t.created_at.isoformat() if t.created_at else None,
-        "updated_at": t.updated_at.isoformat() if t.updated_at else None,
+        "created_at": iso_utc(t.created_at),
+        "updated_at": iso_utc(t.updated_at),
     }
     if include_messages:
         data["messages"] = [
@@ -246,7 +246,7 @@ def _ticket_to_dict(t, include_messages=False):
                 "sender_type": m.sender_type,
                 "sender_name": m.sender_name,
                 "message": m.message,
-                "created_at": m.created_at.isoformat() if m.created_at else None,
+                "created_at": iso_utc(m.created_at),
             }
             for m in all_msgs
         ]
@@ -475,6 +475,21 @@ def pos_checkout():
     cash_tendered = float(data.get("cash_tendered") or 0)
     items = data.get("items") or []
 
+    user = current_user()
+    if getattr(user, "role", None) == ROLE_STORE_STAFF:
+        active_shift = (
+            OASStaffShift.query.filter_by(staff_id=user.id)
+            .filter(OASStaffShift.clock_out_at.is_(None))
+            .order_by(OASStaffShift.id.desc())
+            .first()
+        )
+        if not active_shift:
+            return jsonify({
+                "message": "Silakan check-in shift terlebih dahulu sebelum memproses transaksi kasir POS."
+            }), 403
+        if active_shift.branch_id:
+            branch_id = active_shift.branch_id
+
     if not branch_id or not items:
         return jsonify({"message": "Cabang showroom dan item belanja kasir wajib diisi"}), 400
 
@@ -482,7 +497,6 @@ def pos_checkout():
     if not branch:
         return jsonify({"message": "Cabang showroom tidak ditemukan"}), 404
 
-    user = current_user()
     now = datetime.utcnow()
     invoice_code = f"POS-{now.strftime('%Y%m%d')}-{random.randint(1000, 9999)}"
 
@@ -617,7 +631,8 @@ def pos_checkout():
             "customer_email": customer_email,
             "customer_phone": customer_phone,
             "payment_method": payment_method,
-            "transaction_time": now.strftime("%d/%m/%Y %H:%M:%S WIB"),
+            "created_at": iso_utc(now),
+            "transaction_time": (now + timedelta(hours=7)).strftime("%d/%m/%Y %H:%M:%S WIB"),
             "total_amount": total_transaction_amount,
             "cash_tendered": cash_tendered if payment_method == "Cash" else total_transaction_amount,
             "change_amount": change_amount,

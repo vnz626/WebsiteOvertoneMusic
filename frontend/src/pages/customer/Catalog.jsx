@@ -547,7 +547,7 @@ export default function Catalog() {
   return (
     <div className="min-h-screen fp-home-canvas pb-24">
       {/* Header Frosted Glass Bar */}
-      <div className="fp-glass-bar py-7 mb-8">
+      <div className="fp-glass-bar py-4 md:py-7 mb-5 md:mb-8">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-12">
           <div className="flex items-center gap-2 mb-3">
             {selectedCategory !== "all" && (
@@ -579,6 +579,7 @@ export default function Catalog() {
                 aria-hidden="true"
               />
               <input
+                id="catalog-search-input"
                 type="search"
                 aria-label="Cari kamera cinema, lensa, atau kode SKU"
                 value={searchInput}
@@ -636,16 +637,35 @@ export default function Catalog() {
 
           {/* 2. AREA UTAMA DAFTAR PRODUK */}
           <div className="lg:col-span-9">
-            {/* Curated Rig Bundles Showcase */}
+            {/* Curated Rig Bundles: baris ringkas di mobile (< 768px), grid 3 kolom penuh di desktop */}
             {bundles.length > 0 &&
               selectedCategory === "all" &&
               !urlQuery &&
               !clearanceOnly &&
               currentPage === 1 && (
-                <section
-                  aria-label="Paket Rig Siap Pakai"
-                  className="mb-8 fp-dark-glass-section !rounded-3xl p-6 sm:p-7 border border-white/10"
-                >
+                <>
+                  <div className="md:hidden mb-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-2.5">
+                    <span className="text-xs font-bold text-ink truncate">
+                      Paket Rig Siap Pakai
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        document
+                          .getElementById("catalog-bundles-mobile")
+                          ?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-accent-strong hover:underline cursor-pointer"
+                    >
+                      <span>Lihat {bundles.length} paket</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <section
+                    aria-label="Paket Rig Siap Pakai"
+                    className="hidden md:block mb-8 fp-dark-glass-section !rounded-3xl p-6 sm:p-7 border border-white/10"
+                  >
                   <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-white/10 mb-5 gap-2">
                     <div>
                       <h2 className="text-xl font-display font-extrabold text-white tracking-tight">
@@ -728,6 +748,7 @@ export default function Catalog() {
                     ))}
                   </div>
                 </section>
+                </>
               )}
 
             {/* Toolbar Pengurutan & Tombol Filter Mobile */}
@@ -1103,6 +1124,64 @@ export default function Catalog() {
                 </div>
               </nav>
             )}
+
+            {/* Paket Rig di bawah grid produk untuk mobile (< 768px) */}
+            {bundles.length > 0 &&
+              selectedCategory === "all" &&
+              !urlQuery &&
+              !clearanceOnly &&
+              currentPage === 1 && (
+                <section
+                  id="catalog-bundles-mobile"
+                  aria-label="Daftar Paket Rig Siap Pakai Mobile"
+                  className="md:hidden mt-8 fp-dark-glass-section !rounded-2xl p-5 border border-white/10 scroll-mt-20"
+                >
+                  <div className="mb-4 pb-3 border-b border-white/10">
+                    <h2 className="text-base font-display font-extrabold text-white tracking-tight">
+                      Paket Rig Siap Pakai Focalpoint.pro
+                    </h2>
+                  </div>
+                  <div className="space-y-3">
+                    {bundles.map((bundle) => (
+                      <article
+                        key={bundle.id}
+                        className="fp-glass-card-dark p-4 flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-[11px] font-bold text-orange-300 uppercase tracking-wider">
+                              {bundle.bundle_code}
+                            </span>
+                            {bundle.savings_amount > 0 && (
+                              <span className="bg-accent text-white text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">
+                                Hemat {formatRupiah(bundle.savings_amount)}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="font-display font-bold text-sm text-white">
+                            {bundle.name}
+                          </h3>
+                          <p className="text-xs text-white/75 mt-1 line-clamp-2">
+                            {bundle.description}
+                          </p>
+                        </div>
+                        <div className="mt-3 pt-2.5 border-t border-white/10 flex items-baseline justify-between tabular-nums">
+                          <span className="text-sm font-display font-extrabold text-white">
+                            {formatRupiah(bundle.bundle_price)}
+                          </span>
+                          <Link
+                            to="/offline-stores"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-orange-300 hover:underline"
+                          >
+                            <span>Cek di Cabang</span>
+                            <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
           </div>
         </div>
       </div>

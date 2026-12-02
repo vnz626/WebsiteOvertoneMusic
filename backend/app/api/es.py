@@ -17,6 +17,7 @@ from flask_jwt_extended import verify_jwt_in_request
 from sqlalchemy import func
 
 from ..extensions import db
+from ..serializers import iso_utc
 from ..models.models import (
     ESSymptomFact,
     ESRule,
@@ -268,7 +269,7 @@ def _session_summary(consult, labels=None):
         "session_code": consult.session_code,
         "domain": consult.domain,
         "status": "INCONCLUSIVE" if consult.final_verdict == "INCONCLUSIVE" else "DIAGNOSED",
-        "created_at": consult.created_at.isoformat() if consult.created_at else None,
+        "created_at": iso_utc(consult.created_at),
         "answers": [
             {"code": c, "label": labels.get(c, c), "cf": cf}
             for c, cf in (consult.input_facts_json or {}).items()

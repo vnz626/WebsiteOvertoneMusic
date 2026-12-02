@@ -13,6 +13,7 @@ from flask import Blueprint, jsonify, request
 from ..models.mis_models import MisEventPerformance
 from ..security import ROLE_FINANCE, ROLE_MANAGER, ROLE_SUPER_ADMIN, roles_required
 from .. import mis_service
+from ..serializers import iso_utc
 
 mis_events_bp = Blueprint("mis_events", __name__)
 
@@ -53,7 +54,7 @@ def _perf_to_dict(row: MisEventPerformance) -> dict:
         "revenue_rank":       getattr(row, "revenue_rank", 1),
         "sales_rank":         getattr(row, "sales_rank", 1),
         "performance_status": status,
-        "updated_at":         row.last_synced_at.isoformat() if hasattr(row, "last_synced_at") and row.last_synced_at else (row.updated_at.isoformat() if hasattr(row, "updated_at") and row.updated_at else None),
+        "updated_at":         iso_utc(getattr(row, "last_synced_at", None) or getattr(row, "updated_at", None)),
     }
 
 
