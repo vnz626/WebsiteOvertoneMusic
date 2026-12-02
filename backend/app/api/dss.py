@@ -8,7 +8,7 @@ Integrasi penuh:
 - KMS (kms_brands_suppliers / tps_brands_suppliers)
 - MIS (analisis performa produk & ranking restock)
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 import math
 import uuid
 
@@ -52,6 +52,15 @@ RI_MAP = {
     8: 1.41,
     9: 1.45,
     10: 1.49,
+}
+
+RESTOCK_LOOKBACK_DAYS = 90
+RESTOCK_LEAD_TIME_DAYS = 14
+RESTOCK_SAFETY_STOCK_DAYS = 7
+RESTOCK_PARAMS = {
+    "lookback_days": RESTOCK_LOOKBACK_DAYS,
+    "lead_time_days": RESTOCK_LEAD_TIME_DAYS,
+    "safety_stock_days": RESTOCK_SAFETY_STOCK_DAYS,
 }
 
 
@@ -178,6 +187,7 @@ def execute_topsis_calculation(budget_limit, title="Simulasi Pengadaan Cinema Ge
         variants = TPSProductVariant.query.order_by(TPSProductVariant.id.asc()).all()
 
     # Hitung nilai riil kriteria C1 s/d C5 per varian
+    cutoff_90d = datetime.utcnow() - timedelta(days=RESTOCK_LOOKBACK_DAYS)
     raw_data = []
     for v in variants:
         # C1: Remaining Stock (cost)
@@ -193,6 +203,17 @@ def execute_topsis_calculation(budget_limit, title="Simulasi Pengadaan Cinema Ge
             .scalar()
         )
         sales_val = float(sold_qty or 0)
+
+        sold_90d = (
+            db.session.query(func.coalesce(func.sum(TPSOrder.quantity), 0))
+            .filter(
+                TPSOrder.variant_id == v.id,
+                TPSOrder.payment_status == "paid",
+                TPSOrder.created_at >= cutoff_90d,
+            )
+            .scalar()
+        )
+        sold_90d_val = float(sold_90d or 0)
 
         # C3: Gross Margin % (benefit) - (price - cost_price) / price * 100
         cost = float(v.cost_price or 0)
@@ -215,6 +236,7 @@ def execute_topsis_calculation(budget_limit, title="Simulasi Pengadaan Cinema Ge
         raw_data.append({
             "variant": v,
             "x": [stock_val, sales_val, margin_val, demand_val, cogs_val],
+            "sold_90d": sold_90d_val,
         })
 
     m = len(raw_data)
@@ -267,23 +289,22 @@ def execute_topsis_calculation(budget_limit, title="Simulasi Pengadaan Cinema Ge
         v_i = (d_minus / sum_d) if sum_d > 0 else 0.0
 
         variant_obj = raw_data[i]["variant"]
-        stock_now = raw_data[i]["x"][0]
-        velocity_now = raw_data[i]["x"][1]
+        stock_now = max(0, int(raw_data[i]["x"][0]))
+        sold_90d = raw_data[i]["sold_90d"]
 
-        # Logika rekomendasi kuantitas restock cerdas:
-        # Menghitung kebutuhan restock berdasarkan sisa stok & sales velocity
-        if stock_now <= 0:
-            base_rec = 8
-        elif stock_now <= 2:
-            base_rec = 6
-        elif stock_now <= 5:
-            base_rec = 4
+        # Logika saran restock berbasis histori penjualan 90 hari, lead time 14 hari, & safety stock 7 hari:
+        # kebutuhan = ceil((sold_90d / 90) * (14 + 7)) - stok_saat_ini, minimum 0.
+        # SKU tanpa penjualan 90 hari menghasilkan saran 0 (tetap diranking, tidak ikut Draft PO).
+        if sold_90d <= 0:
+            rec_qty = 0
         else:
-            base_rec = 2
-        rec_qty = max(2, min(20, base_rec + int(round(velocity_now * 0.6))))
+            avg_daily_sales = sold_90d / float(RESTOCK_LOOKBACK_DAYS)
+            coverage_days = RESTOCK_LEAD_TIME_DAYS + RESTOCK_SAFETY_STOCK_DAYS
+            target_stock = math.ceil(avg_daily_sales * coverage_days)
+            rec_qty = max(0, target_stock - stock_now)
 
         cogs = float(variant_obj.cost_price or variant_obj.price * 0.65)
-        est_cost = rec_qty * cogs
+        est_cost = rec_qty * cogs if rec_qty > 0 else 0.0
 
         calculated_items.append({
             "variant": variant_obj,
@@ -313,8 +334,8 @@ def execute_topsis_calculation(budget_limit, title="Simulasi Pengadaan Cinema Ge
         else:
             item["priority_tier"] = "low_priority"
 
-        # Cek kuota anggaran
-        if running_budget + item["estimated_po_cost"] <= budget_limit:
+        # Cek kuota anggaran (item dengan saran restock 0 tidak pernah masuk alokasi PO)
+        if item["recommended_qty"] > 0 and running_budget + item["estimated_po_cost"] <= budget_limit:
             item["is_within_budget"] = True
             running_budget += item["estimated_po_cost"]
         else:
@@ -409,6 +430,7 @@ def get_dss_config():
         "status": "success",
         "criteria": [c.to_dict() for c in criteria],
         "matrix_grid": grid,
+        "restock_params": RESTOCK_PARAMS,
         "ahp_metrics": {
             "lambda_max": round(ahp_calc["lambda_max"], 4) if ahp_calc else 5.0,
             "consistency_index": round(ahp_calc["ci"], 5) if ahp_calc else 0.0,
@@ -586,6 +608,7 @@ def run_simulation():
         "status": "success",
         "message": f"Simulasi TOPSIS selesai dijalankan untuk {len(results)} varian instrumen",
         "session": session_data,
+        "restock_params": RESTOCK_PARAMS,
         "audit": {
             "raw_decision_matrix": raw_matrix,
             "weighted_normalized_matrix": norm_matrix,
@@ -649,6 +672,7 @@ def get_session_detail(session_id):
     return jsonify({
         "status": "success",
         "session": session_data,
+        "restock_params": RESTOCK_PARAMS,
         "audit": {
             "raw_decision_matrix": raw_matrix,
             "weighted_normalized_matrix": norm_matrix,
@@ -674,16 +698,16 @@ def generate_po_from_session(session_id):
     data = request.get_json(silent=True) or {}
     selected_variant_ids = data.get("variant_ids")  # opsional jika custom checklist
 
-    query = session.topsis_results
+    query = session.topsis_results.filter(DSSTopsisResult.recommended_restock_qty > 0)
     if selected_variant_ids:
         query = query.filter(DSSTopsisResult.variant_id.in_(selected_variant_ids))
     else:
-        # Default: hanya yang masuk kuota anggaran
+        # Default: hanya yang masuk kuota anggaran & punya saran restock > 0
         query = query.filter_by(is_within_budget=True)
 
     items_to_po = query.all()
     if not items_to_po:
-        return jsonify({"message": "Tidak ada SKU prioritas yang dapat dibuatkan Purchase Order"}), 400
+        return jsonify({"message": "Tidak ada SKU dengan saran restock > 0 yang dapat dibuatkan Purchase Order"}), 400
 
     # Default warehouse branch tujuan
     first_branch = TPSStoreBranch.query.first()

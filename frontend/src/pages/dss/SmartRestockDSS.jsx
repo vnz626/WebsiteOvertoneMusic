@@ -45,6 +45,11 @@ export default function SmartRestockDSS() {
 
   const [criteria, setCriteria] = useState([]);
   const [ahpMetrics, setAhpMetrics] = useState(null);
+  const [restockParams, setRestockParams] = useState({
+    lookback_days: 90,
+    lead_time_days: 14,
+    safety_stock_days: 7,
+  });
   const [matrixDraft, setMatrixDraft] = useState({});
   const [ahpModalOpen, setAhpModalOpen] = useState(false);
   const [ahpSaving, setAhpSaving] = useState(false);
@@ -82,6 +87,7 @@ export default function SmartRestockDSS() {
       const critData = critRes.data;
       setCriteria(critData.criteria || []);
       setAhpMetrics(critData.ahp_metrics || null);
+      if (critData.restock_params) setRestockParams(critData.restock_params);
 
       const initialDraft = {};
       (critData.matrix_grid || []).forEach((row) => {
@@ -206,11 +212,13 @@ export default function SmartRestockDSS() {
         variant_ids: selectedVariantIds,
       });
       const createdPos = res.data.data || [];
+      const poNumbers = res.data.po_numbers || createdPos.map((p) => p.po_number);
+      const totalCreated = res.data.total_po_created ?? poNumbers.length;
       setPoResultModal({
-        total_po_created: createdPos.length,
-        po_numbers: createdPos.map((p) => p.po_number),
+        total_po_created: totalCreated,
+        po_numbers: poNumbers,
       });
-      toast.success(`${createdPos.length} Draft PO berhasil dibuat`);
+      toast.success(`${totalCreated} Draft PO berhasil dibuat`);
     } catch (err) {
       toast.error(err.response?.data?.message || "Gagal menerbitkan Draft PO.");
     } finally {
@@ -345,19 +353,33 @@ export default function SmartRestockDSS() {
       key: "restock",
       label: "Saran Restock",
       align: "right",
-      render: (r) =>
-        r.recommended_restock_qty > 0 ? (
-          <div>
-            <span className="font-mono font-semibold text-ink block">
-              {r.recommended_restock_qty} unit
-            </span>
-            <span className="font-mono text-xs text-ink-muted">
-              {formatRupiah(r.estimated_po_cost)}
-            </span>
+      render: (r) => {
+        if (r.recommended_restock_qty > 0) {
+          return (
+            <div>
+              <span className="font-mono font-semibold text-ink block">
+                {r.recommended_restock_qty} unit
+              </span>
+              <span className="font-mono text-xs text-ink-muted">
+                {formatRupiah(r.estimated_po_cost)}
+              </span>
+            </div>
+          );
+        }
+        const noSales = Number(r.raw_c2_sales || 0) <= 0;
+        const reasonText = noSales
+          ? "Tidak disarankan: belum ada penjualan"
+          : "Stok mencukupi proyeksi";
+        const tooltipText = noSales
+          ? `Skor TOPSIS (${Number(r.preference_score || 0).toFixed(3)}) dapat tinggi karena stok tipis/margin/permintaan, namun tidak ada penjualan dalam ${restockParams.lookback_days} hari terakhir sehingga saran restock = 0 dan dikecualikan dari Draft PO.`
+          : `Stok saat ini (${r.raw_c1_stock} unit) sudah mencukupi kebutuhan ${restockParams.lead_time_days + restockParams.safety_stock_days} hari (lead time ${restockParams.lead_time_days} + safety stock ${restockParams.safety_stock_days} hari).`;
+        return (
+          <div title={tooltipText} className="cursor-help">
+            <span className="font-mono font-semibold text-ink-muted block">0</span>
+            <span className="text-xs text-ink-muted">{reasonText}</span>
           </div>
-        ) : (
-          <span className="text-ink-muted">0</span>
-        ),
+        );
+      },
     },
   ];
 
@@ -478,6 +500,14 @@ export default function SmartRestockDSS() {
           </div>
         </div>
 
+        <p className="text-xs text-ink-muted">
+          Parameter saran restock: histori penjualan{" "}
+          <strong className="text-ink">{restockParams.lookback_days} hari</strong> · lead time{" "}
+          <strong className="text-ink">{restockParams.lead_time_days} hari</strong> · safety stock{" "}
+          <strong className="text-ink">{restockParams.safety_stock_days} hari</strong> (kebutuhan =
+          ceil(rata-rata penjualan/hari &times; {restockParams.lead_time_days + restockParams.safety_stock_days}) &minus; stok).
+        </p>
+
         <DataTable
           columns={columns}
           rows={displayedResults}
@@ -496,7 +526,7 @@ export default function SmartRestockDSS() {
           aria-expanded={showAudit}
           className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold text-ink hover:bg-surface-muted transition-colors"
         >
-          <span>Lihat Perhitungan (Matriks Keputusan, Normalisasi Terbobot, A⁺/A⁻, dan Jarak D⁺/D⁻)</span>
+          <span>Lihat Perhitungan (Matriks AHP, Uji Konsistensi, Normalisasi Terbobot, A⁺/A⁻, dan Jarak D⁺/D⁻)</span>
           <ChevronDown
             size={16}
             className={`text-ink-muted transition-transform ${showAudit ? "rotate-180" : ""}`}
@@ -506,6 +536,59 @@ export default function SmartRestockDSS() {
 
         {showAudit && (
           <div className="space-y-5 border-t border-line p-4">
+            {criteria.length > 0 && (
+              <div>
+                <h3 className="mb-1 font-display text-sm font-bold text-ink">
+                  Matriks Perbandingan Berpasangan AHP (5&times;5, Skala Saaty) &amp; Uji Konsistensi
+                </h3>
+                <p className="mb-2 text-xs text-ink-secondary tabular-nums">
+                  Sumber penilaian: asumsi tim berdasarkan prioritas operasional toko ·{" "}
+                  &lambda;<sub>max</sub> = {Number(ahpMetrics?.lambda_max || 5).toFixed(4)} · CI ={" "}
+                  {Number(ahpMetrics?.consistency_index || 0).toFixed(5)} · RI ={" "}
+                  {Number(ahpMetrics?.random_index || 1.12).toFixed(2)} · CR ={" "}
+                  <strong className="text-ink">{crValue.toFixed(4)}</strong>{" "}
+                  ({isConsistent ? "Konsisten <= 0,10" : "Inkonsisten > 0,10"})
+                </p>
+                <div className="overflow-x-auto rounded-sm border border-line">
+                  <table className="w-full text-center text-xs tabular-nums">
+                    <thead className="border-b border-line bg-surface-muted text-ink-secondary">
+                      <tr>
+                        <th className="p-2.5 text-left">Kriteria</th>
+                        {criteria.map((c) => (
+                          <th key={c.code} className="p-2.5">{c.code}</th>
+                        ))}
+                        <th className="p-2.5 text-right">Bobot (Eigenvector)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line font-mono">
+                      {criteria.map((rowC) => (
+                        <tr key={rowC.code}>
+                          <td className="p-2.5 text-left font-sans font-semibold text-ink whitespace-nowrap">
+                            <span className="font-mono mr-1.5">{rowC.code}</span>
+                            {rowC.name}
+                          </td>
+                          {criteria.map((colC) => {
+                            const val =
+                              rowC.code === colC.code
+                                ? 1.0
+                                : Number(matrixDraft[`${rowC.code}_${colC.code}`] ?? 1.0);
+                            return (
+                              <td key={colC.code} className="p-2.5">
+                                {val.toFixed(3)}
+                              </td>
+                            );
+                          })}
+                          <td className="p-2.5 text-right font-bold text-accent">
+                            {(Number(rowC.weight || 0) * 100).toFixed(2)}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {auditData && (
               <div>
                 <h3 className="mb-2 font-display text-sm font-bold text-ink">

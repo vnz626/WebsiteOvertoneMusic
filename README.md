@@ -86,10 +86,29 @@ Workspace internal dikelompokkan per subsistem pada sidebar untuk 6 peran staf (
 <details>
 <summary><strong>1. Smart Restock DSS — Hybrid AHP-TOPSIS (`/manager/dss`)</strong></summary>
 
-1. **Kriteria Multi-Dimensi (C1–C5)**: *Penjualan Historis*, *Margin Keuntungan Kotor*, *Lead Time Supplier*, *Ketersediaan Stok Fisik*, dan *Minat Pelanggan (Wishlist & views)*.
-2. **Pembobotan AHP**: Matriks perbandingan berpasangan Saaty 5×5 dengan validasi rasio konsistensi (*Consistency Ratio* `CR ≤ 0.10`).
-3. **Perangkingan TOPSIS**: Normalisasi matriks keputusan, pembobotan $Y$, penentuan solusi ideal positif ($A^+$) & negatif ($A^-$), jarak Euclidean ($D^+$, $D^-$), serta skor kedekatan ($V_i$).
-4. **Optimasi Plafon Anggaran & Eksekusi PO**: Daftar peringkat default 20 SKU teratas menandai item di luar pagu anggaran secara visual dan memungkinkan konversi item terpilih langsung ke *Draft Purchase Order*. Seluruh langkah matematis tersedia pada bagian **Lihat Perhitungan** (dilipat secara default).
+1. **Kriteria Multi-Dimensi (`C1`–`C5`)**:
+   - `C1`: Kekritisan Stok Gudang (*Remaining Stock*, `cost`)
+   - `C2`: Kecepatan Penjualan (*Sales Velocity*, `benefit`)
+   - `C3`: Margin Keuntungan Kotor (*Gross Margin %*, `benefit`)
+   - `C4`: Minat Pasar & Wishlist Filmmaker (*Market Demand*, `benefit`)
+   - `C5`: Beban Modal Pengadaan (*Unit COGS*, `cost`)
+2. **Pembobotan AHP & Matriks 5×5 (Skala Saaty 1–9)**:
+   - *Sumber penilaian*: **asumsi tim berdasarkan prioritas operasional toko** (stok kritis dan kecepatan jual diprioritaskan di atas beban modal).
+
+   | Kriteria | C1 | C2 | C3 | C4 | C5 | Bobot (*Eigenvector*) |
+   |---|---:|---:|---:|---:|---:|---:|
+   | **C1** | 1,000 | 2,000 | 2,000 | 2,000 | 3,000 | **33,95%** (`0,33948`) |
+   | **C2** | 0,500 | 1,000 | 2,000 | 2,000 | 2,000 | **23,97%** (`0,23974`) |
+   | **C3** | 0,500 | 0,500 | 1,000 | 2,000 | 2,000 | **18,42%** (`0,18418`) |
+   | **C4** | 0,500 | 0,500 | 0,500 | 1,000 | 2,000 | **14,08%** (`0,14085`) |
+   | **C5** | 0,333 | 0,500 | 0,500 | 0,500 | 1,000 | **9,58%** (`0,09575`) |
+
+   - **Langkah perhitungan konsistensi**: normalisasi kolom matriks $A$ $\rightarrow$ rata-rata baris menjadi *eigenvector* $w$ $\rightarrow$ $\lambda_{\max} = \frac{1}{n}\sum \frac{(Aw)_i}{w_i} = 5{,}14680$ $\rightarrow$ $CI = \frac{\lambda_{\max} - n}{n - 1} = \frac{5{,}14680 - 5}{4} = 0{,}03670$ $\rightarrow$ dengan *Random Index* $RI_{n=5} = 1{,}12$, diperoleh **$CR = \frac{0{,}03670}{1{,}12} = 0{,}03277 \le 0{,}10$** (**Konsisten**).
+3. **Perangkingan TOPSIS & Saran Restock**:
+   - Normalisasi matriks keputusan $X \rightarrow R$, pembobotan $Y = w \cdot R$, penentuan solusi ideal positif ($A^+$) & negatif ($A^-$), jarak Euclidean ($D^+$, $D^-$), serta skor kedekatan ($V_i = \frac{D^-}{D^+ + D^-}$).
+   - **Konstanta & rumus saran kuantitas restock**: histori penjualan **`90` hari**, *lead time* pemasok **`14` hari**, dan *safety stock* **`7` hari**:
+     $$\text{kebutuhan} = \max\left(0,\ \left\lceil \frac{\text{penjualan 90 hari}}{90} \times (14 + 7) \right\rceil - \text{stok saat ini}\right)$$
+   - SKU tanpa penjualan 90 hari terakhir tetap diranking oleh TOPSIS, namun diberi saran `0` (*"Tidak disarankan: belum ada penjualan"*) dan dikecualikan dari pembuatan **Draft PO**. Seluruh langkah matematis beserta matriks AHP tersedia pada bagian **Lihat Perhitungan** (dilipat secara default).
 
 </details>
 

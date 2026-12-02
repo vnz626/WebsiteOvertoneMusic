@@ -24,6 +24,7 @@ from .eis_etl import eis_engine, etl_run, to_date_key
 from .eis_kpi import period_progress, shift_period
 
 OPERATORS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
+MIN_DAYS_FOR_PTD_ALERTS = 7
 
 # (kode, nama, kpi, metrik, operator, ambang, scope, periode, severity, channel, cooldown, template)
 ALERT_RULE_SEEDS = [
@@ -126,6 +127,10 @@ def _candidates_for_rule(rule, month_start, today, branch_names, kpi):
     if rule.period_type != "monthly" or not rule.kpi_code:
         return out  # KPI hanya dihitung bulanan di Tahap 1
 
+    is_ptd, elapsed, _ = period_progress("monthly", month_start, today)
+    if is_ptd and elapsed < MIN_DAYS_FOR_PTD_ALERTS and rule.metric == "achievement_pct":
+        return out
+
     with eis_engine().connect() as conn:
         rows = conn.execute(text(
             "SELECT branch_key, category, achievement_pct, change_pct, actual_value FROM eis_kpi_actuals "
@@ -171,17 +176,20 @@ def scan(today=None, triggered_by="manual"):
     kpis = {k.kpi_code: k for k in EisDimKpi.query.all()}
     branch_names = {b.branch_key: b.branch_name for b in EisDimBranch.query.all()}
 
-    # Bulan berjalan; bila belum ada hari lengkap (tanggal 1), ikut periksa bulan yang baru ditutup
-    scan_months = [month_start]
-    if period_progress("monthly", month_start, today)[1] == 0:
-        scan_months.append(shift_period("monthly", month_start, -1))
+    _, elapsed_cur, _ = period_progress("monthly", month_start, today)
+    prev_month = shift_period("monthly", month_start, -1)
 
     created, candidates_total = [], 0
     with etl_run("alert_scan", triggered_by, month_start, today) as run:
         seq = _next_alert_seq(today)
         for rule in rules:
             kpi = kpis.get(rule.kpi_code) if rule.kpi_code else None
-            months = [month_start] if rule.metric == "po_overdue_count" else scan_months
+            if rule.metric == "po_overdue_count":
+                months = [month_start]
+            elif elapsed_cur < MIN_DAYS_FOR_PTD_ALERTS and rule.metric == "achievement_pct":
+                months = [prev_month]
+            else:
+                months = [month_start] if elapsed_cur > 0 else [month_start, prev_month]
             cands = [c for m in months for c in _candidates_for_rule(rule, m, today, branch_names, kpi)]
             for cand in cands:
                 candidates_total += 1

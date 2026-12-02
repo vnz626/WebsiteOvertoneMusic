@@ -13,6 +13,10 @@ hero-reference.*
 developer_notes.md
 backend/data_produk_toko_kamera.md
 
+# Internal markdown docs (keep README.md only in Git)
+*.md
+!README.md
+
 # Dependencies & build outputs
 node_modules/
 frontend/node_modules/

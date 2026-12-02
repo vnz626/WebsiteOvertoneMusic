@@ -91,8 +91,27 @@ def run_assign(dry_run: bool = False) -> None:
                     )
                     missing_photos.append((first_sku, p.category, p.name))
 
+        bundles_assigned = []
         bundles_cleared = []
+        bundles_dir = os.path.join(PUBLIC_PRODUCTS_DIR, "bundles")
+        bundle_map = {}
+        if os.path.isdir(bundles_dir):
+            for ext in ALLOWED_EXTS:
+                for fn in sorted(os.listdir(bundles_dir)):
+                    if fn.lower().endswith(ext):
+                        stem = os.path.splitext(fn)[0].strip().upper()
+                        if stem and stem not in bundle_map:
+                            bundle_map[stem] = fn
+
         for b in TPSBundle.query.order_by(TPSBundle.id.asc()).all():
+            b_code = (b.bundle_code or "").strip().upper()
+            b_fn = bundle_map.get(b_code)
+            if b_fn:
+                new_b_url = f"/products/bundles/{b_fn}"
+                if b.image_url != new_b_url:
+                    bundles_assigned.append((b_code, b.name, new_b_url))
+                    b.image_url = new_b_url
+                continue
             b_curr = (b.image_url or "").strip()
             is_local_upload = b_curr.startswith("/uploads/")
             is_local_product = b_curr.startswith("/products/") and os.path.isfile(
@@ -112,6 +131,7 @@ def run_assign(dry_run: bool = False) -> None:
         print("Ringkasan Assign Product Images:")
         print(f"  - File lokal di public/products : {len(local_map)}")
         print(f"  - Di-assign ke foto lokal       : {len(assigned)}")
+        print(f"  - Bundle di-assign ke lokal     : {len(bundles_assigned)}")
         print(f"  - URL eksternal produk dihapus  : {len(cleared_external)}")
         print(f"  - URL eksternal bundle dihapus  : {len(bundles_cleared)}")
         print(f"  - SKU belum punya foto lokal    : {len(missing_photos)}")
