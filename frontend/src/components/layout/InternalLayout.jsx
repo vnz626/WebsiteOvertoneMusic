@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
 import { Menu, X, Store, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { getMenuForRole, getNavItemForPath, getSubsystemForPath, normalizeRole } from "./internalNav";
 import InternalNavGroups from "./InternalNavGroups";
+import useApprovalCount from "../../pages/oas/useApprovalCount";
 import { useAuth } from "../../auth/AuthContext";
 import NotificationBell from "./NotificationBell";
 import StaffAttendanceGate from "../../pages/store/StaffAttendanceGate";
@@ -46,6 +47,8 @@ export default function InternalLayout({ children }) {
   const confirm = useConfirm();
   const location = useLocation();
   const navigate = useNavigate();
+  const approvalCount = useApprovalCount(role, location.pathname);
+  const navBadges = { "/oas/persetujuan": approvalCount };
 
   const currentPageTitle = getPageName(location.pathname, location.search);
   useDocumentTitle(`${currentPageTitle} · Ruang Kerja`, null, { raw: true });
@@ -128,6 +131,7 @@ export default function InternalLayout({ children }) {
       .post("/store/shift/check-out")
       .then(() => {
         setActiveShift(null);
+        window.dispatchEvent(new Event("fp:shift-changed"));
         setIsDrawerOpen(false);
         toast.success("Check-out berhasil dicatat.");
       })
@@ -267,6 +271,11 @@ export default function InternalLayout({ children }) {
                         Check-in {checkInTimeText}
                       </p>
                     )}
+                    {activeShift.responsible_name && (
+                      <p className="text-[10px] text-ink-secondary truncate">
+                        PJ: {activeShift.responsible_name}
+                      </p>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -281,6 +290,7 @@ export default function InternalLayout({ children }) {
             groups={menuGroups}
             location={location}
             compact={desktopCollapsed}
+            badges={navBadges}
           />
         </div>
 
@@ -336,6 +346,7 @@ export default function InternalLayout({ children }) {
                     <span>
                       {activeShift.branch_name || "Showroom"}
                       {checkInTimeText ? ` · Masuk ${checkInTimeText}` : ""}
+                      {activeShift.responsible_name ? ` · PJ ${activeShift.responsible_name}` : ""}
                     </span>
                   </span>
 
@@ -438,6 +449,7 @@ export default function InternalLayout({ children }) {
               groups={menuGroups}
               location={location}
               onNavigate={() => setIsDrawerOpen(false)}
+              badges={navBadges}
             />
           </div>
 
@@ -449,7 +461,10 @@ export default function InternalLayout({ children }) {
           {showAttendanceBanner && (
             <StaffAttendanceGate
               branches={branches}
-              onShiftStarted={(newShift) => setActiveShift(newShift)}
+              onShiftStarted={(newShift) => {
+                setActiveShift(newShift);
+                window.dispatchEvent(new Event("fp:shift-changed"));
+              }}
             />
           )}
           <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 md:py-8 lg:px-8">

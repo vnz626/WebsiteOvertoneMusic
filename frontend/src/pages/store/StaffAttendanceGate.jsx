@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Clock, MapPin } from "lucide-react";
+import { Clock, KeyRound, MapPin } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
 import Button from "../../components/ui/Button";
@@ -11,6 +11,7 @@ import Button from "../../components/ui/Button";
 export default function StaffAttendanceGate({ onShiftStarted, branches = [] }) {
   const [selectedBranchId, setSelectedBranchId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [employeeCode, setEmployeeCode] = useState("");
 
   useEffect(() => {
     if (branches.length > 0 && !selectedBranchId) {
@@ -24,13 +25,19 @@ export default function StaffAttendanceGate({ onShiftStarted, branches = [] }) {
       toast.error("Pilih cabang terlebih dahulu.");
       return;
     }
+    if (!/^F\d{3,6}$/.test(employeeCode.trim())) {
+      toast.error("Masukkan kode karyawan Anda, mis. F001.");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await api.post("/store/shift/check-in", {
+        employee_code: employeeCode.trim(),
         shift_mode: "offline_store",
         branch_id: selectedBranchId ? parseInt(selectedBranchId, 10) : 2,
       });
       toast.success(res.data?.message || "Check-in berhasil dicatat.");
+      setEmployeeCode("");
       if (onShiftStarted && res.data?.data) {
         onShiftStarted(res.data.data);
       }
@@ -51,7 +58,7 @@ export default function StaffAttendanceGate({ onShiftStarted, branches = [] }) {
           <Clock size={16} className="text-accent shrink-0" aria-hidden="true" />
           <span className="font-semibold">Anda belum check-in hari ini.</span>
           <span className="hidden md:inline text-ink-secondary">
-            Pilih cabang showroom tempat bertugas lalu klik Check-in.
+            Pilih cabang showroom dan masukkan kode karyawan Anda; pemilik kode tercatat sebagai penanggung jawab.
           </span>
         </div>
 
@@ -74,6 +81,21 @@ export default function StaffAttendanceGate({ onShiftStarted, branches = [] }) {
                 <option value="2">Showroom Senayan City</option>
               )}
             </select>
+          </div>
+
+          <div className="relative flex items-center">
+            <KeyRound size={13} className="pointer-events-none absolute left-2.5 text-ink-muted" aria-hidden="true" />
+            <input
+              type="password"
+              autoCapitalize="characters"
+              autoComplete="off"
+              maxLength={7}
+              aria-label="Kode karyawan"
+              placeholder="Kode karyawan"
+              value={employeeCode}
+              onChange={(e) => setEmployeeCode(e.target.value.toUpperCase().replace(/[^F0-9]/g, ""))}
+              className="w-36 rounded-sm border border-line-strong bg-surface py-1.5 pl-8 pr-3 text-xs font-medium text-ink focus:border-ink focus:outline-none"
+            />
           </div>
 
           <Button type="submit" variant="primary" size="xs" loading={submitting}>

@@ -23,7 +23,7 @@ from ..models.models import (
 from ..models.mis_models import (
     MisDashboardSummary,
 )
-from ..security import ROLE_FINANCE, ROLE_MANAGER, ROLE_SUPER_ADMIN, roles_required
+from ..security import ROLE_FINANCE, ROLE_MANAGER, ROLE_SUPER_ADMIN, current_user, roles_required
 
 mis_dashboard_bp = Blueprint("mis_dashboard", __name__)
 
@@ -38,6 +38,28 @@ def _resolve_unit_cost(o) -> int:
         first_var = min(o.product.variants, key=lambda v: v.id)
         return int(first_var.cost_price or 0)
     return 0
+
+
+def _slow_products(prod_stats, limit: int = 10) -> list[dict]:
+    """Produk terbit yang masih berstok, diurutkan dari penjualan paling sedikit pada periode,
+    lalu nilai stok (HPP) terbesar."""
+    rows = []
+    for p in TPSProduct.query.filter_by(status="published").all():
+        stock = sum(int(v.stock or 0) for v in p.variants)
+        if stock <= 0:
+            continue
+        sold = prod_stats[p.id]["units_sold"] if p.id in prod_stats else 0
+        rows.append({
+            "product_id": p.id,
+            "product_name": p.name,
+            "brand_name": p.brand.name if p.brand else "Focalpoint",
+            "category": p.category or "Gear",
+            "units_sold": sold,
+            "current_stock": stock,
+            "stock_value": sum(int(v.stock or 0) * int(v.cost_price or 0) for v in p.variants),
+        })
+    rows.sort(key=lambda r: (r["units_sold"], -r["stock_value"]))
+    return rows[:limit]
 
 
 def _compute_executive_metrics(period: str = ""):
@@ -68,6 +90,7 @@ def _compute_executive_metrics(period: str = ""):
         "current_stock": 0,
     })
     cat_stats = defaultdict(lambda: {"revenue": 0, "units": 0})
+    brand_stats = defaultdict(lambda: {"revenue": 0, "units": 0})
     
     # 1. Omnichannel Split stats
     channel_data = {
@@ -165,6 +188,10 @@ def _compute_executive_metrics(period: str = ""):
             cat_stats[o.product.category or "Other"]["revenue"] += order_rev
             cat_stats[o.product.category or "Other"]["units"] += int(o.quantity or 0)
 
+            brand_name = prod_stats[pid]["brand_name"]
+            brand_stats[brand_name]["revenue"] += order_rev
+            brand_stats[brand_name]["units"] += int(o.quantity or 0)
+
     total_net = total_gross - total_cogs
     gross_margin_pct = round((total_net / total_gross * 100), 1) if total_gross > 0 else 0.0
 
@@ -226,6 +253,17 @@ def _compute_executive_metrics(period: str = ""):
         })
     cat_list.sort(key=lambda x: x["revenue"], reverse=True)
 
+    brand_list = [
+        {
+            "brand_name": name,
+            "units_sold": info["units"],
+            "revenue": info["revenue"],
+            "percentage": round((info["revenue"] / total_gross * 100), 1) if total_gross > 0 else 0.0,
+        }
+        for name, info in brand_stats.items()
+    ]
+    brand_list.sort(key=lambda x: x["revenue"], reverse=True)
+
     total_customers = TPSCustomer.query.count()
     total_products = TPSProduct.query.filter_by(status="published").count()
 
@@ -249,7 +287,10 @@ def _compute_executive_metrics(period: str = ""):
         "channel_breakdown": channels_list,
         "branch_performance": branches_list,
         "top_products": top_prods_list[:10],
+        "product_sales": top_prods_list,
         "category_distribution": cat_list,
+        "brand_distribution": brand_list,
+        "slow_products": _slow_products(prod_stats),
     }
 
 
@@ -311,3 +352,30 @@ def trigger_sync():
         "sync": sync_res,
         "data": metrics,
     })
+
+
+@mis_dashboard_bp.get("/cross-subsystem/<string:subsystem>")
+@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER, ROLE_FINANCE)
+def get_cross_subsystem(subsystem: str):
+    """Endpoint MIS lintas subsistem (Ringkasan, TPS, OAS, KMS, DSS, ES)."""
+    from ..services.mis_cross_service import get_cross_subsystem_report
+
+    norm_sub = (subsystem or "").strip().lower()
+    valid_subs = {"summary", "ringkasan", "tps", "oas", "kms", "dss", "es"}
+    if norm_sub not in valid_subs:
+        return jsonify({
+            "success": False,
+            "message": f"Subsistem MIS '{subsystem}' tidak ditemukan.",
+        }), 404
+
+    user = current_user()
+    role = (user.role if user else "").strip().lower()
+    if role == ROLE_FINANCE and norm_sub not in {"summary", "ringkasan", "tps"}:
+        return jsonify({
+            "success": False,
+            "message": "Akses ditolak: role Finance hanya diizinkan melihat Ringkasan dan Penjualan (TPS).",
+        }), 403
+
+    period = (request.args.get("period") or "this_month").strip()
+    report = get_cross_subsystem_report(norm_sub, period, role)
+    return jsonify(report)

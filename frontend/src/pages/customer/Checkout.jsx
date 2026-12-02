@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
+import { useCart } from "../../cart/CartContext";
 import ProductImage from "../../components/ui/ProductImage";
 import Skeleton from "../../components/ui/Skeleton";
 import EmptyState from "../../components/ui/EmptyState";
@@ -28,6 +29,13 @@ const COURIER_OPTIONS = [
   { id: "JNE Trucking", name: "JNE Trucking (Packing Kayu & Asuransi)", cost: 45000, etd: "2–4 hari kerja" },
   { id: "SiCepat Cargo", name: "SiCepat Cargo (Berasuransi)", cost: 50000, etd: "1–3 hari kerja" },
   { id: "Focalpoint Express", name: "Focalpoint Express (Kurir Khusus)", cost: 75000, etd: "1 hari kerja" },
+];
+
+const PAYMENT_OPTIONS = [
+  { id: "Transfer Bank (Virtual Account)", label: "Transfer Bank (Virtual Account)", desc: "BCA, Mandiri, BNI, dan BRI. Nomor virtual account dibuat untuk pesanan ini." },
+  { id: "QRIS", label: "QRIS", desc: "Bayar dari aplikasi bank atau dompet digital apa pun yang mendukung QRIS." },
+  { id: "Kartu Kredit/Debit", label: "Kartu Kredit / Debit", desc: "Visa dan Mastercard." },
+  { id: "E-Wallet", label: "E-Wallet", desc: "GoPay, OVO, DANA, dan ShopeePay." },
 ];
 
 const STEPS = [
@@ -59,12 +67,19 @@ export default function Checkout() {
     location.state?.variantId ||
     searchParams.get("variantId") ||
     searchParams.get("tierId");
-  const initialQuantity = Number(location.state?.quantity || 1);
+  const cartItems = Array.isArray(location.state?.cartItems)
+    ? location.state.cartItems.filter((c) => c?.product && c?.variant && Number(c.quantity) > 0)
+    : [];
+  const isCart = cartItems.length > 0;
+  const cart = useCart();
+  const initialQuantity = Number(isCart ? cartItems[0].quantity : location.state?.quantity || 1);
 
   const [instrument, setInstrument] = useState(
-    location.state?.instrument || location.state?.product || null
+    location.state?.instrument || location.state?.product || (isCart ? cartItems[0].product : null)
   );
-  const [tier, setTier] = useState(location.state?.tier || location.state?.variant || null);
+  const [tier, setTier] = useState(
+    location.state?.tier || location.state?.variant || (isCart ? cartItems[0].variant : null)
+  );
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(Boolean(!instrument));
   const [submitting, setSubmitting] = useState(false);
@@ -73,6 +88,7 @@ export default function Checkout() {
   const [step, setStep] = useState(1);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [createdOrders, setCreatedOrders] = useState([]);
 
   // Form states
   const [quantity] = useState(initialQuantity);
@@ -84,6 +100,7 @@ export default function Checkout() {
   const [buyerEmail, setBuyerEmail] = useState(user?.email || "");
   const [buyerPhone, setBuyerPhone] = useState(user?.phone || "");
   const [fieldErrors, setFieldErrors] = useState({});
+  const [paymentMethod, setPaymentMethod] = useState(PAYMENT_OPTIONS[0].id);
 
   useEffect(() => {
     if (user) {
@@ -153,14 +170,18 @@ export default function Checkout() {
     );
   }
 
-  const isClearance = Boolean(tier?.is_clearance_active);
-  const normalPrice = tier?.price || instrument.price || 0;
-  const unitPrice =
-    isClearance && tier?.clearance_price ? Number(tier.clearance_price) : normalPrice;
-  const subtotal = unitPrice * quantity;
+  // Satu produk (Beli Sekarang) atau beberapa produk (dari keranjang)
+  const lines = (isCart ? cartItems : [{ product: instrument, variant: tier, quantity }]).map((l) => {
+    const clear = Boolean(l.variant?.is_clearance_active);
+    const normal = Number(l.variant?.price || l.product?.price || 0);
+    const unit = clear && l.variant?.clearance_price ? Number(l.variant.clearance_price) : normal;
+    return { ...l, clear, normal, unit };
+  });
+  const totalUnits = lines.reduce((sum, l) => sum + l.quantity, 0);
+  const subtotal = lines.reduce((sum, l) => sum + l.unit * l.quantity, 0);
   const shippingCost = fulfillmentMethod === "delivery" ? selectedCourier.cost : 0;
   const grandTotal = subtotal + shippingCost;
-  const totalSavings = isClearance ? (normalPrice - unitPrice) * quantity : 0;
+  const totalSavings = lines.reduce((sum, l) => (l.clear ? sum + (l.normal - l.unit) * l.quantity : sum), 0);
   const selectedBranch = branches.find((b) => String(b.id) === String(selectedBranchId));
 
   function clearError(field) {
@@ -210,29 +231,53 @@ export default function Checkout() {
     }
     setSubmitting(true);
     try {
-      const payload = {
-        product_id: instrument.id,
-        variant_id: tier?.id,
-        quantity,
+      const base = {
         fulfillment_method: fulfillmentMethod,
         shipping_address: fulfillmentMethod === "delivery" ? shippingAddress.trim() : undefined,
         shipping_courier: fulfillmentMethod === "delivery" ? selectedCourier.id : undefined,
         courier_name: fulfillmentMethod === "delivery" ? selectedCourier.name : undefined,
-        shipping_cost: shippingCost,
         pickup_branch_id: fulfillmentMethod === "pickup" ? Number(selectedBranchId) : undefined,
         buyer_name: buyerName.trim(),
         buyer_email: buyerEmail.trim(),
         buyer_phone: buyerPhone.trim(),
-        payment_method: "Pembayaran Simulasi (Demo)",
+        payment_method: paymentMethod,
         simulate_payment: true,
       };
 
-      const res = await api.post("/orders", payload);
-      const orderData = res.data?.data || {};
-      setCreatedOrder(orderData);
-      setStep(3);
-      toast.success(res.data?.message || "Pesanan berhasil dikonfirmasi!");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      // Satu invoice per produk; ongkos kirim hanya dibebankan pada invoice pertama.
+      const created = [];
+      let failure = null;
+      for (let i = 0; i < lines.length; i += 1) {
+        const l = lines[i];
+        try {
+          const res = await api.post("/orders", {
+            ...base,
+            product_id: l.product.id,
+            variant_id: l.variant?.id,
+            quantity: l.quantity,
+            shipping_cost: i === 0 ? shippingCost : 0,
+          });
+          created.push({ order: res.data?.data || {}, line: l });
+        } catch (err) {
+          failure = { line: l, message: errorMessage(err, "Gagal memproses pesanan") };
+          break;
+        }
+      }
+
+      if (created.length > 0) {
+        if (isCart) cart.removeMany(created.map((c) => c.line.variant?.id));
+        setCreatedOrders(created);
+        setCreatedOrder(created[0].order);
+        setStep(3);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        if (failure) {
+          toast.error(`${failure.line.product.name}: ${failure.message}. Produk lain sudah diproses.`);
+        } else {
+          toast.success(created.length > 1 ? `${created.length} pesanan berhasil dikonfirmasi!` : "Pesanan berhasil dikonfirmasi!");
+        }
+      } else if (failure) {
+        toast.error(failure.message);
+      }
     } catch (err) {
       toast.error(errorMessage(err, "Gagal memproses pesanan"));
     } finally {
@@ -253,54 +298,58 @@ export default function Checkout() {
           Ringkasan Pesanan
         </h2>
 
-        <div className="py-4 flex gap-3.5 border-b border-ink/10">
-          <div className="h-20 w-20 shrink-0 fp-glass-stage flex items-center justify-center p-1.5 overflow-hidden">
-            <ProductImage
-              src={tier?.image_url || instrument?.image_url}
-              alt={instrument?.name || "Produk"}
-              category={instrument?.category}
-              brand={instrument?.brand?.name || instrument?.organizer}
-              className="h-full w-full rounded-lg"
-              iconSize={24}
-              showBrandOnFallback={false}
-            />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent-strong">
-              {instrument?.brand?.name || instrument?.brand || instrument?.organizer || "Focalpoint.pro"}
-            </p>
-            <h3 className="text-sm font-bold text-ink truncate mt-0.5">{instrument?.name}</h3>
-            {tier && (
-              <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                <span className="text-xs text-ink-secondary">
-                  Varian:{" "}
-                  <strong className="text-ink font-semibold">
-                    {tier.variant_name || tier.color_finish || tier.tier_name}
-                  </strong>
-                </span>
-                {isClearance && (
-                  <span className="rounded-full bg-accent text-white px-2 py-0.5 text-[11px] font-bold">
-                    Diskon -{tier.discount_percent}%
-                  </span>
-                )}
+        <ul className="divide-y divide-ink/10 border-b border-ink/10">
+          {lines.map((l) => (
+            <li key={l.variant?.id ?? l.product.id} className="py-4 flex gap-3.5">
+              <div className="h-20 w-20 shrink-0 fp-glass-stage flex items-center justify-center p-1.5 overflow-hidden">
+                <ProductImage
+                  src={l.variant?.image_url || l.product?.image_url}
+                  alt={l.product?.name || "Produk"}
+                  category={l.product?.category}
+                  brand={l.product?.brand?.name || l.product?.organizer}
+                  className="h-full w-full rounded-lg"
+                  iconSize={24}
+                  showBrandOnFallback={false}
+                />
               </div>
-            )}
-            <p className="text-xs font-bold text-ink mt-1.5 tabular-nums">
-              {formatRupiah(unitPrice)}{" "}
-              <span className="text-xs font-normal text-ink-secondary">&times; {quantity} unit</span>
-            </p>
-          </div>
-        </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-accent-strong">
+                  {l.product?.brand?.name || l.product?.brand || l.product?.organizer || "Focalpoint.pro"}
+                </p>
+                <h3 className="text-sm font-bold text-ink truncate mt-0.5">{l.product?.name}</h3>
+                {l.variant && (
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span className="text-xs text-ink-secondary">
+                      Varian:{" "}
+                      <strong className="text-ink font-semibold">
+                        {l.variant.variant_name || l.variant.color_finish || l.variant.tier_name}
+                      </strong>
+                    </span>
+                    {l.clear && (
+                      <span className="rounded-full bg-accent text-white px-2 py-0.5 text-[11px] font-bold">
+                        Diskon -{l.variant.discount_percent}%
+                      </span>
+                    )}
+                  </div>
+                )}
+                <p className="text-xs font-bold text-ink mt-1.5 tabular-nums">
+                  {formatRupiah(l.unit)}{" "}
+                  <span className="text-xs font-normal text-ink-secondary">&times; {l.quantity} unit</span>
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
 
         <div className="py-4 space-y-2.5 border-b border-ink/10 text-xs tabular-nums">
-          {isClearance && totalSavings > 0 && (
+          {totalSavings > 0 && (
             <div className="flex items-center justify-between text-emerald-900 bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200 font-bold">
               <span>Hemat Clearance</span>
               <span>-{formatRupiah(totalSavings)}</span>
             </div>
           )}
           <div className="flex items-center justify-between text-ink-secondary">
-            <span>Subtotal ({quantity} unit)</span>
+            <span>Subtotal ({totalUnits} unit)</span>
             <span className="text-ink font-semibold">{formatRupiah(subtotal)}</span>
           </div>
           <div className="flex items-center justify-between text-ink-secondary">
@@ -342,11 +391,11 @@ export default function Checkout() {
       <div className="fp-glass-bar py-3.5 mb-8">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 flex items-center justify-between gap-4">
           <Link
-            to={`/products/${instrument.id}`}
+            to={isCart ? "/cart" : `/products/${instrument.id}`}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink transition-colors"
           >
             <ArrowLeft size={14} aria-hidden="true" />
-            <span>Kembali ke Produk</span>
+            <span>{isCart ? "Kembali ke Keranjang" : "Kembali ke Produk"}</span>
           </Link>
           <div className="flex items-center gap-2 text-xs text-ink font-bold tracking-wider uppercase">
             <ShieldCheck size={14} className="text-emerald-600" aria-hidden="true" />
@@ -416,7 +465,7 @@ export default function Checkout() {
             >
               <div>
                 <p className="text-xs font-semibold text-ink-secondary">
-                  {instrument.name} &times; {quantity}
+                  {isCart ? `${lines.length} produk · ${totalUnits} unit` : `${instrument.name} × ${quantity}`}
                 </p>
                 <p className="font-display text-base font-extrabold text-ink tabular-nums">
                   Total: {formatRupiah(grandTotal)}
@@ -444,7 +493,7 @@ export default function Checkout() {
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-accent-strong">
-                Pembayaran Simulasi (Demo) Berhasil
+                Pembayaran Berhasil
               </p>
               <h2 className="mt-1 font-display text-2xl font-extrabold text-ink">
                 Pesanan Dikonfirmasi
@@ -524,6 +573,33 @@ export default function Checkout() {
                 </p>
                 <p className="text-ink-secondary">{shippingAddress}</p>
                 <p className="text-ink-secondary">Estimasi tiba: {selectedCourier.etd}</p>
+              </div>
+            )}
+
+            {createdOrders.length > 1 && (
+              <div className="rounded-2xl border border-ink/10 bg-white/80 p-4 text-left space-y-3">
+                <p className="text-xs font-bold text-ink">Seluruh invoice ({createdOrders.length})</p>
+                <ul className="divide-y divide-ink/10">
+                  {createdOrders.map(({ order, line }) => (
+                    <li key={order.invoice_code} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-ink truncate">{line.product.name}</span>
+                        <span className="block font-mono text-ink-secondary">
+                          {order.invoice_code}
+                          {order.pickup_code ? ` · ${order.pickup_code}` : ""}
+                        </span>
+                      </span>
+                      <a
+                        href={fileUrl(`/api/orders/${order.invoice_code}/invoice`)}
+                        download={`invoice-${order.invoice_code}.pdf`}
+                        className="inline-flex items-center gap-1 font-bold text-accent-strong hover:underline"
+                      >
+                        <FileDown size={13} aria-hidden="true" />
+                        <span>PDF</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -832,23 +908,33 @@ export default function Checkout() {
                       <span>Metode Pembayaran</span>
                     </h2>
 
-                    <div className="rounded-2xl border border-accent bg-accent/10 p-4 flex items-start gap-3">
-                      <input
-                        type="radio"
-                        name="payment_method"
-                        checked
-                        readOnly
-                        className="mt-1 h-4 w-4 accent-accent"
-                        aria-label="Pembayaran Simulasi (Demo)"
-                      />
-                      <div className="text-xs space-y-1">
-                        <p className="font-bold text-sm text-ink">
-                          Pembayaran Simulasi (Demo)
-                        </p>
-                        <p className="text-ink-secondary leading-relaxed">
-                          Aplikasi berjalan dalam mode simulasi demo tanpa memproses transaksi uang nyata. Menekan tombol konfirmasi akan langsung mencatat pesanan berstatus lunas dan menerbitkan e-invoice PDF.
-                        </p>
-                      </div>
+                    <div className="space-y-3" role="radiogroup" aria-label="Metode pembayaran">
+                      {PAYMENT_OPTIONS.map((opt) => {
+                        const active = paymentMethod === opt.id;
+                        return (
+                          <label
+                            key={opt.id}
+                            className={`rounded-2xl border p-4 flex items-start gap-3 cursor-pointer transition-colors ${
+                              active ? "border-accent bg-accent/10" : "border-ink/10 bg-white/70 hover:border-ink/25"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="payment_method"
+                              checked={active}
+                              onChange={() => setPaymentMethod(opt.id)}
+                              className="mt-1 h-4 w-4 accent-accent"
+                            />
+                            <div className="text-xs space-y-1">
+                              <p className="font-bold text-sm text-ink">{opt.label}</p>
+                              <p className="text-ink-secondary leading-relaxed">{opt.desc}</p>
+                            </div>
+                          </label>
+                        );
+                      })}
+                      <p className="text-xs text-ink-secondary">
+                        Pembayaran terkonfirmasi otomatis. Pesanan langsung berstatus lunas dan e-invoice PDF diterbitkan.
+                      </p>
                     </div>
 
                     {/* Ringkasan Data Tujuan */}
@@ -890,7 +976,7 @@ export default function Checkout() {
                       className="fp-btn-glass-primary w-full sm:w-auto !py-3.5 !px-7 !text-sm !font-bold disabled:opacity-50"
                     >
                       <span>
-                        {submitting ? "Memproses Pesanan..." : "Konfirmasi & Bayar (Simulasi)"}
+                        {submitting ? "Memproses Pesanan..." : "Konfirmasi & Bayar"}
                       </span>
                       <ArrowRight size={15} aria-hidden="true" />
                     </button>

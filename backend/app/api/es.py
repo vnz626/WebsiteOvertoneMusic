@@ -298,6 +298,75 @@ def troubleshoot_session(session_code):
     return jsonify({"success": True, "data": _session_summary(consult)})
 
 
+def _customer_or_401():
+    actor = _optional_actor()
+    if not isinstance(actor, TPSCustomer):
+        return None, (jsonify({"success": False, "message": "Masuk sebagai pelanggan untuk melihat riwayat diagnosis"}), 401)
+    return actor, None
+
+
+@es_bp.get("/troubleshoot/history")
+def troubleshoot_history():
+    """Riwayat diagnosis Gear Troubleshooter milik pelanggan yang sedang login."""
+    actor, err = _customer_or_401()
+    if err:
+        return err
+    labels = _labels()
+    rows = (
+        ESConsultation.query.filter_by(domain=DOMAIN_TS, actor_id=actor.id, actor_role=actor.role)
+        .order_by(ESConsultation.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    data = []
+    for c in rows:
+        diagnoses = (c.recommended_payload_json or {}).get("diagnoses") or []
+        top = diagnoses[0] if diagnoses else None
+        answers = c.input_facts_json if isinstance(c.input_facts_json, dict) else {}
+        data.append({
+            "session_code": c.session_code,
+            "created_at": iso_utc(c.created_at),
+            "status": "INCONCLUSIVE" if c.final_verdict == "INCONCLUSIVE" else "DIAGNOSED",
+            "top_diagnosis": labels.get(top[0], top[0]) if top else None,
+            "top_cf_pct": round(top[1] * 100, 1) if top else None,
+            "symptoms": [labels.get(code, code) for code, cf in answers.items() if cf >= es_engine.THRESHOLD][:4],
+        })
+    return jsonify({"success": True, "data": data})
+
+
+@es_bp.get("/troubleshoot/history/<string:session_code>")
+def troubleshoot_history_detail(session_code):
+    """Hasil lengkap satu diagnosis lama (bentuk sama dengan /troubleshoot/result)."""
+    actor, err = _customer_or_401()
+    if err:
+        return err
+    c = ESConsultation.query.filter_by(
+        session_code=session_code, domain=DOMAIN_TS, actor_id=actor.id, actor_role=actor.role
+    ).first()
+    if not c:
+        return jsonify({"success": False, "message": "Riwayat diagnosis tidak ditemukan"}), 404
+    labels = _labels()
+    payload = c.recommended_payload_json or {}
+    trace = c.matched_rules_json or []
+    conclusions = {x.code: x for x in ESConclusion.query.filter_by(domain=DOMAIN_TS).all()}
+    diagnoses = [
+        _conclusion_payload(code, cf, conclusions, trace, labels, include_article_content=True)
+        for code, cf in (payload.get("diagnoses") or [])
+    ]
+    answers = c.input_facts_json if isinstance(c.input_facts_json, dict) else {}
+    return jsonify({
+        "success": True,
+        "session_code": c.session_code,
+        "created_at": iso_utc(c.created_at),
+        "status": "INCONCLUSIVE" if c.final_verdict == "INCONCLUSIVE" else "DIAGNOSED",
+        "diagnoses": diagnoses,
+        "hypotheses": [{"code": h[0], "label": labels.get(h[0], h[0]), "cf": h[1]} for h in (payload.get("hypotheses") or [])],
+        "answers": [{"code": k, "label": labels.get(k, k), "cf": v} for k, v in answers.items()],
+        "trace": _label_trace(trace, labels),
+        "threshold": es_engine.THRESHOLD,
+    })
+
+
 # ============================================================================
 # 3. BASIS ATURAN (SUPER ADMIN)
 # ============================================================================

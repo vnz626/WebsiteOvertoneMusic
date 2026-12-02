@@ -602,7 +602,7 @@ def get_staff_shifts():
         duration_str = f"{hours} jam {minutes} menit" if hours > 0 else f"{minutes} menit"
 
         # Hitung transaksi POS yang dilayani staf selama sesi ini
-        pos_count = TPSOrder.query.filter_by(handled_by_staff_id=s.staff_id).filter(
+        pos_count = TPSOrder.query.filter_by(handled_by_staff_id=(s.responsible_staff_id or s.staff_id)).filter(
             TPSOrder.created_at >= s.clock_in_at
         )
         if s.clock_out_at:
@@ -613,6 +613,8 @@ def get_staff_shifts():
             "id": s.id,
             "staff_id": s.staff_id,
             "staff_name": staff_user.name if staff_user else "Staf Toko",
+            "responsible_staff_id": s.responsible_staff_id,
+            "responsible_name": s.responsible.name if s.responsible else None,
             "staff_email": staff_user.email if staff_user else "-",
             "staff_role": staff_user.role if staff_user else "store_staff",
             "shift_mode": s.shift_mode,

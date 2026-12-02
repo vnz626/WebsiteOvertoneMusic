@@ -23,7 +23,7 @@ const INFO_LINKS = [
   { label: "Kebijakan Privasi", to: "/help?info=privasi" },
 ];
 
-const PAYMENT_METHODS = ["Pembayaran Simulasi (Demo)"];
+const PAYMENT_METHODS = ["Transfer Bank (Virtual Account)", "QRIS", "Kartu Kredit/Debit", "E-Wallet"];
 
 function FooterSection({ id, title, openId, onToggle, children }) {
   const isOpen = openId === id;

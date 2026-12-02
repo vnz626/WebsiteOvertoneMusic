@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { UserPlus, Search } from "lucide-react";
+import { Dices, UserPlus, Search } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import api from "../../api";
 import Badge from "../../components/ui/Badge";
@@ -41,6 +41,8 @@ export default function UserManagement() {
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [codeStaff, setCodeStaff] = useState(null);
+  const [codeInput, setCodeInput] = useState("");
 
   const [createForm, setCreateForm] = useState({
     name: "",
@@ -154,13 +156,31 @@ export default function UserManagement() {
       .finally(() => setSubmitting(false));
   }
 
+  function openCodeModal(staff) {
+    setCodeStaff(staff);
+    setCodeInput(staff.employee_code || "");
+  }
+
+  function saveEmployeeCode(payload) {
+    setSubmitting(true);
+    api
+      .put(`/admin/staff/${codeStaff.id}/employee-code`, payload)
+      .then((res) => {
+        toast.success(res.data?.message || "Kode karyawan disimpan");
+        setCodeStaff(null);
+        fetchData();
+      })
+      .catch((err) => toast.error(errorMessage(err)))
+      .finally(() => setSubmitting(false));
+  }
+
   function handleCreateStaff(e) {
     e.preventDefault();
     setSubmitting(true);
     api
       .post("/admin/staff", createForm)
       .then((res) => {
-        toast.success(res.data?.message || "Pegawai internal berhasil ditambahkan");
+        toast.success(res.data?.message || "Pegawai internal berhasil ditambahkan", { duration: 8000 });
         setCreateModalOpen(false);
         setCreateForm({
           name: "",
@@ -200,6 +220,18 @@ export default function UserManagement() {
       ),
     },
     {
+      key: "employee_code",
+      label: "Kode Karyawan",
+      render: (s) =>
+        s.role !== "store_staff" ? (
+          <span className="text-xs text-ink-muted">-</span>
+        ) : s.employee_code ? (
+          <span className="font-mono text-xs font-bold tabular-nums text-ink">{s.employee_code}</span>
+        ) : (
+          <span className="text-xs text-ink-muted">Belum ada</span>
+        ),
+    },
+    {
       key: "is_active",
       label: "Status Akses",
       render: (s) => (
@@ -225,6 +257,7 @@ export default function UserManagement() {
         <RowActions
           primary={{ label: "Ubah Role", onClick: () => openRoleModal(s) }}
           items={[
+            { label: "Atur Kode Karyawan", hidden: s.role !== "store_staff", onClick: () => openCodeModal(s) },
             {
               label: s.is_active ? "Nonaktifkan Akun" : "Aktifkan Akun",
               danger: s.is_active,
@@ -435,6 +468,59 @@ export default function UserManagement() {
           emptyDescription="Belum ada akun pelanggan yang sesuai dengan pencarian Anda."
         />
       )}
+
+      {/* Modal: Atur Kode Karyawan (check-in kasir/presensi) */}
+      <Modal
+        open={Boolean(codeStaff)}
+        onClose={() => setCodeStaff(null)}
+        title="Atur Kode Karyawan"
+        description={codeStaff ? `Kode check-in kasir untuk ${codeStaff.name}. Format F001, unik per pegawai.` : ""}
+        footer={
+          <>
+            <Button type="button" variant="secondary" onClick={() => setCodeStaff(null)}>
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              loading={submitting}
+              disabled={submitting || !/^F\d{3,6}$/.test(codeInput)}
+              onClick={() => saveEmployeeCode({ employee_code: codeInput })}
+            >
+              Simpan Kode
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <label htmlFor="employee-code" className="block text-xs font-semibold text-ink">
+            Kode karyawan
+          </label>
+          <input
+            id="employee-code"
+            autoCapitalize="characters"
+            maxLength={7}
+            value={codeInput}
+            onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^F0-9]/g, ""))}
+            className="ot-input w-full font-mono tabular-nums"
+            placeholder="mis. F001"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" disabled={submitting} onClick={() => saveEmployeeCode({ generate: true })}>
+              <Dices size={14} aria-hidden="true" />
+              <span>Pakai nomor berikutnya</span>
+            </Button>
+            {codeStaff?.employee_code && (
+              <Button type="button" variant="secondary" disabled={submitting} onClick={() => saveEmployeeCode({ employee_code: "" })}>
+                Hapus kode
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-ink-muted">
+            Tanpa kode, pegawai tidak dapat memakai kodenya untuk check-in. Kode lama langsung tidak berlaku setelah diganti.
+          </p>
+        </div>
+      </Modal>
 
       {/* Modal 1: Ubah Role Staf OAS */}
       <Modal

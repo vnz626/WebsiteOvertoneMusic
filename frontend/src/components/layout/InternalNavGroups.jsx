@@ -5,6 +5,19 @@ import { isItemActive } from "./internalNav";
 
 const STORAGE_KEY = "fp.sidebar.collapsed";
 
+function resolveNavTo(item, search) {
+  if (
+    item.subsystem === "MIS" &&
+    (item.to.startsWith("/manager/mis") || item.to.startsWith("/admin/mis"))
+  ) {
+    const period = new URLSearchParams(search).get("period");
+    if (period) {
+      return `${item.to}?period=${encodeURIComponent(period)}`;
+    }
+  }
+  return item.to;
+}
+
 function readCollapsed() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "[]");
@@ -14,8 +27,19 @@ function readCollapsed() {
   }
 }
 
+function CountMark({ value, className = "" }) {
+  return (
+    <span
+      aria-label={`${value} item menunggu`}
+      className={`inline-flex h-4 min-w-[1rem] shrink-0 items-center justify-center rounded-sm bg-accent px-1 text-[10px] font-bold tabular-nums text-accent-on ${className}`}
+    >
+      {value > 99 ? "99+" : value}
+    </span>
+  );
+}
+
 /** Daftar menu sidebar/drawer, dikelompokkan per subsistem SI. */
-export default function InternalNavGroups({ groups, location, onNavigate, compact = false }) {
+export default function InternalNavGroups({ groups, location, onNavigate, compact = false, badges = {} }) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
   function toggle(code) {
@@ -50,18 +74,19 @@ export default function InternalNavGroups({ groups, location, onNavigate, compac
                 return (
                   <li key={item.to}>
                     <Link
-                      to={item.to}
+                      to={resolveNavTo(item, location.search)}
                       onClick={onNavigate}
                       title={`${group.code} · ${item.label}`}
                       aria-label={item.label}
                       aria-current={active ? "page" : undefined}
-                      className={`mx-auto flex h-9 w-9 items-center justify-center rounded-md transition-colors duration-fast ${
+                      className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-md transition-colors duration-fast ${
                         active
                           ? "bg-accent/10 text-accent font-bold"
                           : "text-ink-secondary hover:bg-surface-muted hover:text-ink"
                       }`}
                     >
                       <Icon size={17} aria-hidden="true" />
+                      {badges[item.to] > 0 && <CountMark value={badges[item.to]} className="absolute -right-1 -top-1" />}
                     </Link>
                   </li>
                 );
@@ -107,13 +132,19 @@ export default function InternalNavGroups({ groups, location, onNavigate, compac
               <div className="px-3 py-1.5">{header}</div>
             )}
             <ul id={listId} hidden={!open} className="mt-1 space-y-0.5">
-              {group.items.map((item) => {
+              {group.items.map((item, index) => {
                 const Icon = item.icon;
                 const active = isItemActive(item, location.pathname, location.search);
+                const showSection = item.section && item.section !== group.items[index - 1]?.section;
                 return (
                   <li key={item.to}>
+                    {showSection && (
+                      <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                        {item.section}
+                      </p>
+                    )}
                     <Link
-                      to={item.to}
+                      to={resolveNavTo(item, location.search)}
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={`flex items-center gap-3 rounded-md px-3 py-2 text-xs transition-colors duration-fast ${
@@ -124,6 +155,7 @@ export default function InternalNavGroups({ groups, location, onNavigate, compac
                     >
                       <Icon size={15} aria-hidden="true" className={active ? "text-accent" : "text-ink-muted"} />
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {badges[item.to] > 0 && <CountMark value={badges[item.to]} />}
                       {item.external && (
                         <ExternalLink size={12} aria-label="Membuka halaman publik" className="shrink-0 text-ink-muted" />
                       )}

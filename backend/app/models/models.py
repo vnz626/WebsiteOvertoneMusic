@@ -32,6 +32,8 @@ class OASStaff(db.Model):
     )
     phone = db.Column(db.String(30), nullable=True)
     branch_id = db.Column(db.Integer, db.ForeignKey("tps__store_branches.id", ondelete="SET NULL"), nullable=True)
+    # Kode karyawan (4-10 digit) untuk check-in kasir/presensi; unik, tidak ditampilkan di to_dict.
+    employee_code = db.Column(db.String(10), unique=True, nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -449,7 +451,7 @@ class TPSOrder(db.Model):
     shipping_courier = db.Column(db.String(100), nullable=True)
     shipping_cost = db.Column(db.BigInteger, default=0, nullable=False)
     tracking_number = db.Column(db.String(100), nullable=True)
-    payment_method = db.Column(db.String(100), default="Focalpoint Pay (Simulasi)", nullable=False)
+    payment_method = db.Column(db.String(100), default="Transfer Bank (Virtual Account)", nullable=False)
     payment_status = db.Column(
         db.Enum("pending", "paid", "refunded", "cancelled", name="payment_status_enum"),
         default="paid",
@@ -744,16 +746,21 @@ class OASStaffShift(db.Model):
         nullable=False
     )
     notes = db.Column(db.Text, nullable=True)
+    # Pegawai yang bertanggung jawab atas sesi ini (pemilik kode karyawan yang dimasukkan saat check-in).
+    responsible_staff_id = db.Column(db.Integer, db.ForeignKey("oas__staff.id", ondelete="SET NULL"), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     staff = db.relationship("OASStaff", foreign_keys=[staff_id], lazy=True)
+    responsible = db.relationship("OASStaff", foreign_keys=[responsible_staff_id], lazy=True)
     branch = db.relationship("TPSStoreBranch", foreign_keys=[branch_id], lazy=True)
 
     def to_dict(self):
         return {
             "id": self.id,
             "staff_id": self.staff_id,
+            "responsible_staff_id": self.responsible_staff_id,
+            "responsible_name": self.responsible.name if self.responsible else None,
             "staff_name": self.staff.name if self.staff else None,
             "staff_email": self.staff.email if self.staff else None,
             "shift_mode": self.shift_mode,
@@ -1132,6 +1139,62 @@ class DSSAHPMatrix(db.Model):
         }
 
 
+class DSSAHPRater(db.Model):
+    """Penilai (responden) AHP pada impor CSV multi-penilai. Nilai asli per penilai disimpan terpisah dari matriks aktif."""
+    __tablename__ = "dss__ahp_raters"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(150), nullable=False, index=True)
+    role_label = db.Column(db.String(100), nullable=True)
+    created_by = db.Column(db.Integer, db.ForeignKey("oas__staff.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Sumber penilaian: 'form' (diisi sendiri di sistem, terhubung ke akun) atau 'csv' (impor berkas).
+    source = db.Column(db.String(10), default="csv", nullable=False)
+    # 'draft' atau 'submitted'; hanya submitted + konsisten yang boleh digabung.
+    status = db.Column(db.String(12), default="submitted", nullable=False)
+    # Akun pemilik penilaian (hanya sumber form); satu akun paling banyak satu penilaian.
+    staff_id = db.Column(db.Integer, db.ForeignKey("oas__staff.id", ondelete="SET NULL"), nullable=True, unique=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=True)
+    # Penanda: nilai penilai ini termasuk dalam matriks gabungan yang sedang aktif.
+    in_active_matrix = db.Column(db.Boolean, default=False, nullable=False)
+
+    values = db.relationship("DSSAHPRaterValue", backref="rater", lazy="select", cascade="all, delete-orphan")
+    creator = db.relationship("OASStaff", foreign_keys=[created_by], lazy=True)
+    owner = db.relationship("OASStaff", foreign_keys=[staff_id], lazy=True)
+
+
+class DSSAHPActiveMeta(db.Model):
+    """Riwayat penerapan bobot AHP aktif; baris terbaru = metadata bobot yang sedang berlaku."""
+    __tablename__ = "dss__ahp_active_meta"
+
+    id = db.Column(db.Integer, primary_key=True)
+    source = db.Column(db.String(10), nullable=False)  # 'form' / 'csv'
+    rater_count = db.Column(db.Integer, nullable=False)
+    consistency_ratio = db.Column(db.Float, nullable=True)
+    applied_by = db.Column(db.Integer, db.ForeignKey("oas__staff.id", ondelete="SET NULL"), nullable=True)
+    applied_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    applier = db.relationship("OASStaff", foreign_keys=[applied_by], lazy=True)
+
+
+class DSSAHPRaterValue(db.Model):
+    """Perbandingan berpasangan (hanya pasangan i<j) milik satu penilai."""
+    __tablename__ = "dss__ahp_rater_values"
+
+    id = db.Column(db.Integer, primary_key=True)
+    rater_id = db.Column(db.Integer, db.ForeignKey("dss__ahp_raters.id", ondelete="CASCADE"), nullable=False, index=True)
+    row_criterion_id = db.Column(db.Integer, db.ForeignKey("dss__criteria.id", ondelete="CASCADE"), nullable=False)
+    col_criterion_id = db.Column(db.Integer, db.ForeignKey("dss__criteria.id", ondelete="CASCADE"), nullable=False)
+    comparison_value = db.Column(db.Float, nullable=False)
+
+    __table_args__ = (
+        db.UniqueConstraint("rater_id", "row_criterion_id", "col_criterion_id", name="uq_dss_rater_pair"),
+    )
+
+    row_criterion = db.relationship("DSSCriterion", foreign_keys=[row_criterion_id], lazy=True)
+    col_criterion = db.relationship("DSSCriterion", foreign_keys=[col_criterion_id], lazy=True)
+
+
 class DSSSession(db.Model):
     """Header sesi perhitungan simulasi anggaran restock PO berbasis TOPSIS."""
     __tablename__ = "dss__sessions"
@@ -1145,6 +1208,7 @@ class DSSSession(db.Model):
     lambda_max = db.Column(db.Float, nullable=True)
     consistency_index = db.Column(db.Float, nullable=True)
     consistency_ratio = db.Column(db.Float, nullable=True)
+    rater_count = db.Column(db.Integer, nullable=True)  # jumlah penilai AHP yang dipakai (NULL = input satu penilai/lama)
     status = db.Column(
         db.Enum("simulated", "po_generated", "archived", name="dss_session_status_enum"),
         default="simulated",
@@ -1168,6 +1232,7 @@ class DSSSession(db.Model):
             "consistency_index": round(float(self.consistency_index), 5) if self.consistency_index is not None else None,
             "consistency_ratio": round(float(self.consistency_ratio), 5) if self.consistency_ratio is not None else None,
             "is_consistent": (self.consistency_ratio is not None and self.consistency_ratio <= 0.10),
+            "rater_count": self.rater_count,
             "status": self.status,
             "created_at": iso_utc(self.created_at),
             "total_skus": self.topsis_results.count(),

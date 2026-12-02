@@ -2,17 +2,17 @@
 MIS API – Event Analytics Module.
 
 Endpoint:
-  GET /api/mis/events/performance        – daftar semua event dengan metrik performa
-  GET /api/mis/events/performance/<id>   – detail performa satu event
-  GET /api/mis/events/rankings           – ranking event (top N by revenue/sales/occupancy)
-  GET /api/mis/events/summary-by-status  – ringkasan jumlah event per status performa
+  GET /api/mis/events/performance        – daftar produk dengan metrik performa
+  GET /api/mis/events/performance/<id>   – detail penjualan satu produk
 """
+
+from collections import defaultdict
 
 from flask import Blueprint, jsonify, request
 
+from ..models.models import TPSOrder, TPSProduct
 from ..models.mis_models import MisEventPerformance
 from ..security import ROLE_FINANCE, ROLE_MANAGER, ROLE_SUPER_ADMIN, roles_required
-from .. import mis_service
 from ..serializers import iso_utc
 
 mis_events_bp = Blueprint("mis_events", __name__)
@@ -89,7 +89,6 @@ def list_event_performance():
 
     # Fallback dinamis langsung dari TPSProduct & TPSOrder jika tabel summary belum ada
     if not rows:
-        from ..models.models import TPSProduct, TPSOrder
         products = TPSProduct.query.filter_by(status="published").all()
         computed = []
         for idx, p in enumerate(products):
@@ -129,97 +128,87 @@ def list_event_performance():
     })
 
 
-@mis_events_bp.get("/performance/<int:event_id>")
+@mis_events_bp.get("/performance/<int:product_id>")
 @roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER, ROLE_FINANCE)
-def event_performance_detail(event_id: int):
-    """Detail performa satu event beserta data penjualan tiket historis."""
-    row = mis_service.get_event_performance_detail(event_id)
-    if not row:
-        return jsonify({"message": "Data performa event tidak ditemukan"}), 404
+def product_performance_detail(product_id: int):
+    """Detail penjualan satu produk, dihitung langsung dari transaksi TPS.
 
-    # Sertakan juga data penjualan harian event ini
-    ticket_trend = mis_service.get_ticket_sales_trend(event_id=event_id, days=180)
+    Omset = total_price - shipping_cost dari pesanan lunas yang tidak dibatalkan.
+    """
+    product = TPSProduct.query.get(product_id)
+    if not product:
+        return jsonify({"message": "Produk tidak ditemukan"}), 404
+
+    orders = TPSOrder.query.filter(
+        TPSOrder.product_id == product_id,
+        TPSOrder.payment_status == "paid",
+        TPSOrder.order_status != "cancelled",
+    ).all()
+
+    units = 0
+    revenue = 0
+    daily = defaultdict(lambda: {"units": 0, "revenue": 0})
+    per_variant = defaultdict(lambda: {"units": 0, "revenue": 0})
+    for o in orders:
+        qty = int(o.quantity or 0)
+        amount = int(o.total_price or 0) - int(o.shipping_cost or 0)
+        units += qty
+        revenue += amount
+        paid = o.paid_at or o.created_at
+        if paid:
+            daily[paid.date()]["units"] += qty
+            daily[paid.date()]["revenue"] += amount
+        per_variant[o.variant_id]["units"] += qty
+        per_variant[o.variant_id]["revenue"] += amount
+
+    daily_sales = []
+    cum_units = 0
+    cum_revenue = 0
+    for day in sorted(daily):
+        cum_units += daily[day]["units"]
+        cum_revenue += daily[day]["revenue"]
+        daily_sales.append({
+            "date": day.isoformat(),
+            "tickets_sold": daily[day]["units"],
+            "daily_revenue": daily[day]["revenue"],
+            "cumulative_tickets_sold": cum_units,
+            "cumulative_revenue": cum_revenue,
+        })
+
+    variants = [
+        {
+            "id": v.id,
+            "variant_name": v.variant_name,
+            "sku_code": v.sku_code,
+            "price": int(v.price or 0),
+            "stock": int(v.stock or 0),
+            "units_sold": per_variant[v.id]["units"] if v.id in per_variant else 0,
+            "revenue": per_variant[v.id]["revenue"] if v.id in per_variant else 0,
+        }
+        for v in sorted(product.variants, key=lambda v: v.id)
+    ]
+
+    stock = sum(v["stock"] for v in variants)
+    total = units + stock
+    occupancy = round(units / total * 100, 1) if total > 0 else 0.0
+    brand = product.brand.name if product.brand else "Focalpoint"
 
     return jsonify({
         "data": {
-            **_perf_to_dict(row),
-            "daily_sales": [
-                {
-                    "date":                     s.sale_date.isoformat(),
-                    "tickets_sold":             s.tickets_sold,
-                    "daily_revenue":            s.daily_revenue,
-                    "cumulative_tickets_sold":  s.cumulative_tickets_sold,
-                    "cumulative_revenue":       s.cumulative_revenue,
-                }
-                for s in ticket_trend
-            ],
+            "product_id": product.id,
+            "event_id": product.id,
+            "event_name": product.name,
+            "event_category": product.category or "Gear",
+            "event_organizer": brand,
+            "event_date": product.created_at.date().isoformat() if product.created_at else None,
+            "tickets_sold": units,
+            "current_stock": stock,
+            "total_transactions": len(orders),
+            "gross_revenue": revenue,
+            "avg_ticket_price": revenue // units if units > 0 else 0,
+            "occupancy_rate": occupancy,
+            "performance_status": "hot" if units >= 3 else ("normal" if units >= 1 else "slow"),
+            "daily_sales": daily_sales,
+            "variants": variants,
         }
     })
-
-
-@mis_events_bp.get("/rankings")
-@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER, ROLE_FINANCE)
-def event_rankings():
-    """Top-N event ranking.
-
-    Query params:
-      sort_by  : revenue | sales | occupancy  (default: revenue)
-      top      : jumlah event teratas (default: 10, max: 50)
-      status   : hot | normal | slow
-    """
-    sort_by = request.args.get("sort_by", "revenue")
-    top     = min(int(request.args.get("top", 10)), 50)
-    status  = request.args.get("status")
-
-    rows = mis_service.get_event_rankings(sort_by=sort_by, limit=top, status_filter=status)
-
-    return jsonify({
-        "data": [
-            {
-                "rank":           (r.revenue_rank if sort_by == "revenue" else r.sales_rank),
-                "event_id":       r.event_id,
-                "event_name":     r.event_name,
-                "event_category": r.event_category,
-                "event_date":     r.event_date.isoformat() if r.event_date else None,
-                "gross_revenue":  r.gross_revenue,
-                "tickets_sold":   r.tickets_sold,
-                "occupancy_rate": r.occupancy_rate,
-                "performance_status": r.performance_status,
-            }
-            for r in rows
-        ],
-        "total": len(rows),
-    })
-
-
-@mis_events_bp.get("/summary-by-status")
-@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER, ROLE_FINANCE)
-def summary_by_performance_status():
-    """Jumlah event per status performa (hot / normal / slow)."""
-    from sqlalchemy import func
-    results = (
-        MisEventPerformance.query
-        .with_entities(
-            MisEventPerformance.performance_status,
-            func.count(MisEventPerformance.id).label("count"),
-            func.sum(MisEventPerformance.gross_revenue).label("total_revenue"),
-            func.sum(MisEventPerformance.tickets_sold).label("total_tickets"),
-        )
-        .group_by(MisEventPerformance.performance_status)
-        .all()
-    )
-
-    data = {
-        row.performance_status: {
-            "count":         row.count,
-            "total_revenue": row.total_revenue or 0,
-            "total_tickets": row.total_tickets or 0,
-        }
-        for row in results
-    }
-
-    # Pastikan semua status selalu ada (walaupun 0)
-    for s in ("hot", "normal", "slow"):
-        data.setdefault(s, {"count": 0, "total_revenue": 0, "total_tickets": 0})
-
-    return jsonify({"data": data})

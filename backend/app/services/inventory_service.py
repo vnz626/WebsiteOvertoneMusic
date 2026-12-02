@@ -226,8 +226,18 @@ def apply_stock_movement(
 
 
 @event.listens_for(Session, "after_commit")
-def _dispatch_low_stock_notifications(session: Session):
+def _queue_low_stock_notifications(session: Session):
+    # Di after_commit session tidak boleh menjalankan SQL; kirim setelah transaksi selesai.
     pending = session.info.pop("_pending_low_stock", None)
+    if pending:
+        session.info["_ready_low_stock"] = pending
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _dispatch_low_stock_notifications(session: Session, transaction):
+    if transaction.parent is not None:
+        return
+    pending = session.info.pop("_ready_low_stock", None)
     if not pending:
         return
     # Dedupe dalam satu transaksi lalu kirim ke warehouse_staff & manager

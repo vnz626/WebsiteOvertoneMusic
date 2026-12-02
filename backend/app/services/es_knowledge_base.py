@@ -577,3 +577,11 @@ def seed_es_knowledge_base(db, reset_consultations=True, sample_consultations=Tr
     if verbose:
         print(f"  • ES fakta: {ESSymptomFact.query.count()} | rule: {ESRule.query.count()} | "
               f"kesimpulan: {ESConclusion.query.count()} | konsultasi: {ESConsultation.query.count()}")
+
+
+# --- Tambahan v3: fakta, rule, dan kesimpulan Gear Troubleshooter yang lebih teliti ---
+from .es_knowledge_base_v3 import CONCLUSIONS_V3, TS_FACTS_V3, TS_RULES_V3  # noqa: E402
+
+TS_FACTS.extend(TS_FACTS_V3)
+TS_RULES.extend(TS_RULES_V3)
+CONCLUSIONS.extend(CONCLUSIONS_V3)

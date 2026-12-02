@@ -24,6 +24,7 @@ const MyOrders = lazy(() => import("./pages/customer/MyOrders"));
 const OrderTracking = lazy(() => import("./pages/customer/OrderTracking"));
 const Knowledge = lazy(() => import("./pages/customer/Knowledge"));
 const Wishlist = lazy(() => import("./pages/customer/Wishlist"));
+const Cart = lazy(() => import("./pages/customer/Cart"));
 const Showrooms = lazy(() => import("./pages/customer/Showrooms"));
 const CustomerReturns = lazy(() => import("./pages/customer/CustomerReturns"));
 const GearTroubleshooter = lazy(() => import("./pages/customer/GearTroubleshooter"));
@@ -43,6 +44,11 @@ const ManagerSuppliers = lazy(() => import("./pages/manager/ManagerSuppliers"));
 const ManagerBundles = lazy(() => import("./pages/manager/ManagerBundles"));
 const StaffShiftRecap = lazy(() => import("./pages/manager/StaffShiftRecap"));
 const MISDashboard = lazy(() => import("./pages/MIS/Dashboard"));
+const MisRingkasan = lazy(() => import("./pages/MIS/MisRingkasan"));
+const MisOas = lazy(() => import("./pages/MIS/MisOas"));
+const MisKms = lazy(() => import("./pages/MIS/MisKms"));
+const MisDss = lazy(() => import("./pages/MIS/MisDss"));
+const MisEs = lazy(() => import("./pages/MIS/MisEs"));
 const ProductAnalytics = lazy(() => import("./pages/MIS/ProductAnalytics"));
 
 // Store Staff & POS Pages
@@ -54,6 +60,7 @@ const StoreTickets = lazy(() => import("./pages/store/StoreTickets"));
 
 // DSS Subsystem (Decision Support System)
 const SmartRestockDSS = lazy(() => import("./pages/dss/SmartRestockDSS"));
+const MyAhpAssessment = lazy(() => import("./pages/dss/MyAhpAssessment"));
 
 // Finance Pages
 const FinanceReports = lazy(() => import("./pages/finance/FinanceReports"));
@@ -67,6 +74,17 @@ const EsRuleManager = lazy(() => import("./pages/admin/EsRuleManager"));
 const UserManagement = lazy(() => import("./pages/admin/UserManagement"));
 const AuditLogs = lazy(() => import("./pages/admin/AuditLogs"));
 const InternalSopPortal = lazy(() => import("./pages/internal/InternalSopPortal"));
+
+// OAS - Otomasi Kantor
+const OasApprovalCenter = lazy(() => import("./pages/oas/ApprovalCenter"));
+const OasMyLeave = lazy(() => import("./pages/oas/MyLeave"));
+const OasLeaveApproval = lazy(() => import("./pages/oas/LeaveApproval"));
+const OasScheduleCalendar = lazy(() => import("./pages/oas/ScheduleCalendar"));
+const OasMySchedule = lazy(() => import("./pages/oas/MySchedule"));
+const OasMemos = lazy(() => import("./pages/oas/Memos"));
+const OasTasks = lazy(() => import("./pages/oas/Tasks"));
+const OasDocuments = lazy(() => import("./pages/oas/Documents"));
+const OasOutbox = lazy(() => import("./pages/oas/Outbox"));
 
 // Executive Information System (EIS)
 const ExecutiveOverview = lazy(() => import("./pages/executive/ExecutiveOverview"));
@@ -102,6 +120,7 @@ export default function App() {
     "/internal/notifications",
     "/internal",
     "/executive",
+    "/oas",
   ].some((prefix) => location.pathname.startsWith(prefix));
 
   const isHomeRoute = location.pathname === "/";
@@ -181,6 +200,7 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/cart" element={<Cart />} />
             <Route
               path="/wishlist"
               element={
@@ -281,7 +301,7 @@ export default function App() {
               <Route
                 path="/store/returns"
                 element={
-                  <ProtectedRoute roles={["store_staff", "staff", "promoter", "super_admin", "admin"]}>
+                  <ProtectedRoute roles={["store_staff", "staff", "promoter", "super_admin", "admin", "manager"]}>
                     <StoreReturns />
                   </ProtectedRoute>
                 }
@@ -338,6 +358,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/dss/penilaian-ahp"
+                element={
+                  <ProtectedRoute roles={["manager", "warehouse_staff", "finance", "super_admin"]}>
+                    <MyAhpAssessment />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/manager/dss"
                 element={
                   <ProtectedRoute roles={["manager", "super_admin", "admin"]}>
@@ -353,19 +381,115 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              {/* MIS Lintas Subsistem: /manager/mis/* dan padanannya di /admin/mis/* */}
               <Route
-                path="/admin/mis"
+                path="/manager/mis"
                 element={
-                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management", "finance"]}>
+                    <MisRingkasan />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/manager/mis/tps"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management", "finance"]}>
                     <MISDashboard />
                   </ProtectedRoute>
                 }
               />
-              <Route path="/manager/mis" element={<Navigate to="/admin/mis" replace />} />
+              <Route
+                path="/manager/mis/oas"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                    <MisOas />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/manager/mis/kms"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                    <MisKms />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/manager/mis/dss"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                    <MisDss />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/manager/mis/es"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                    <MisEs />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/manager/mis/products/:id"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management", "finance"]}>
+                    <ProductAnalytics />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/mis"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management", "finance"]}>
+                    <MisRingkasan />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/mis/tps"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management", "finance"]}>
+                    <MISDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/mis/oas"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                    <MisOas />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/mis/kms"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                    <MisKms />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/mis/dss"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                    <MisDss />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/mis/es"
+                element={
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                    <MisEs />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/admin/mis/products/:id"
                 element={
-                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management"]}>
+                  <ProtectedRoute roles={["manager", "super_admin", "owner", "management", "finance"]}>
                     <ProductAnalytics />
                   </ProtectedRoute>
                 }
@@ -480,6 +604,80 @@ export default function App() {
                 element={
                   <ProtectedRoute roles={["super_admin", "admin"]}>
                     <InternalSopPortal />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* OAS - Otomasi Kantor */}
+              <Route
+                path="/oas/persetujuan"
+                element={
+                  <ProtectedRoute roles={["super_admin", "manager", "finance", "warehouse_staff", "warehouse", "store_staff", "promoter", "staff"]}>
+                    <OasApprovalCenter />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/oas/pengajuan"
+                element={
+                  <ProtectedRoute roles={["manager", "finance", "warehouse_staff", "warehouse", "store_staff", "promoter", "staff"]}>
+                    <OasMyLeave />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/oas/persetujuan-izin"
+                element={
+                  <ProtectedRoute roles={["super_admin", "manager"]}>
+                    <OasLeaveApproval />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/oas/jadwal"
+                element={
+                  <ProtectedRoute roles={["super_admin", "manager"]}>
+                    <OasScheduleCalendar />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/oas/jadwal-saya"
+                element={
+                  <ProtectedRoute roles={["store_staff", "promoter", "staff"]}>
+                    <OasMySchedule />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/oas/memo"
+                element={
+                  <ProtectedRoute roles={["super_admin", "manager", "finance", "warehouse_staff", "warehouse", "store_staff", "promoter", "staff", "executive"]}>
+                    <OasMemos />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/oas/tugas"
+                element={
+                  <ProtectedRoute roles={["super_admin", "manager", "finance", "warehouse_staff", "warehouse", "store_staff", "promoter", "staff"]}>
+                    <OasTasks />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/oas/dokumen"
+                element={
+                  <ProtectedRoute roles={["super_admin", "manager", "finance", "warehouse_staff", "warehouse", "store_staff", "promoter", "staff"]}>
+                    <OasDocuments />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/oas/outbox"
+                element={
+                  <ProtectedRoute roles={["super_admin"]}>
+                    <OasOutbox />
                   </ProtectedRoute>
                 }
               />

@@ -10,9 +10,11 @@ import {
   Bell,
   LayoutDashboard,
   Search,
+  ShoppingCart,
   ChevronDown,
 } from "lucide-react";
 import { useAuth, homeForRole } from "../../auth/AuthContext";
+import { useCart } from "../../cart/CartContext";
 import ProfileModal from "../profile/ProfileModal";
 import SearchCombobox from "./SearchCombobox";
 import "./hero.css";
@@ -51,6 +53,7 @@ const INTERNAL_ROLES = [
  */
 export default function HeroNavbar({ solid = false }) {
   const { isAuthenticated, user, role, logout } = useAuth();
+  const { count: cartCount } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -282,6 +285,16 @@ export default function HeroNavbar({ solid = false }) {
 
         {/* Kanan: Masuk / Akun + Mobile Burger */}
         <div className="hero__nav-right shrink-0">
+          <Link
+            to="/cart"
+            className="nav-login"
+            aria-label={cartCount > 0 ? `Keranjang, ${cartCount} item` : "Keranjang"}
+            title="Keranjang"
+          >
+            <ShoppingCart size={15} aria-hidden="true" />
+            {cartCount > 0 && <span className="tabular-nums">{cartCount}</span>}
+          </Link>
+
           {isAuthenticated && isInternalStaff && (
             <Link
               to={homeForRole(role)}

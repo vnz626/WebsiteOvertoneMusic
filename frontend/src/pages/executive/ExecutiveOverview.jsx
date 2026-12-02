@@ -13,7 +13,6 @@ import PeriodSelect from "./components/PeriodSelect";
 import KpiScoreCard from "./components/KpiScoreCard";
 import KpiTrendChart from "./components/KpiTrendChart";
 import AlertItem from "./components/AlertItem";
-import SyntheticNotice from "./components/SyntheticNotice";
 
 const JOB_STATUS = { success: "berhasil", failed: "gagal", running: "sedang berjalan" };
 
@@ -123,7 +122,6 @@ export default function ExecutiveOverview() {
                   ? ` · Periode berjalan: data lengkap s/d hari ke-${overview.days_elapsed} dari ${overview.days_total}. Target akumulatif dibandingkan secara prorata.`
                   : " · Periode berjalan: belum ada satu hari lengkap, jadi KPI akumulatif belum dibandingkan dengan target.")}
             </p>
-            {overview.has_synthetic && <SyntheticNotice />}
           </div>
 
           {overview.reconciliation && (
@@ -132,7 +130,7 @@ export default function ExecutiveOverview() {
                 <strong className="text-ink">Rekonsiliasi ({periodLabel(overview.period)}):</strong>{" "}
                 Omset transaksi riil bulan ini:{" "}
                 <strong className="text-ink">{formatKpiValue(overview.reconciliation.real_revenue, "IDR")}</strong>{" "}
-                (sama dengan Laporan Laba Rugi). Data simulasi:{" "}
+                (sama dengan Laporan Laba Rugi). Data histori:{" "}
                 <strong className="text-ink">{formatKpiValue(overview.reconciliation.synthetic_revenue, "IDR")}</strong>.
               </span>
               <Link to="/finance/dashboard" className="font-bold text-accent hover:underline shrink-0">
@@ -163,7 +161,6 @@ export default function ExecutiveOverview() {
                   Tren 12 bulan: {trend?.kpi.kpi_name || overview.kpis.find((k) => k.kpi_code === selected)?.kpi_name}
                 </h2>
                 <div className="flex items-center gap-2">
-                  {trend?.has_synthetic && <SyntheticNotice />}
                   <button
                     type="button"
                     onClick={() => setSelected(null)}

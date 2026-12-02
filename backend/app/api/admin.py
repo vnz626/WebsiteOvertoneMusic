@@ -8,6 +8,7 @@ Area Super Admin & Manager:
 import io
 import csv
 import json
+import re
 from datetime import datetime
 from flask import Blueprint, jsonify, request, Response
 
@@ -55,6 +56,18 @@ def stats():
 # 2. Manajemen Staf Internal (OAS Staff) - Khusus Super Admin
 # ===========================================================================
 
+EMPLOYEE_CODE_RE = re.compile(r"^F\d{3,6}$")
+
+
+def _generate_employee_code():
+    """Kode karyawan berurutan F001, F002, ... (nomor tertinggi yang ada + 1)."""
+    highest = 0
+    for (code,) in db.session.query(OASStaff.employee_code).filter(OASStaff.employee_code.isnot(None)).all():
+        if EMPLOYEE_CODE_RE.match(code):
+            highest = max(highest, int(code[1:]))
+    return f"F{highest + 1:03d}"
+
+
 @admin_bp.get("/staff")
 @admin_bp.get("/users")
 @roles_required(ROLE_SUPER_ADMIN)
@@ -81,7 +94,9 @@ def list_staff():
         query = query.filter_by(is_active=is_active)
 
     staff_list = query.order_by(OASStaff.id.asc()).all()
-    return jsonify({"data": [s.to_dict() for s in staff_list], "total": len(staff_list)})
+    # Hanya super admin yang dapat memanggil endpoint ini; kode karyawan ditampilkan agar bisa dikelola.
+    rows = [{**s.to_dict(), "employee_code": s.employee_code} for s in staff_list]
+    return jsonify({"data": rows, "total": len(rows)})
 
 
 @admin_bp.post("/staff")
@@ -122,6 +137,9 @@ def create_staff():
         is_active=True,
     )
     staff.set_password(password)
+    # kode karyawan hanya untuk absensi staf toko
+    if role == "store_staff":
+        staff.employee_code = _generate_employee_code()
     db.session.add(staff)
     db.session.commit()
 
@@ -133,7 +151,11 @@ def create_staff():
         after={"name": staff.name, "email": staff.email, "role": staff.role, "username": staff.username},
     )
 
-    return jsonify({"message": f"Pegawai {name} ({role}) berhasil ditambahkan", "data": staff.to_dict()}), 201
+    return jsonify({
+        "message": f"Pegawai {name} ({role}) berhasil ditambahkan."
+        + (f" Kode karyawan: {staff.employee_code}" if staff.employee_code else ""),
+        "data": {**staff.to_dict(), "employee_code": staff.employee_code},
+    }), 201
 
 
 @admin_bp.put("/staff/<int:staff_id>/role")
@@ -167,6 +189,42 @@ def update_staff_role(staff_id):
     )
 
     return jsonify({"message": f"Role berhasil diperbarui menjadi {new_role}", "data": staff.to_dict()})
+
+
+@admin_bp.put("/staff/<int:staff_id>/employee-code")
+@roles_required(ROLE_SUPER_ADMIN)
+def set_employee_code(staff_id):
+    """Super admin menetapkan/mengosongkan kode karyawan (format F001, unik) untuk check-in kasir."""
+    staff = OASStaff.query.get(staff_id)
+    if not staff:
+        return jsonify({"message": "Pegawai tidak ditemukan"}), 404
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("employee_code") or "").strip().upper()
+    if staff.role != "store_staff" and (code or data.get("generate")):
+        return jsonify({"message": "Kode karyawan hanya untuk staf toko."}), 400
+    if data.get("generate"):
+        code = _generate_employee_code()
+    if code and not EMPLOYEE_CODE_RE.match(code):
+        return jsonify({"message": "Format kode karyawan: F diikuti 3-6 angka, mis. F001."}), 400
+    if code:
+        taken = OASStaff.query.filter(OASStaff.employee_code == code, OASStaff.id != staff.id).first()
+        if taken:
+            return jsonify({"message": "Kode karyawan sudah dipakai pegawai lain."}), 409
+    had_code = bool(staff.employee_code)
+    staff.employee_code = code or None
+    db.session.commit()
+    # Kode tidak dicatat di audit log (hanya penanda ada/tidak).
+    log_action(
+        action="SET_EMPLOYEE_CODE",
+        entity_type="staff",
+        entity_id=str(staff.id),
+        before={"has_code": had_code, "name": staff.name},
+        after={"has_code": bool(staff.employee_code), "name": staff.name},
+    )
+    return jsonify({
+        "message": "Kode karyawan disimpan." if code else "Kode karyawan dihapus.",
+        "employee_code": staff.employee_code,
+    })
 
 
 @admin_bp.put("/staff/<int:staff_id>/status")

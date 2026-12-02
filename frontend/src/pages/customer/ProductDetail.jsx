@@ -16,9 +16,11 @@ import {
   BellRing,
   ArrowRight,
   Stethoscope,
+  ShoppingCart,
 } from "lucide-react";
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
+import { useCart } from "../../cart/CartContext";
 import ProductImage from "../../components/ui/ProductImage";
 import ProductCard from "../../components/home/ProductCard";
 import Skeleton from "../../components/ui/Skeleton";
@@ -30,6 +32,7 @@ export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isAuthenticated, role } = useAuth();
+  const cart = useCart();
 
   const [instrument, setInstrument] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -150,6 +153,15 @@ export default function ProductDetail() {
     } catch (err) {
       toast.error(err.response?.data?.message || "Gagal memperbarui wishlist");
     }
+  }
+
+  function addToCart() {
+    if (!selectedVariant) {
+      toast.error("Silakan pilih konfigurasi / varian produk terlebih dahulu");
+      return;
+    }
+    cart.add(instrument.id, selectedVariant.id, quantity, selectedVariant.stock ?? selectedVariant.remaining_quota);
+    toast.success("Ditambahkan ke keranjang");
   }
 
   function goCheckout() {
@@ -914,11 +926,19 @@ export default function ProductDetail() {
                     onClick={goCheckout}
                     className="fp-btn-glass-primary w-full !py-3.5 !text-sm !font-bold"
                   >
-                    <span>Lanjut ke Checkout</span>
+                    <span>Beli Sekarang</span>
                     <ArrowRight size={15} aria-hidden="true" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={addToCart}
+                    className="fp-btn-glass-secondary w-full !py-3 !text-sm !font-bold"
+                  >
+                    <ShoppingCart size={15} aria-hidden="true" />
+                    <span>Tambah ke Keranjang</span>
+                  </button>
                   <p className="text-center text-xs text-ink-secondary">
-                    Pembayaran Simulasi (Demo) · E-Invoice &amp; garansi resmi
+                    Pembayaran langsung lunas · E-Invoice &amp; garansi resmi
                   </p>
                 </div>
               ) : (

@@ -10,6 +10,7 @@ import DataTable from "../../components/ui/DataTable";
 import Drawer from "../../components/ui/Drawer";
 import PageHeader from "../../components/ui/PageHeader";
 import RowActions from "../../components/ui/RowActions";
+import PrintPdfButton from "../oas/PrintPdfButton";
 
 export default function PoApproval() {
   const [pos, setPos] = useState([]);
@@ -217,9 +218,11 @@ export default function PoApproval() {
         title={selectedPo?.po_number || "Detail Purchase Order"}
         subtitle={selectedPo ? `Supplier: ${selectedPo.supplier_name}` : ""}
         footer={
-          selectedPo &&
-          selectedMeta?.isPending && (
-            <div className="flex items-center justify-end gap-2">
+          selectedPo && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <PrintPdfButton type="po" refId={selectedPo.id} label="Cetak PDF PO" className="mr-auto" />
+              {selectedMeta?.isPending && (
+              <>
               <Button
                 variant="danger"
                 disabled={processing}
@@ -237,6 +240,8 @@ export default function PoApproval() {
                 <CheckCircle2 size={14} aria-hidden="true" />
                 <span>Setujui PO</span>
               </Button>
+              </>
+              )}
             </div>
           )
         }

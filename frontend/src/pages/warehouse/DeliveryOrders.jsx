@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Eye, Package, RefreshCw, Truck } from "lucide-react";
+import { CheckCircle2, Eye, FileDown, Package, RefreshCw, Truck } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
 import Badge from "../../components/ui/Badge";
@@ -10,6 +10,8 @@ import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import RowActions from "../../components/ui/RowActions";
 import { useConfirm } from "../../components/ui/ConfirmDialog";
+import PrintPdfButton from "../oas/PrintPdfButton";
+import { downloadPdf } from "../oas/oasUtils";
 import { errorMessage, formatDateTime } from "../../utils/format";
 import { getOrderStatusMeta } from "../../utils/orderStatus";
 
@@ -173,6 +175,12 @@ export default function WarehouseDeliveryOrders() {
               icon: Truck,
               onClick: () => openDrawer(ord),
             },
+            {
+              label: "Cetak Surat Jalan",
+              icon: FileDown,
+              hidden: ord.order_status === "cancelled",
+              onClick: () => downloadPdf("delivery", ord.invoice_code),
+            },
           ]}
         />
       ),
@@ -284,7 +292,8 @@ export default function WarehouseDeliveryOrders() {
               />
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-line pt-3">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+              <PrintPdfButton type="delivery" refId={drawerOrder.invoice_code} label="Cetak Surat Jalan" className="mr-auto" />
               <Button type="button" variant="secondary" size="sm" onClick={() => setDrawerOrder(null)}>
                 Tutup
               </Button>

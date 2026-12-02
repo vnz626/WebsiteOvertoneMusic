@@ -4,7 +4,8 @@ import toast from "react-hot-toast";
 import api from "../../api";
 import { formatDateTime, formatRupiah } from "../../utils/format";
 import { getPoStatusMeta } from "../../utils/poStatus";
-import { printPurchaseOrder } from "../../utils/printPurchaseOrder";
+import PrintPdfButton from "../oas/PrintPdfButton";
+import { downloadPdf } from "../oas/oasUtils";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
@@ -153,7 +154,7 @@ export default function FinancePoPayments() {
             {
               label: "Cetak PDF PO",
               icon: Printer,
-              onClick: () => printPurchaseOrder(po),
+              onClick: () => downloadPdf("po", po.id),
             },
           ]}
         />
@@ -234,10 +235,7 @@ export default function FinancePoPayments() {
         footer={
           drawerPo && (
             <div className="flex items-center justify-between gap-2">
-              <Button variant="secondary" onClick={() => printPurchaseOrder(drawerPo)}>
-                <Printer size={14} aria-hidden="true" />
-                <span>Cetak PDF PO</span>
-              </Button>
+              <PrintPdfButton type="po" refId={drawerPo.id} label="Cetak PDF PO" />
               {drawerPo.status === "approved" && (
                 <Button variant="primary" onClick={() => handleOpenPay(drawerPo)}>
                   <Wallet size={14} aria-hidden="true" />

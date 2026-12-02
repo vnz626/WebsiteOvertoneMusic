@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Eye, PackageCheck, QrCode, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, FileDown, PackageCheck, QrCode, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
 import Badge from "../../components/ui/Badge";
@@ -10,6 +10,8 @@ import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import RowActions from "../../components/ui/RowActions";
 import { useConfirm } from "../../components/ui/ConfirmDialog";
+import PrintPdfButton from "../oas/PrintPdfButton";
+import { downloadPdf } from "../oas/oasUtils";
 import { formatDateTime, formatRupiah } from "../../utils/format";
 
 export default function StoreClickAndCollect() {
@@ -161,6 +163,12 @@ export default function StoreClickAndCollect() {
                 hidden: done,
                 onClick: () => handleHandover(ord),
               },
+              {
+                label: "Cetak Berita Acara",
+                icon: FileDown,
+                hidden: ord.order_status !== "completed",
+                onClick: () => downloadPdf("handover", ord.invoice_code),
+              },
             ]}
           />
         );
@@ -279,8 +287,11 @@ export default function StoreClickAndCollect() {
         title={`Pickup ${drawerOrder?.invoice_code || ""}`}
         subtitle={drawerOrder?.buyer_name}
         footer={
-          drawerOrder &&
-          drawerOrder.order_status !== "completed" &&
+          drawerOrder?.order_status === "completed" ? (
+            <div className="flex justify-end">
+              <PrintPdfButton type="handover" refId={drawerOrder.invoice_code} label="Cetak Berita Acara" />
+            </div>
+          ) : drawerOrder &&
           drawerOrder.pickup_status !== "collected" && (
             <div className="flex justify-end gap-2">
               <Button variant="secondary" size="sm" onClick={() => setDrawerOrder(null)}>

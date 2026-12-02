@@ -1,43 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
   ChevronDown,
   RefreshCw,
   Search,
+  FileUp,
+  Layers,
   ShoppingCart,
-  Sliders,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
 import { useAuth } from "../../auth/AuthContext";
-import { formatRupiah } from "../../utils/format";
+import { formatDateTime, formatRupiah } from "../../utils/format";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
 import Modal from "../../components/ui/Modal";
+import AhpImportModal from "./AhpImportModal";
+import AhpRaterMatrixModal from "./AhpRaterMatrixModal";
+import AhpAggregateModal from "./AhpAggregateModal";
 import PageHeader from "../../components/ui/PageHeader";
-
-const SAATY_OPTIONS = [
-  { value: 1, label: "1 - Sama Penting" },
-  { value: 2, label: "2 - Nilai Antara (1 & 3)" },
-  { value: 3, label: "3 - Sedikit Lebih Penting" },
-  { value: 4, label: "4 - Nilai Antara (3 & 5)" },
-  { value: 5, label: "5 - Lebih Penting (Kuat)" },
-  { value: 6, label: "6 - Nilai Antara (5 & 7)" },
-  { value: 7, label: "7 - Sangat Lebih Penting" },
-  { value: 8, label: "8 - Nilai Antara (7 & 9)" },
-  { value: 9, label: "9 - Mutlak Lebih Penting" },
-  { value: 0.5, label: "1/2 (0.50) - Kebalikan 2" },
-  { value: 0.3333, label: "1/3 (0.33) - Kebalikan 3" },
-  { value: 0.25, label: "1/4 (0.25) - Kebalikan 4" },
-  { value: 0.2, label: "1/5 (0.20) - Kebalikan 5" },
-  { value: 0.1667, label: "1/6 (0.17) - Kebalikan 6" },
-  { value: 0.1429, label: "1/7 (0.14) - Kebalikan 7" },
-  { value: 0.125, label: "1/8 (0.13) - Kebalikan 8" },
-  { value: 0.1111, label: "1/9 (0.11) - Kebalikan 9" },
-];
 
 export default function SmartRestockDSS() {
   const { role } = useAuth();
@@ -51,9 +32,11 @@ export default function SmartRestockDSS() {
     safety_stock_days: 7,
   });
   const [matrixDraft, setMatrixDraft] = useState({});
-  const [ahpModalOpen, setAhpModalOpen] = useState(false);
-  const [ahpSaving, setAhpSaving] = useState(false);
-  const [ahpFeedback, setAhpFeedback] = useState(null);
+  const [aggregateOpen, setAggregateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [raters, setRaters] = useState([]);
+  const [raterMatrix, setRaterMatrix] = useState(null);
+  const [showRaterDetail, setShowRaterDetail] = useState(false);
 
   const [activeSession, setActiveSession] = useState(null);
   const [results, setResults] = useState([]);
@@ -71,10 +54,126 @@ export default function SmartRestockDSS() {
   const [poResultModal, setPoResultModal] = useState(null);
 
   const [loadingInit, setLoadingInit] = useState(true);
+  const [sessionHistory, setSessionHistory] = useState([]);
+  const [openingSessionId, setOpeningSessionId] = useState(null);
 
   useEffect(() => {
     loadInitialDssData();
   }, []);
+
+  async function loadRaters() {
+    if (!isManagerOrAdmin) return;
+    try {
+      const res = await api.get("/dss/ahp/raters");
+      setRaters(res.data?.raters || []);
+    } catch {
+      setRaters([]);
+    }
+  }
+
+  async function openRaterMatrix(rater) {
+    try {
+      const res = await api.get(`/dss/ahp/raters/${rater.id}/matrix`);
+      setRaterMatrix(res.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Gagal memuat matriks penilai");
+    }
+  }
+
+  const raterColumns = [
+    {
+      key: "name",
+      label: "Penilai",
+      render: (r) => (
+        <button
+          type="button"
+          onClick={() => openRaterMatrix(r)}
+          className={`text-left font-semibold hover:text-accent hover:underline ${r.in_active_matrix ? "text-ink" : "text-ink-muted"}`}
+          title="Lihat matriks penilai ini"
+        >
+          {r.name}
+        </button>
+      ),
+    },
+    { key: "role", label: "Peran", render: (r) => r.role_label || "-" },
+    { key: "source", label: "Sumber", render: (r) => (r.source === "form" ? "Form internal" : "CSV") },
+    {
+      key: "cr",
+      label: "CR",
+      render: (r) => <span className="font-mono tabular-nums">{Number(r.cr).toFixed(4)}</span>,
+    },
+    {
+      key: "status",
+      label: "Status",
+      render: (r) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {r.status === "draft" && <Badge tone="warning">Draft</Badge>}
+          <Badge tone={r.is_consistent ? "success" : "danger"}>{r.is_consistent ? "Konsisten" : "Tidak konsisten"}</Badge>
+          {!r.in_active_matrix && <span className="text-ink-muted">Tidak ikut gabungan</span>}
+        </div>
+      ),
+    },
+    {
+      key: "view",
+      label: "Matriks",
+      render: (r) => (
+        <button type="button" onClick={() => openRaterMatrix(r)} className="font-semibold text-accent hover:underline">
+          Lihat matriks
+        </button>
+      ),
+    },
+  ];
+
+  // Perbandingan bobot: baris = kriteria, kolom = penilai + gabungan (bobot aktif di dss__criteria)
+  const comparisonRows = criteria.map((c) => ({ code: c.code, name: c.name, combined: Number(c.weight || 0) }));
+  const activeRaters = raters.filter((r) => r.in_active_matrix);
+  const comparisonColumns = [
+    {
+      key: "criterion",
+      label: "Kriteria",
+      render: (row) => (
+        <span>
+          <span className="font-mono font-bold text-ink">{row.code}</span>{" "}
+          <span className="text-ink-secondary">{row.name}</span>
+        </span>
+      ),
+    },
+    ...activeRaters.map((r) => ({
+      key: `rater-${r.id}`,
+      label: r.name,
+      render: (row) => (
+        <span className={`font-mono tabular-nums ${r.in_active_matrix ? "text-ink" : "text-ink-muted"}`}>
+          {((r.weights?.[row.code] || 0) * 100).toFixed(1)}%
+        </span>
+      ),
+    })),
+    {
+      key: "combined",
+      label: "Gabungan",
+      render: (row) => <span className="font-mono font-bold tabular-nums text-accent">{(row.combined * 100).toFixed(1)}%</span>,
+    },
+  ];
+
+  /** Setelah impor CSV disimpan: hanya memuat ulang daftar penilai (bobot aktif tidak berubah). */
+  async function handleImportSaved() {
+    await loadRaters();
+  }
+
+  /** Setelah bobot gabungan diterapkan: muat ulang bobot, daftar penilai, dan peringkat. */
+  async function handleAggregateApplied() {
+    const critRes = await api.get("/dss/config");
+    setCriteria(critRes.data.criteria || []);
+    setAhpMetrics(critRes.data.ahp_metrics || null);
+    const draft = {};
+    (critRes.data.matrix_grid || []).forEach((row) => {
+      (row || []).forEach((cell) => {
+        if (cell.row_code && cell.col_code) draft[`${cell.row_code}_${cell.col_code}`] = Number(cell.value || 1);
+      });
+    });
+    setMatrixDraft(draft);
+    await loadRaters();
+    await runTopsisSimulation(budgetInput, false);
+  }
 
   async function loadInitialDssData() {
     setLoadingInit(true);
@@ -88,6 +187,7 @@ export default function SmartRestockDSS() {
       setCriteria(critData.criteria || []);
       setAhpMetrics(critData.ahp_metrics || null);
       if (critData.restock_params) setRestockParams(critData.restock_params);
+      loadRaters();
 
       const initialDraft = {};
       (critData.matrix_grid || []).forEach((row) => {
@@ -124,6 +224,38 @@ export default function SmartRestockDSS() {
     }
   }
 
+  // Riwayat simulasi: dimuat ulang setiap kali sesi aktif berganti (simulasi baru / ubah matriks).
+  useEffect(() => {
+    api
+      .get("/dss/sessions")
+      .then((res) => setSessionHistory(res.data?.data || []))
+      .catch(() => setSessionHistory([]));
+  }, [activeSession?.id]);
+
+  const latestSessionId = sessionHistory[0]?.id;
+  const viewingOldSession = Boolean(activeSession && latestSessionId && activeSession.id !== latestSessionId);
+
+  async function openSession(id) {
+    setOpeningSessionId(id);
+    try {
+      const res = await api.get(`/dss/sessions/${id}`);
+      const sess = res.data.session;
+      const resList = sess?.results || [];
+      setActiveSession(sess);
+      setBudgetInput(sess?.budget_limit || 150000000);
+      setResults(resList);
+      setAuditData(res.data.audit || null);
+      setSelectedVariantIds(
+        resList.filter((r) => r.is_within_budget && r.recommended_restock_qty > 0).map((r) => r.variant_id)
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Gagal membuka sesi simulasi");
+    } finally {
+      setOpeningSessionId(null);
+    }
+  }
+
   async function runTopsisSimulation(customBudget = budgetInput, showFeedback = true) {
     setCalculating(true);
     try {
@@ -151,56 +283,6 @@ export default function SmartRestockDSS() {
       toast.error(err.response?.data?.message || "Gagal menjalankan simulasi TOPSIS");
     } finally {
       setCalculating(false);
-    }
-  }
-
-  async function handleSaveAhpMatrix() {
-    setAhpSaving(true);
-    setAhpFeedback(null);
-    try {
-      const comparisons = {};
-      const codes = criteria.map((c) => c.code);
-      for (let i = 0; i < codes.length; i++) {
-        for (let j = i + 1; j < codes.length; j++) {
-          const key = `${codes[i]}_${codes[j]}`;
-          comparisons[key] = Number(matrixDraft[key] || 1);
-        }
-      }
-
-      const res = await api.post("/dss/ahp-matrix", { comparisons });
-      const metrics = res.data.ahp_metrics || {};
-
-      const critRes = await api.get("/dss/config");
-      setCriteria(critRes.data.criteria || []);
-      setAhpMetrics(critRes.data.ahp_metrics || null);
-
-      const newDraft = {};
-      (critRes.data.matrix_grid || []).forEach((row) => {
-        (row || []).forEach((cell) => {
-          if (cell.row_code && cell.col_code) {
-            newDraft[`${cell.row_code}_${cell.col_code}`] = Number(cell.value || 1);
-          }
-        });
-      });
-      setMatrixDraft(newDraft);
-
-      setAhpFeedback({
-        type: metrics.is_consistent ? "success" : "warning",
-        message: res.data.message,
-      });
-
-      await runTopsisSimulation(budgetInput, false);
-      if (metrics.is_consistent) {
-        setAhpModalOpen(false);
-        toast.success("Bobot AHP disimpan & peringkat diperbarui");
-      }
-    } catch (err) {
-      setAhpFeedback({
-        type: "error",
-        message: err.response?.data?.message || "Gagal menyimpan matriks AHP.",
-      });
-    } finally {
-      setAhpSaving(false);
     }
   }
 
@@ -238,9 +320,17 @@ export default function SmartRestockDSS() {
     });
   }, [results, searchQuery]);
 
-  const displayedResults = useMemo(() => {
-    return showAll ? filteredResults : filteredResults.slice(0, 20);
-  }, [filteredResults, showAll]);
+  // Tabel 1: SKU yang disarankan restock (selalu tampil semua). Tabel 2: sisanya, dengan batas 20 baris.
+  const recommendedRows = useMemo(
+    () => filteredResults.filter((r) => r.recommended_restock_qty > 0),
+    [filteredResults]
+  );
+  const otherRowsAll = useMemo(
+    () => filteredResults.filter((r) => !(r.recommended_restock_qty > 0)),
+    [filteredResults]
+  );
+  const otherRows = showAll ? otherRowsAll : otherRowsAll.slice(0, 20);
+  const displayedResults = recommendedRows;
 
   const selectedSummary = useMemo(() => {
     const selectedItems = results.filter((r) => selectedVariantIds.includes(r.variant_id));
@@ -383,6 +473,8 @@ export default function SmartRestockDSS() {
     },
   ];
 
+  const otherColumns = columns.filter((c) => c.key !== "select");
+
   return (
     <div className="space-y-6 pb-6 text-ink">
       <PageHeader
@@ -391,7 +483,7 @@ export default function SmartRestockDSS() {
         action={
           <Button
             variant="primary"
-            disabled={selectedSummary.count === 0 || generatingPo}
+            disabled={selectedSummary.count === 0 || generatingPo || viewingOldSession}
             loading={generatingPo}
             onClick={handleGeneratePO}
           >
@@ -402,6 +494,18 @@ export default function SmartRestockDSS() {
           </Button>
         }
       />
+
+      {viewingOldSession && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface px-4 py-3 text-xs text-ink-secondary">
+          <span>
+            Menampilkan sesi lama <strong className="font-mono text-ink">{activeSession.session_code}</strong>{" "}
+            ({formatDateTime(activeSession.created_at)}). Draft PO hanya dapat dibuat dari simulasi terbaru.
+          </span>
+          <Button variant="secondary" onClick={() => openSession(latestSessionId)}>
+            Kembali ke simulasi terbaru
+          </Button>
+        </div>
+      )}
 
       {/* Bagian 1: Bobot Kriteria AHP */}
       <section className="rounded-md border border-line bg-surface p-4 space-y-3">
@@ -416,16 +520,16 @@ export default function SmartRestockDSS() {
             </Badge>
           </div>
           {isManagerOrAdmin && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setAhpFeedback(null);
-                setAhpModalOpen(true);
-              }}
-            >
-              <Sliders size={14} aria-hidden="true" />
-              <span>Ubah matriks</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" onClick={() => setImportOpen(true)}>
+                <FileUp size={14} aria-hidden="true" />
+                <span>Impor penilaian (CSV)</span>
+              </Button>
+              <Button variant="primary" onClick={() => setAggregateOpen(true)}>
+                <Layers size={14} aria-hidden="true" />
+                <span>Gabungkan penilaian</span>
+              </Button>
+            </div>
           )}
         </div>
 
@@ -445,6 +549,46 @@ export default function SmartRestockDSS() {
             </div>
           ))}
         </div>
+
+        {ahpMetrics?.active_weights ? (
+          <p className="text-xs text-ink-secondary">
+            <span className="font-semibold text-ink">Bobot aktif:</span> dinilai {ahpMetrics.active_weights.rater_count}{" "}
+            penilai ({ahpMetrics.active_weights.source === "form" ? "form internal" : "CSV"}), diterapkan oleh{" "}
+            {ahpMetrics.active_weights.applied_by_name || "-"} pada{" "}
+            {ahpMetrics.active_weights.applied_at ? formatDateTime(ahpMetrics.active_weights.applied_at) : "-"}
+          </p>
+        ) : (
+          <p className="text-xs text-ink-secondary">
+            <span className="font-semibold text-ink">Bobot aktif:</span> nilai awal sistem (belum diterapkan dari
+            penilaian).
+          </p>
+        )}
+        {isManagerOrAdmin && activeRaters.length > 0 && (
+          <div id="ahp-raters" className="space-y-3 text-xs">
+            <button
+              type="button"
+              aria-expanded={showRaterDetail}
+              aria-controls="ahp-raters-detail"
+              onClick={() => setShowRaterDetail((v) => !v)}
+              className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline"
+            >
+              <ChevronDown
+                size={14}
+                className={`transition-transform ${showRaterDetail ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
+              <span>{showRaterDetail ? "Sembunyikan" : "Tampilkan"} detail penilai ({activeRaters.length})</span>
+            </button>
+            {showRaterDetail && (
+              <div id="ahp-raters-detail" className="space-y-3">
+                <h3 className="font-display text-sm font-bold text-ink">Penilai yang dipakai ({activeRaters.length})</h3>
+                <DataTable columns={raterColumns} rows={activeRaters} rowKey={(r) => r.id} stickyFirstCol={false} />
+                <h3 className="font-display text-sm font-bold text-ink">Perbandingan bobot per penilai</h3>
+                <DataTable columns={comparisonColumns} rows={comparisonRows} rowKey={(r) => r.code} stickyFirstCol={false} />
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Bagian 2: Hasil Perangkingan */}
@@ -492,11 +636,6 @@ export default function SmartRestockDSS() {
               />
             </div>
 
-            {filteredResults.length > 20 && (
-              <Button variant="secondary" onClick={() => setShowAll((p) => !p)}>
-                {showAll ? "Tampilkan 20 teratas" : `Tampilkan semua (${filteredResults.length})`}
-              </Button>
-            )}
           </div>
         </div>
 
@@ -508,14 +647,98 @@ export default function SmartRestockDSS() {
           ceil(rata-rata penjualan/hari &times; {restockParams.lead_time_days + restockParams.safety_stock_days}) &minus; stok).
         </p>
 
-        <DataTable
-          columns={columns}
-          rows={displayedResults}
-          rowKey={(r) => r.variant_id || r.id}
-          loading={loadingInit || calculating}
-          pageSize={showAll ? 25 : 20}
-          rowClassName={(r) => (!r.is_within_budget ? "opacity-50" : "")}
-        />
+        <div className="space-y-2">
+          <h3 className="text-xs font-bold text-ink">
+            Direkomendasikan Restock ({recommendedRows.length} SKU)
+          </h3>
+          <DataTable
+            columns={columns}
+            rows={recommendedRows}
+            rowKey={(r) => r.variant_id || r.id}
+            loading={loadingInit || calculating}
+            pageSize={25}
+            emptyState={<p className="rounded-md border border-line bg-surface p-4 text-xs text-ink-muted">Tidak ada SKU yang perlu di-restock pada parameter saat ini.</p>}
+            rowClassName={(r) => (!r.is_within_budget ? "opacity-50" : "")}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-ink">
+              Peringkat Lainnya: tidak perlu restock ({otherRowsAll.length} SKU)
+            </h3>
+            {otherRowsAll.length > 20 && (
+              <Button variant="secondary" onClick={() => setShowAll((p) => !p)}>
+                {showAll ? "Tampilkan 20 teratas" : `Tampilkan semua (${otherRowsAll.length})`}
+              </Button>
+            )}
+          </div>
+          <DataTable
+            columns={otherColumns}
+            rows={otherRows}
+            rowKey={(r) => r.variant_id || r.id}
+            loading={loadingInit || calculating}
+            pageSize={showAll ? 25 : 20}
+          />
+        </div>
+      </section>
+
+      {/* Riwayat Simulasi */}
+      <section className="rounded-md border border-line bg-surface p-4 space-y-3" aria-label="Riwayat simulasi">
+        <div>
+          <h2 className="font-display text-sm font-bold text-ink">Riwayat Simulasi</h2>
+          <p className="text-xs text-ink-muted">Simulasi yang pernah dijalankan, terbaru di atas. Klik Lihat untuk membuka kembali hasilnya.</p>
+        </div>
+        {sessionHistory.length === 0 ? (
+          <p className="text-xs text-ink-muted">Belum ada simulasi tersimpan.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-xs tabular-nums">
+              <thead>
+                <tr className="border-b border-line text-[11px] font-bold text-ink-muted">
+                  <th className="py-2 pr-3">Kode Sesi</th>
+                  <th className="py-2 pr-3">Waktu</th>
+                  <th className="py-2 pr-3 text-right">Plafon</th>
+                  <th className="py-2 pr-3 text-right">SKU masuk anggaran</th>
+                  <th className="py-2 pr-3 text-right">Biaya PO</th>
+                  <th className="py-2 pr-3 text-right">CR</th>
+                  <th className="py-2 pr-3">Dijalankan oleh</th>
+                  <th className="py-2 text-right"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {sessionHistory.slice(0, 10).map((h) => {
+                  const current = activeSession?.id === h.id;
+                  return (
+                    <tr key={h.id} className={current ? "bg-surface-muted/60" : ""}>
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-ink">{h.session_code}</td>
+                      <td className="py-2.5 pr-3 text-ink-secondary">{formatDateTime(h.created_at)}</td>
+                      <td className="py-2.5 pr-3 text-right">{formatRupiah(h.budget_limit)}</td>
+                      <td className="py-2.5 pr-3 text-right">{h.within_budget_skus} dari {h.total_skus}</td>
+                      <td className="py-2.5 pr-3 text-right">{formatRupiah(h.total_allocated_cost)}</td>
+                      <td className="py-2.5 pr-3 text-right font-mono">{Number(h.consistency_ratio || 0).toFixed(4)}</td>
+                      <td className="py-2.5 pr-3 text-ink-secondary">{h.executed_by_name || "-"}</td>
+                      <td className="py-2.5 text-right">
+                        {current ? (
+                          <span className="text-[11px] font-semibold text-ink-muted">Sedang dilihat</span>
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            disabled={openingSessionId === h.id}
+                            loading={openingSessionId === h.id}
+                            onClick={() => openSession(h.id)}
+                          >
+                            Lihat
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Bagian 3: Lihat Perhitungan (tertutup default) */}
@@ -548,6 +771,31 @@ export default function SmartRestockDSS() {
                   {Number(ahpMetrics?.random_index || 1.12).toFixed(2)} · CR ={" "}
                   <strong className="text-ink">{crValue.toFixed(4)}</strong>{" "}
                   ({isConsistent ? "Konsisten <= 0,10" : "Inkonsisten > 0,10"})
+                  {ahpMetrics?.rater_count > 0 && (
+                    <>
+                      {" "}
+                      · Matriks gabungan dari {ahpMetrics.rater_count} penilai (rata-rata geometrik)
+                      {isManagerOrAdmin && (
+                        <>
+                          {" "}
+                          <a
+                            href="#ahp-raters"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setShowRaterDetail(true);
+                              setTimeout(
+                                () => document.getElementById("ahp-raters")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                                50
+                              );
+                            }}
+                            className="font-semibold text-accent hover:underline"
+                          >
+                            Lihat daftar penilai
+                          </a>
+                        </>
+                      )}
+                    </>
+                  )}
                 </p>
                 <div className="overflow-x-auto rounded-sm border border-line">
                   <table className="w-full text-center text-xs tabular-nums">
@@ -694,113 +942,19 @@ export default function SmartRestockDSS() {
         )}
       </section>
 
-      {/* Modal Ubah Matriks Berpasangan AHP */}
-      <Modal
-        open={ahpModalOpen}
-        onClose={() => setAhpModalOpen(false)}
-        title="Matriks Perbandingan Berpasangan AHP"
-        subtitle="Skala Saaty 1–9. Rasio konsistensi wajib CR ≤ 0.10."
-        size="xl"
-      >
-        <div className="space-y-4 text-xs">
-          {ahpFeedback && (
-            <div
-              className={`flex items-center gap-2 rounded-sm border p-3 font-semibold ${
-                ahpFeedback.type === "success"
-                  ? "border-status-success-border bg-status-success-bg text-status-success-text"
-                  : "border-status-warning-border bg-status-warning-bg text-status-warning-text"
-              }`}
-            >
-              {ahpFeedback.type === "success" ? (
-                <CheckCircle2 size={15} aria-hidden="true" />
-              ) : (
-                <AlertCircle size={15} aria-hidden="true" />
-              )}
-              <span>{ahpFeedback.message}</span>
-            </div>
-          )}
-
-          <div className="overflow-x-auto rounded-sm border border-line">
-            <table className="w-full text-center text-xs">
-              <thead className="border-b border-line bg-surface-muted font-semibold text-ink-secondary">
-                <tr>
-                  <th className="p-2.5 text-left">Kriteria</th>
-                  {criteria.map((c) => (
-                    <th key={c.code} className="p-2.5">
-                      {c.code}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {criteria.map((rowC) => (
-                  <tr key={rowC.code}>
-                    <td className="bg-surface-muted/40 p-2.5 text-left font-semibold text-ink whitespace-nowrap">
-                      <span className="font-mono mr-1.5">{rowC.code}</span>
-                      {rowC.name}
-                    </td>
-                    {criteria.map((colC) => {
-                      if (rowC.code === colC.code) {
-                        return (
-                          <td key={colC.code} className="bg-surface-muted p-2.5 font-mono tabular-nums">
-                            1.00
-                          </td>
-                        );
-                      }
-                      const key = `${rowC.code}_${colC.code}`;
-                      const invKey = `${colC.code}_${rowC.code}`;
-                      const currentVal = matrixDraft[key] ?? 1.0;
-
-                      return (
-                        <td key={colC.code} className="p-1.5">
-                          {rowC.code < colC.code ? (
-                            <select
-                              aria-label={`Perbandingan ${rowC.code} terhadap ${colC.code}`}
-                              value={
-                                SAATY_OPTIONS.find((opt) => Math.abs(opt.value - currentVal) < 0.01)
-                                  ?.value || currentVal
-                              }
-                              onChange={(e) => {
-                                const newVal = Number(e.target.value);
-                                setMatrixDraft((prev) => ({
-                                  ...prev,
-                                  [key]: newVal,
-                                  [invKey]: 1.0 / newVal,
-                                }));
-                              }}
-                              className="ot-input text-xs"
-                            >
-                              {SAATY_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <span className="font-mono text-ink-secondary tabular-nums">
-                              {(1.0 / (matrixDraft[invKey] || 1.0)).toFixed(2)}
-                            </span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex justify-end gap-2 border-t border-line pt-3">
-            <Button variant="secondary" onClick={() => setAhpModalOpen(false)}>
-              Batal
-            </Button>
-            <Button variant="primary" loading={ahpSaving} onClick={handleSaveAhpMatrix}>
-              <Check size={14} aria-hidden="true" />
-              <span>Simpan &amp; Hitung Ulang</span>
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      <AhpImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onApplied={handleImportSaved}
+        criteria={criteria}
+      />
+      <AhpAggregateModal
+        open={aggregateOpen}
+        onClose={() => setAggregateOpen(false)}
+        onApplied={handleAggregateApplied}
+        criteria={criteria}
+      />
+      <AhpRaterMatrixModal open={Boolean(raterMatrix)} onClose={() => setRaterMatrix(null)} data={raterMatrix} />
 
       {/* Modal Konfirmasi Draft PO */}
       <Modal

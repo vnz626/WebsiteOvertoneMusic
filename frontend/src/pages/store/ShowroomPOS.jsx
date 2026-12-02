@@ -77,6 +77,17 @@ export default function ShowroomPOS() {
       .finally(() => setLoading(false));
   }
 
+  // Segarkan status shift saat check-in/check-out dilakukan dari banner atau header layout.
+  useEffect(() => {
+    const onShiftChanged = () => {
+      setActiveShift(null);
+      loadData();
+    };
+    window.addEventListener("fp:shift-changed", onShiftChanged);
+    return () => window.removeEventListener("fp:shift-changed", onShiftChanged);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     loadData();
   }, []);
@@ -309,7 +320,7 @@ export default function ShowroomPOS() {
   }
 
   const actionItems = [
-    { label: "Pickup menunggu", count: summary.pending_pickups ?? 0, to: "/store/click-and-collect" },
+    { label: "Pickup menunggu", count: summary.pending_pickups ?? 0, to: "/store/pickups" },
     { label: "Klaim retur baru", count: summary.pending_returns ?? 0, to: "/store/returns" },
     { label: "Tiket bantuan terbuka", count: summary.open_tickets ?? 0, to: "/store/tickets" },
   ];

@@ -47,7 +47,7 @@ export default function MyOrders() {
     setPayingCode(invoiceCode);
     try {
       const res = await api.post(`/orders/${invoiceCode}/pay`);
-      toast.success(res.data?.message || "Pembayaran simulasi berhasil!");
+      toast.success(res.data?.message || "Pembayaran berhasil!");
       fetchOrders();
     } catch (err) {
       toast.error(errorMessage(err, "Gagal memproses pembayaran"));
@@ -352,7 +352,7 @@ export default function MyOrders() {
                           >
                             <CreditCard size={13} aria-hidden="true" />
                             <span>
-                              {payingCode === o.invoice_code ? "Memproses..." : "Bayar (Demo)"}
+                              {payingCode === o.invoice_code ? "Memproses..." : "Bayar Sekarang"}
                             </span>
                           </button>
                         ) : (

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
+import { CartProvider } from "./cart/CartContext";
 import { ToastProvider } from "./components/ui/ToastProvider";
 import { ConfirmProvider } from "./components/ui/ConfirmDialog";
 
@@ -16,7 +17,9 @@ createRoot(document.getElementById("root")).render(
       <AuthProvider>
         <ToastProvider>
           <ConfirmProvider>
-            <App />
+            <CartProvider>
+              <App />
+            </CartProvider>
           </ConfirmProvider>
         </ToastProvider>
       </AuthProvider>

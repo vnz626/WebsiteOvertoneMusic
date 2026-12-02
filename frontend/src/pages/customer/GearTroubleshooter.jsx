@@ -16,6 +16,8 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import api from "../../api";
+import { useAuth } from "../../auth/AuthContext";
+import { formatDateTime } from "../../utils/format";
 import { CfScaleButtons, CfBar, ReasoningTrace, formatCf } from "../../components/es/EsShared";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
@@ -151,6 +153,38 @@ export default function GearTroubleshooter() {
   const [progress, setProgress] = useState({ asked: 0, max: 8 });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const { user, role } = useAuth();
+  const isCustomer = Boolean(user) && role === "user";
+  const [pastSessions, setPastSessions] = useState([]);
+  const [loadingPast, setLoadingPast] = useState(false);
+  const [fromHistory, setFromHistory] = useState(false);
+
+  function loadPast() {
+    if (!isCustomer) return;
+    setLoadingPast(true);
+    api
+      .get("/es/troubleshoot/history")
+      .then((res) => setPastSessions(res.data?.data || []))
+      .catch(() => setPastSessions([]))
+      .finally(() => setLoadingPast(false));
+  }
+
+  useEffect(loadPast, [isCustomer]);
+
+  async function openPast(code) {
+    setBusy(true);
+    try {
+      const res = await api.get(`/es/troubleshoot/history/${code}`);
+      setResult(res.data);
+      setFromHistory(true);
+      setStage("result");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      toast.error("Gagal membuka riwayat diagnosis");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     document.title = "Gear Troubleshooter — Focalpoint Pro";
@@ -183,8 +217,10 @@ export default function GearTroubleshooter() {
   async function finish(finalAnswers) {
     const res = await api.post("/es/troubleshoot/result", { answers: finalAnswers });
     setResult(res.data);
+    setFromHistory(false);
     setStage("result");
     setQuestion(null);
+    loadPast();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -224,6 +260,7 @@ export default function GearTroubleshooter() {
     setHistory([]);
     setQuestion(null);
     setResult(null);
+    setFromHistory(false);
     setProgress({ asked: 0, max: 8 });
   }
 
@@ -265,6 +302,47 @@ export default function GearTroubleshooter() {
                   </button>
                 ))}
               </div>
+            )}
+          </section>
+        )}
+
+        {stage === "entry" && isCustomer && (
+          <section className="fp-glass-card !p-6" aria-label="Riwayat diagnosis">
+            <h2 className="font-display text-base font-bold text-ink mb-1">Riwayat Diagnosis Anda</h2>
+            <p className="text-xs text-ink-secondary mb-4">Hasil pengecekan sebelumnya tersimpan di akun Anda.</p>
+            {loadingPast ? (
+              <p className="py-4 text-xs text-ink-secondary">Memuat riwayat...</p>
+            ) : pastSessions.length === 0 ? (
+              <p className="py-2 text-xs text-ink-secondary">Belum ada riwayat. Hasil diagnosis akan muncul di sini setelah Anda menyelesaikan pengecekan.</p>
+            ) : (
+              <ul className="divide-y divide-ink/10">
+                {pastSessions.map((h) => (
+                  <li key={h.session_code}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => openPast(h.session_code)}
+                      className="flex w-full items-start justify-between gap-4 py-3 text-left hover:bg-white/60 disabled:opacity-60"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-ink">
+                          {h.top_diagnosis || "Penyebab belum bisa disimpulkan"}
+                          {h.top_cf_pct !== null && h.top_cf_pct !== undefined && (
+                            <span className="ml-2 font-mono text-xs font-medium text-ink-secondary">{h.top_cf_pct}%</span>
+                          )}
+                        </span>
+                        <span className="block text-[11px] text-ink-secondary mt-0.5 truncate">
+                          Gejala: {h.symptoms?.length ? h.symptoms.join(", ") : "-"}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right text-[11px] text-ink-secondary">
+                        <span className="block">{formatDateTime(h.created_at)}</span>
+                        <span className="block font-mono">{h.session_code}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         )}
@@ -317,7 +395,8 @@ export default function GearTroubleshooter() {
                 Kode sesi <span className="font-mono font-semibold text-ink">{result.session_code}</span>
               </p>
               <button type="button" onClick={restart} className="fp-btn-glass-secondary !py-2 !text-xs">
-                <RotateCcw size={14} aria-hidden="true" /> Mulai ulang
+                {fromHistory ? <ArrowLeft size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}{" "}
+                {fromHistory ? "Kembali ke riwayat" : "Mulai ulang"}
               </button>
             </div>
 

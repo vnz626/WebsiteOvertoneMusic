@@ -33,6 +33,7 @@ def create_app():
     # Model harus di-import sebelum create_all supaya tabelnya terdaftar.
     from .models import models      # noqa: F401  – tabel utama ticketing
     from .models import mis_models  # noqa: F401  – tabel MIS summary
+    from .models import oas_models  # noqa: F401  - tabel otomasi kantor
 
     from .api.admin import admin_bp
     from .api.auth import auth_bp
@@ -63,6 +64,13 @@ def create_app():
     from .api.es import es_bp
     # EIS (Subsistem ke-7: Executive Information System)
     from .api.eis import eis_bp
+    # OAS - otomasi kantor
+    from .api.oas_approvals import oas_approvals_bp
+    from .api.oas_documents import oas_documents_bp
+    from .api.oas_leave import oas_leave_bp
+    from .api.oas_memos import oas_memos_bp
+    from .api.oas_schedules import oas_schedules_bp
+    from .api.oas_tasks import oas_tasks_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(products_bp, url_prefix="/api/products")
@@ -90,9 +98,17 @@ def create_app():
     app.register_blueprint(es_bp, url_prefix="/api/es")
     # EIS – prefix /api/eis (role executive & super_admin)
     app.register_blueprint(eis_bp, url_prefix="/api/eis")
+    # OAS - prefix /api/oas
+    app.register_blueprint(oas_approvals_bp, url_prefix="/api/oas/approvals")
+    app.register_blueprint(oas_documents_bp, url_prefix="/api/oas/documents")
+    app.register_blueprint(oas_leave_bp, url_prefix="/api/oas/leave")
+    app.register_blueprint(oas_memos_bp, url_prefix="/api/oas/memos")
+    app.register_blueprint(oas_schedules_bp, url_prefix="/api/oas/schedules")
+    app.register_blueprint(oas_tasks_bp, url_prefix="/api/oas/tasks")
 
     _init_mis_scheduler(app)
     _init_eis_scheduler(app)
+    _init_oas_scheduler(app)
 
     # File yang di-upload (bukti bayar, poster) disajikan lewat /uploads/<nama-file>,
     # sengaja tanpa prefix /api supaya bisa langsung dipakai di <img src>.
@@ -225,6 +241,31 @@ def _init_eis_scheduler(app):
     scheduler.start()
     app.extensions["eis_scheduler"] = scheduler
     log.warning("[EIS] Scheduler aktif (pid %s) - job harian 01:00 WIB.", os.getpid())
+
+
+def _init_oas_scheduler(app):
+    """Periksa tugas lewat batas waktu setiap 30 menit (juga diperiksa saat daftar tugas dibuka)."""
+    if _is_reloader_parent(app):
+        return
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from apscheduler.triggers.interval import IntervalTrigger
+    except ImportError:
+        log.warning("APScheduler tidak ditemukan - pemeriksaan tugas terjadwal dinonaktifkan.")
+        return
+
+    def _overdue_job():
+        with app.app_context():
+            try:
+                from .api.oas_tasks import check_overdue_tasks
+                check_overdue_tasks()
+            except Exception:  # pylint: disable=broad-except
+                log.exception("[OAS] Pemeriksaan tugas lewat batas gagal")
+
+    scheduler = BackgroundScheduler(daemon=True)
+    scheduler.add_job(_overdue_job, IntervalTrigger(minutes=30), id="oas_overdue", replace_existing=True)
+    scheduler.start()
+    app.extensions["oas_scheduler"] = scheduler
 
 
 def _init_mis_scheduler(app):

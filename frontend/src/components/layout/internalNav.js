@@ -4,6 +4,7 @@
  * Dasar pemetaan: tabel database yang dilayani tiap halaman.
  */
 import {
+  ClipboardCheck,
   CreditCard,
   Store,
   Search,
@@ -30,11 +31,20 @@ import {
   GitBranch,
   TriangleAlert,
   Target,
+  Inbox,
+  CalendarPlus,
+  CalendarRange,
+  CalendarDays,
+  UserCheck,
+  Megaphone,
+  ListTodo,
+  Files,
+  Send,
 } from "lucide-react";
 
 export const SUBSYSTEMS = [
   { code: "TPS", name: "Transaction Processing System", caption: "Transaksi harian" },
-  { code: "OAS", name: "Office Automation System", caption: "Administrasi & komunikasi" },
+  { code: "OAS", name: "Office Automation System", caption: "Otomasi kantor" },
   { code: "KMS", name: "Knowledge Management System", caption: "Pengetahuan & SOP" },
   { code: "MIS", name: "Management Information System", caption: "Laporan manajerial" },
   { code: "DSS", name: "Decision Support System", caption: "Pendukung keputusan" },
@@ -65,12 +75,23 @@ export const NAV_ITEMS = [
   { to: "/finance/transactions", label: "Buku Besar Transaksi", icon: CreditCard, subsystem: "TPS", roles: ["finance"] },
   { to: "/admin/users?tab=customers", label: "Direktori Pelanggan", icon: User, subsystem: "TPS", roles: ["super_admin"] },
 
-  // OAS
-  { to: "/admin/users", label: "Manajemen Staf & Hak Akses", icon: Users, subsystem: "OAS", roles: ["super_admin"] },
-  { to: "/manager/shifts", label: "Rekap Shift & Absensi Staf", icon: CalendarCheck, subsystem: "OAS", roles: ["super_admin", "manager"] },
-  { to: "/store/tickets", label: "Tiket Bantuan", icon: MessageSquare, subsystem: "OAS", roles: ["store_staff", "manager"] },
-  { to: "/admin/audit-logs", label: "Audit Log & Keamanan", icon: ShieldAlert, subsystem: "OAS", roles: ["super_admin"] },
-  { to: "/internal/notifications", label: "Pusat Notifikasi", icon: Bell, subsystem: "OAS", roles: ALL_INTERNAL },
+  // OAS - Otomasi Kantor
+  { to: "/oas/persetujuan", label: "Pusat Persetujuan", icon: Inbox, subsystem: "OAS", section: "Otomasi Kantor", roles: ["super_admin", "manager", "finance", "warehouse_staff", "store_staff"] },
+  { to: "/oas/pengajuan", label: "Pengajuan Saya", icon: CalendarPlus, subsystem: "OAS", section: "Otomasi Kantor", roles: ["manager", "finance", "warehouse_staff", "store_staff"] },
+  { to: "/oas/persetujuan-izin", label: "Persetujuan Izin", icon: UserCheck, subsystem: "OAS", section: "Otomasi Kantor", roles: ["super_admin", "manager"] },
+  { to: "/oas/jadwal", label: "Jadwal Shift", icon: CalendarRange, subsystem: "OAS", section: "Otomasi Kantor", roles: ["super_admin", "manager"] },
+  { to: "/oas/jadwal-saya", label: "Jadwal Saya", icon: CalendarDays, subsystem: "OAS", section: "Otomasi Kantor", roles: ["store_staff"] },
+  { to: "/manager/shifts", label: "Rekap Shift & Absensi Staf", icon: CalendarCheck, subsystem: "OAS", section: "Otomasi Kantor", roles: ["super_admin", "manager"] },
+  { to: "/oas/memo", label: "Memo", icon: Megaphone, subsystem: "OAS", section: "Otomasi Kantor", roles: ALL_INTERNAL },
+  { to: "/oas/tugas", label: "Tugas", icon: ListTodo, subsystem: "OAS", section: "Otomasi Kantor", roles: ["super_admin", "manager", "finance", "warehouse_staff", "store_staff"] },
+  { to: "/oas/dokumen", label: "Dokumen", icon: Files, subsystem: "OAS", section: "Otomasi Kantor", roles: ["super_admin", "manager", "finance", "warehouse_staff", "store_staff"] },
+  { to: "/store/tickets", label: "Tiket Bantuan", icon: MessageSquare, subsystem: "OAS", section: "Otomasi Kantor", roles: ["store_staff", "manager"] },
+  { to: "/internal/notifications", label: "Pusat Notifikasi", icon: Bell, subsystem: "OAS", section: "Otomasi Kantor", roles: ALL_INTERNAL },
+
+  // OAS - Administrasi
+  { to: "/admin/users", label: "Manajemen Staf & Hak Akses", icon: Users, subsystem: "OAS", section: "Administrasi", roles: ["super_admin"] },
+  { to: "/admin/audit-logs", label: "Audit Log & Keamanan", icon: ShieldAlert, subsystem: "OAS", section: "Administrasi", roles: ["super_admin"] },
+  { to: "/oas/outbox", label: "Outbox Pesan", icon: Send, subsystem: "OAS", section: "Administrasi", roles: ["super_admin"] },
 
   // KMS
   { to: "/admin/kms", label: "KMS & Artikel", icon: BookOpen, subsystem: "KMS", roles: ["super_admin"] },
@@ -82,11 +103,23 @@ export const NAV_ITEMS = [
   { to: "/manager/suppliers", label: "Merek & Supplier Resmi", icon: Building2, subsystem: "KMS", roles: ["manager"] },
 
   // MIS
-  { to: "/admin/mis", label: "Dashboard MIS", icon: TrendingUp, subsystem: "MIS", roles: ["manager"] },
+  { to: "/manager/mis", label: "Ringkasan", icon: Layers, subsystem: "MIS", roles: ["manager", "finance"], exact: true },
+  { to: "/manager/mis/tps", label: "Penjualan (TPS)", icon: TrendingUp, subsystem: "MIS", roles: ["manager", "finance"] },
+  { to: "/manager/mis/oas", label: "Operasional (OAS)", icon: CalendarCheck, subsystem: "MIS", roles: ["manager"] },
+  { to: "/manager/mis/kms", label: "Pengetahuan (KMS)", icon: BookOpen, subsystem: "MIS", roles: ["manager"] },
+  { to: "/manager/mis/dss", label: "Keputusan (DSS)", icon: Cpu, subsystem: "MIS", roles: ["manager"] },
+  { to: "/manager/mis/es", label: "Pakar (ES)", icon: ShieldAlert, subsystem: "MIS", roles: ["manager"] },
+  { to: "/admin/mis", label: "Ringkasan", icon: Layers, subsystem: "MIS", roles: ["super_admin"], exact: true },
+  { to: "/admin/mis/tps", label: "Penjualan (TPS)", icon: TrendingUp, subsystem: "MIS", roles: ["super_admin"] },
+  { to: "/admin/mis/oas", label: "Operasional (OAS)", icon: CalendarCheck, subsystem: "MIS", roles: ["super_admin"] },
+  { to: "/admin/mis/kms", label: "Pengetahuan (KMS)", icon: BookOpen, subsystem: "MIS", roles: ["super_admin"] },
+  { to: "/admin/mis/dss", label: "Keputusan (DSS)", icon: Cpu, subsystem: "MIS", roles: ["super_admin"] },
+  { to: "/admin/mis/es", label: "Pakar (ES)", icon: ShieldAlert, subsystem: "MIS", roles: ["super_admin"] },
   { to: "/finance/dashboard", label: "Laporan Laba Rugi", icon: BarChart3, subsystem: "MIS", roles: ["finance"] },
 
   // DSS
   { to: "/manager/dss", label: "Smart Restock DSS (AHP-TOPSIS)", icon: Cpu, subsystem: "DSS", roles: ["manager"] },
+  { to: "/dss/penilaian-ahp", label: "Penilaian AHP", icon: ClipboardCheck, subsystem: "DSS", roles: ["manager", "warehouse_staff", "finance", "super_admin"] },
 
   // ES
   { to: "/admin/es-rules", label: "Basis Aturan Pakar", icon: Cpu, subsystem: "ES", roles: ["super_admin"] },
@@ -141,6 +174,7 @@ export function getNavItemForPath(pathname, search = "") {
 // Halaman internal yang tidak punya entri menu -> subsistemnya.
 const EXTRA_PATHS = [
   { prefix: "/manager/mis", code: "MIS" },
+  { prefix: "/admin/mis/products", code: "MIS" },
   { prefix: "/finance/laporan", code: "MIS" },
   { prefix: "/finance/pnl", code: "MIS" },
 ];

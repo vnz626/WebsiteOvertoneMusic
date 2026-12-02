@@ -76,3 +76,14 @@ def is_valid_transition(fulfillment_method: str, current_status: str, next_statu
         return True
     allowed = VALID_TRANSITIONS.get(norm, {}).get(current_status, ())
     return next_status in allowed
+
+
+# --- OAS: pengajuan izin, sakit, cuti ---
+LEAVE_TYPES = ("sakit", "izin", "cuti")
+LEAVE_TYPE_LABELS = {"sakit": "Sakit", "izin": "Izin", "cuti": "Cuti"}
+ANNUAL_LEAVE_QUOTA = 12                 # hari kalender per tahun, hanya dipotong jenis cuti yang disetujui
+LEAVE_BACKDATE_MAX_DAYS = 3             # tanggal lampau hanya untuk sakit/izin
+SICK_ATTACHMENT_REQUIRED_OVER_DAYS = 2  # sakit lebih dari N hari wajib lampiran
+LEAVE_MAX_RANGE_DAYS = 30
+MIN_BRANCH_STAFF = 2                    # di bawah ini manager diberi peringatan
+LEAVE_REQUESTER_ROLES = ("store_staff", "warehouse_staff", "finance", "manager")

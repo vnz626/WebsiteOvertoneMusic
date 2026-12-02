@@ -27,11 +27,15 @@ from ..models.models import (
     TPSWishlist,
     DSSCriterion,
     DSSSubcriterionRange,
+    DSSAHPActiveMeta,
     DSSAHPMatrix,
+    DSSAHPRater,
+    DSSAHPRaterValue,
     DSSSession,
     DSSTopsisResult,
 )
 from ..security import (
+    ROLE_FINANCE,
     ROLE_MANAGER,
     ROLE_SUPER_ADMIN,
     ROLE_WAREHOUSE_STAFF,
@@ -352,6 +356,7 @@ def execute_topsis_calculation(budget_limit, title="Simulasi Pengadaan Cinema Ge
         lambda_max=ahp_calc["lambda_max"] if ahp_calc else None,
         consistency_index=ahp_calc["ci"] if ahp_calc else None,
         consistency_ratio=ahp_calc["cr"] if ahp_calc else None,
+        rater_count=_active_rater_count(),
         status="simulated",
     )
     db.session.add(session)
@@ -437,114 +442,9 @@ def get_dss_config():
             "random_index": ahp_calc["ri"] if ahp_calc else 1.12,
             "consistency_ratio": round(ahp_calc["cr"], 5) if ahp_calc else 0.0,
             "is_consistent": ahp_calc["is_consistent"] if ahp_calc else True,
+            "rater_count": _active_rater_count(),
+            "active_weights": _active_meta_dict(),
             "weights": {crit_codes[i]: round(ahp_calc["weights"][i], 4) for i in range(len(crit_codes))} if ahp_calc else {},
-        },
-    })
-
-
-@dss_bp.post("/ahp-matrix")
-@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER)
-def update_ahp_matrix():
-    """
-    Manager & Super Admin memperbarui perbandingan berpasangan AHP 5x5.
-    Otomatis menghitung nilai resiprokal, bobot prioritas eigenvector, lambda_max, CI, dan CR.
-    Jika CR <= 0.10, disimpan dan bobot kriteria dss_criteria diperbarui.
-    Jika CR > 0.10, dikembalikan peringatan inkonsistensi beserta rinciannya.
-    """
-    user = current_user()
-    data = request.get_json(silent=True) or {}
-    comparisons = data.get("comparisons", {})  # dict e.g. {"C1_C2": 1.2, "C1_C3": 2.0}
-
-    criteria = DSSCriterion.query.order_by(DSSCriterion.code.asc()).all()
-    crit_codes = [c.code for c in criteria]
-    crit_map = {c.code: c for c in criteria}
-
-    # Bangun dictionary matriks lengkap
-    matrix_values = {}
-    for r_code in crit_codes:
-        for c_code in crit_codes:
-            if r_code == c_code:
-                matrix_values[(r_code, c_code)] = 1.0
-            else:
-                key = f"{r_code}_{c_code}"
-                inv_key = f"{c_code}_{r_code}"
-                if key in comparisons:
-                    val = float(comparisons[key])
-                    matrix_values[(r_code, c_code)] = val
-                    matrix_values[(c_code, r_code)] = 1.0 / val if val > 0 else 1.0
-                elif inv_key in comparisons:
-                    inv_val = float(comparisons[inv_key])
-                    matrix_values[(c_code, r_code)] = inv_val
-                    matrix_values[(r_code, c_code)] = 1.0 / inv_val if inv_val > 0 else 1.0
-                else:
-                    # Ambil dari database existing jika tidak dikirim
-                    existing = DSSAHPMatrix.query.filter_by(
-                        row_criterion_id=crit_map[r_code].id,
-                        col_criterion_id=crit_map[c_code].id,
-                    ).first()
-                    matrix_values[(r_code, c_code)] = float(existing.comparison_value) if existing else 1.0
-
-    ahp_calc = compute_ahp_weights(matrix_values, crit_codes)
-    if not ahp_calc:
-        return jsonify({"message": "Gagal menghitung matriks AHP"}), 400
-
-    cr = ahp_calc["cr"]
-    is_consistent = ahp_calc["is_consistent"]
-
-    # Simpan atau kembalikan peringatan
-    if not is_consistent and not data.get("force_save", False):
-        return jsonify({
-            "status": "warning",
-            "message": f"Matriks AHP tidak konsisten! Nilai CR = {cr:.4f} (> 0.10). Harap sesuaikan kembali perbandingan skala Saaty.",
-            "ahp_metrics": {
-                "lambda_max": round(ahp_calc["lambda_max"], 4),
-                "consistency_index": round(ahp_calc["ci"], 5),
-                "random_index": ahp_calc["ri"],
-                "consistency_ratio": round(cr, 5),
-                "is_consistent": False,
-                "weights": {crit_codes[i]: round(ahp_calc["weights"][i], 4) for i in range(len(crit_codes))},
-            },
-        }), 422
-
-    # Jika konsisten, simpan ke database
-    for (r_code, c_code), val in matrix_values.items():
-        row_c = crit_map[r_code]
-        col_c = crit_map[c_code]
-
-        cell = DSSAHPMatrix.query.filter_by(
-            row_criterion_id=row_c.id,
-            col_criterion_id=col_c.id,
-        ).first()
-
-        if not cell:
-            cell = DSSAHPMatrix(
-                row_criterion_id=row_c.id,
-                col_criterion_id=col_c.id,
-                comparison_value=val,
-                updated_by=user.id if user else None,
-            )
-            db.session.add(cell)
-        else:
-            cell.comparison_value = val
-            cell.updated_by = user.id if user else None
-
-    # Update kolom weight pada tabel dss_criteria
-    for idx, c_code in enumerate(crit_codes):
-        new_weight = ahp_calc["weights"][idx]
-        crit_map[c_code].weight = new_weight
-
-    db.session.commit()
-
-    return jsonify({
-        "status": "success",
-        "message": f"Matriks AHP berhasil diperbarui dan konsisten (CR = {cr:.4f} <= 0.10). Bobot kriteria telah disinkronkan.",
-        "ahp_metrics": {
-            "lambda_max": round(ahp_calc["lambda_max"], 4),
-            "consistency_index": round(ahp_calc["ci"], 5),
-            "random_index": ahp_calc["ri"],
-            "consistency_ratio": round(cr, 5),
-            "is_consistent": True,
-            "weights": {crit_codes[i]: round(ahp_calc["weights"][i], 4) for i in range(len(crit_codes))},
         },
     })
 
@@ -757,4 +657,682 @@ def generate_po_from_session(session_id):
         "total_po_created": len(created_pos),
         "po_numbers": [p.po_number for p in created_pos],
         "session_status": session.status,
+    })
+
+
+# ============================================================================
+# Impor penilaian AHP multi-penilai (CSV)
+# ============================================================================
+import csv
+import io
+import json
+
+AHP_CSV_HEADER = ["penilai", "peran", "kriteria_a", "kriteria_b", "nilai"]
+AHP_MIN_VALUE = 1.0 / 9.0
+AHP_MAX_VALUE = 9.0
+AHP_CSV_MAX_BYTES = 1024 * 1024
+AHP_CSV_MAX_ROWS = 5000
+
+
+def _parse_ahp_value(raw):
+    """'3', '0.333', '0,333', atau '1/3' -> float. Melempar ValueError dengan pesan Indonesia."""
+    text = str(raw or "").strip().replace(",", ".")
+    if not text:
+        raise ValueError("nilai kosong")
+    try:
+        if "/" in text:
+            num, den = text.split("/", 1)
+            num, den = float(num), float(den)
+            if den == 0:
+                raise ZeroDivisionError
+            val = num / den
+        else:
+            val = float(text)
+    except ZeroDivisionError:
+        raise ValueError("penyebut pecahan tidak boleh 0")
+    except ValueError:
+        raise ValueError(f'nilai "{raw}" bukan angka atau pecahan yang valid')
+    if not math.isfinite(val):
+        raise ValueError(f'nilai "{raw}" tidak valid')
+    if val < AHP_MIN_VALUE - 0.001 or val > AHP_MAX_VALUE + 1e-9:
+        raise ValueError(f'nilai "{raw}" di luar rentang 1/9 sampai 9')
+    return val
+
+
+def _read_ahp_csv_upload():
+    """Ambil teks CSV dari multipart (field 'file'). Mengembalikan (text, error_response)."""
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return None, (jsonify({"message": "Berkas CSV belum dipilih."}), 400)
+    raw = upload.read(AHP_CSV_MAX_BYTES + 1)
+    if len(raw) > AHP_CSV_MAX_BYTES:
+        return None, (jsonify({"message": "Ukuran berkas melebihi 1 MB."}), 400)
+    try:
+        return raw.decode("utf-8-sig"), None
+    except UnicodeDecodeError:
+        return raw.decode("latin-1"), None
+
+
+def _combine_geometric(rater_matrices, codes):
+    """Rata-rata geometrik per sel atas; sel bawah = kebalikan; diagonal 1."""
+    values = {}
+    for i, a in enumerate(codes):
+        values[(a, a)] = 1.0
+        for j in range(i + 1, len(codes)):
+            b = codes[j]
+            logs = [math.log(m[(a, b)]) for m in rater_matrices]
+            g = math.exp(sum(logs) / len(logs))
+            values[(a, b)] = g
+            values[(b, a)] = 1.0 / g
+    return values
+
+
+def _ahp_metrics(calc, codes):
+    return {
+        "weights": {codes[i]: round(calc["weights"][i], 6) for i in range(len(codes))},
+        "lambda_max": round(calc["lambda_max"], 4),
+        "ci": round(calc["ci"], 5),
+        "ri": calc["ri"],
+        "cr": round(calc["cr"], 5),
+        "is_consistent": calc["cr"] <= 0.10,
+    }
+
+
+def _matrix_grid(values, codes):
+    return [[round(values[(a, b)], 4) for b in codes] for a in codes]
+
+
+def _invalid(errors):
+    return {"errors": errors, "raters": [], "combined": None, "included": []}
+
+
+def _analyze_ahp_csv(text, codes, include_names=None):
+    """
+    Parse + validasi + hitung. Tidak menulis ke database.
+    Mengembalikan dict: errors, raters, combined, included.
+    """
+    errors = []
+    code_index = {c: i for i, c in enumerate(codes)}
+    expected_pairs = [(codes[i], codes[j]) for i in range(len(codes)) for j in range(i + 1, len(codes))]
+
+    sample = text[:2048]
+    delimiter = ";" if sample.count(";") > sample.count(",") else ","
+    rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
+    if not rows:
+        return _invalid([{"row": 1, "message": "Berkas kosong."}])
+
+    header = [h.strip().lower() for h in rows[0]]
+    if header != AHP_CSV_HEADER:
+        return _invalid([{"row": 1, "message": f"Header harus tepat: {','.join(AHP_CSV_HEADER)}."}])
+    if len(rows) - 1 > AHP_CSV_MAX_ROWS:
+        return _invalid([{"row": None, "message": f"Jumlah baris melebihi batas {AHP_CSV_MAX_ROWS}."}])
+
+    groups = {}  # casefold(nama) -> {name, role, first_row, pairs{(a,b): (value,row)}}
+    for line_no, row in enumerate(rows[1:], start=2):
+        if not any(cell.strip() for cell in row):
+            continue
+        if len(row) != 5:
+            errors.append({"row": line_no, "message": f"Jumlah kolom {len(row)}, seharusnya 5."})
+            continue
+        name, role, a, b, raw_val = [c.strip() for c in row]
+        a, b = a.upper(), b.upper()
+        if not name:
+            errors.append({"row": line_no, "message": "Nama penilai kosong."})
+            continue
+        if len(name) > 150 or len(role) > 100:
+            errors.append({"row": line_no, "message": "Nama (maks 150) atau peran (maks 100) terlalu panjang."})
+            continue
+        row_ok = True
+        for code in (a, b):
+            if code not in code_index:
+                errors.append({"row": line_no, "message": f'Kode kriteria "{code}" tidak dikenal (gunakan {codes[0]}..{codes[-1]}).'})
+                row_ok = False
+        g = groups.setdefault(name.casefold(), {"name": name, "role": role, "first_row": line_no, "pairs": {}})
+        if role and g["role"] and role != g["role"]:
+            errors.append({"row": line_no, "message": f'Peran penilai "{name}" berbeda dari baris sebelumnya ("{g["role"]}" vs "{role}").'})
+            row_ok = False
+        elif role and not g["role"]:
+            g["role"] = role
+        if not row_ok:
+            continue
+        if a == b:
+            errors.append({"row": line_no, "message": f"Pasangan {a}-{b} tidak valid (kriteria sama)."})
+            continue
+        if code_index[a] > code_index[b]:
+            errors.append({"row": line_no, "message": f"Pasangan terbalik {a}-{b}: tulis {b},{a} dengan nilai kebalikannya (hanya pasangan i<j)."})
+            continue
+        try:
+            val = _parse_ahp_value(raw_val)
+        except ValueError as exc:
+            errors.append({"row": line_no, "message": f"{a}-{b}: {exc}."})
+            continue
+        if (a, b) in g["pairs"]:
+            errors.append({"row": line_no, "message": f"Pasangan {a}-{b} duplikat untuk penilai {name} (sudah ada di baris {g['pairs'][(a, b)][1]})."})
+            continue
+        g["pairs"][(a, b)] = (val, line_no)
+
+    if not groups and not errors:
+        errors.append({"row": None, "message": "Tidak ada baris data."})
+
+    raters = []
+    for g in groups.values():
+        missing = [f"{a}-{b}" for (a, b) in expected_pairs if (a, b) not in g["pairs"]]
+        if missing:
+            errors.append({
+                "row": g["first_row"],
+                "message": f'Penilai "{g["name"]}" kurang {len(missing)} dari {len(expected_pairs)} pasangan: {", ".join(missing)}.',
+            })
+            continue
+        values = {(c, c): 1.0 for c in codes}
+        for (a, b), (val, _) in g["pairs"].items():
+            values[(a, b)] = val
+            values[(b, a)] = 1.0 / val
+        raters.append({
+            "name": g["name"],
+            "role": g["role"],
+            "values": values,
+            "pairs": {k: v[0] for k, v in g["pairs"].items()},
+            "calc": compute_ahp_weights(values, codes),
+        })
+
+    result = {"errors": errors, "raters": raters, "combined": None, "included": []}
+    if errors:
+        return result
+
+    if include_names is None:
+        included = [r for r in raters if r["calc"]["cr"] <= 0.10]
+    else:
+        wanted = {n.casefold() for n in include_names}
+        included = [r for r in raters if r["name"].casefold() in wanted]
+    result["included"] = included
+    if included:
+        cvals = _combine_geometric([r["values"] for r in included], codes)
+        result["combined"] = {"values": cvals, "calc": compute_ahp_weights(cvals, codes)}
+    return result
+
+
+def _rater_payload(r, codes, existing_names):
+    calc = r["calc"]
+    return {
+        "name": r["name"],
+        "role": r["role"],
+        "matrix": _matrix_grid(r["values"], codes),
+        "weights": {codes[i]: round(calc["weights"][i], 6) for i in range(len(codes))},
+        "lambda_max": round(calc["lambda_max"], 4),
+        "ci": round(calc["ci"], 5),
+        "cr": round(calc["cr"], 5),
+        "is_consistent": calc["cr"] <= 0.10,
+        "label": "Konsisten" if calc["cr"] <= 0.10 else "Tidak konsisten",
+        "will_replace": r["name"].casefold() in existing_names,
+    }
+
+
+def _criteria_codes():
+    criteria = DSSCriterion.query.order_by(DSSCriterion.code.asc()).all()
+    return criteria, [c.code for c in criteria]
+
+
+def _parse_include_field():
+    """None = tidak dikirim (default); False = format salah; list = daftar nama."""
+    raw = request.form.get("include")
+    if raw is None or raw == "":
+        return None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return False
+    if not isinstance(data, list) or not all(isinstance(x, str) for x in data):
+        return False
+    return data
+
+
+def _active_rater_count():
+    return DSSAHPRater.query.filter_by(in_active_matrix=True).count() or None
+
+
+@dss_bp.post("/ahp/import/preview")
+@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER)
+def preview_ahp_import():
+    """Validasi & hitung CSV penilaian AHP tanpa menyimpan apa pun."""
+    text, err = _read_ahp_csv_upload()
+    if err:
+        return err
+    include = _parse_include_field()
+    if include is False:
+        return jsonify({"message": "Parameter include harus berupa daftar nama (JSON)."}), 400
+    _, codes = _criteria_codes()
+    analysis = _analyze_ahp_csv(text, codes, include)
+    if analysis["errors"]:
+        return jsonify({"status": "invalid", "valid": False, "errors": analysis["errors"]})
+
+    existing = {n.casefold() for (n,) in db.session.query(DSSAHPRater.name).filter(DSSAHPRater.source == "csv").all()}
+    combined = analysis["combined"]
+    return jsonify({
+        "status": "success",
+        "valid": True,
+        "criteria_codes": codes,
+        "raters": [_rater_payload(r, codes, existing) for r in analysis["raters"]],
+        "included": [r["name"] for r in analysis["included"]],
+        "combined": {
+            "matrix": _matrix_grid(combined["values"], codes),
+            "metrics": _ahp_metrics(combined["calc"], codes),
+            "rater_count": len(analysis["included"]),
+        } if combined else None,
+    })
+
+
+@dss_bp.post("/ahp/import/commit")
+@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER)
+def commit_ahp_import():
+    """
+    Simpan penilai dari CSV (source 'csv', status 'submitted').
+    TIDAK mengubah bobot aktif; penerapan hanya lewat POST /ahp/aggregate.
+    """
+    user = current_user()
+    text, err = _read_ahp_csv_upload()
+    if err:
+        return err
+    include = _parse_include_field()
+    if include is False:
+        return jsonify({"message": "Parameter include harus berupa daftar nama (JSON)."}), 400
+    criteria, codes = _criteria_codes()
+    crit_map = {c.code: c for c in criteria}
+
+    analysis = _analyze_ahp_csv(text, codes, include)
+    if analysis["errors"]:
+        return jsonify({"message": "CSV tidak valid; periksa pratinjau.", "errors": analysis["errors"]}), 422
+    if include is not None:
+        known = {r["name"].casefold() for r in analysis["raters"]}
+        unknown = [n for n in include if n.casefold() not in known]
+        if unknown:
+            return jsonify({"message": f"Penilai tidak ada di berkas: {', '.join(unknown)}."}), 400
+    included = analysis["included"]
+    if not included:
+        return jsonify({"message": "Tidak ada penilai yang disertakan (default hanya penilai konsisten, CR ≤ 0.10)."}), 422
+
+    replaced = []
+    try:
+        for r in included:
+            rater = DSSAHPRater.query.filter(
+                func.lower(DSSAHPRater.name) == r["name"].lower(), DSSAHPRater.source == "csv"
+            ).first()
+            if rater:
+                replaced.append(rater.name)
+                DSSAHPRaterValue.query.filter_by(rater_id=rater.id).delete()
+                rater.created_at = datetime.utcnow()
+            else:
+                rater = DSSAHPRater(name=r["name"], source="csv")
+                db.session.add(rater)
+            rater.role_label = r["role"] or None
+            rater.created_by = user.id if user else None
+            rater.status = "submitted"
+            rater.updated_at = datetime.utcnow()
+            db.session.flush()
+            for (a, b), val in r["pairs"].items():
+                db.session.add(DSSAHPRaterValue(
+                    rater_id=rater.id,
+                    row_criterion_id=crit_map[a].id,
+                    col_criterion_id=crit_map[b].id,
+                    comparison_value=val,
+                ))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    try:
+        from ..audit import log_action
+        log_action(
+            "IMPORT_AHP_RATINGS", "dss_ahp",
+            after={"source": "csv", "raters": [r["name"] for r in included], "replaced": replaced},
+        )
+    except Exception:
+        pass
+
+    return jsonify({
+        "status": "success",
+        "message": f"{len(included)} penilai dari CSV disimpan. Bobot aktif belum berubah; gunakan Gabungkan penilaian untuk menerapkan.",
+        "saved": len(included),
+        "replaced": replaced,
+    })
+
+
+ROLE_LABELS = {
+    ROLE_SUPER_ADMIN: "Super Admin",
+    ROLE_MANAGER: "Manager",
+    ROLE_FINANCE: "Finance",
+    ROLE_WAREHOUSE_STAFF: "Staf Gudang",
+}
+AHP_FORM_ROLES = (ROLE_MANAGER, ROLE_WAREHOUSE_STAFF, ROLE_FINANCE, ROLE_SUPER_ADMIN)
+
+
+def _stored_rater_calc(rater, criteria, codes):
+    """Matriks penuh milik satu penilai tersimpan (diagonal 1, bawah = kebalikan) + hasil compute_ahp_weights."""
+    id_to_code = {c.id: c.code for c in criteria}
+    values = {(c, c): 1.0 for c in codes}
+    for v in rater.values:
+        a, b = id_to_code.get(v.row_criterion_id), id_to_code.get(v.col_criterion_id)
+        if a and b and float(v.comparison_value) > 0:
+            values[(a, b)] = float(v.comparison_value)
+            values[(b, a)] = 1.0 / float(v.comparison_value)
+    return values, compute_ahp_weights(values, codes)
+
+
+def _rater_result(rater, criteria, codes):
+    """Ringkasan satu penilai tersimpan untuk respons API."""
+    values, calc = _stored_rater_calc(rater, criteria, codes)
+    consistent = bool(calc and calc["cr"] <= 0.10)
+    return {
+        "id": rater.id,
+        "name": rater.name,
+        "role_label": rater.role_label,
+        "source": rater.source,
+        "status": rater.status,
+        "staff_id": rater.staff_id,
+        "cr": round(calc["cr"], 5) if calc else None,
+        "is_consistent": consistent,
+        "eligible": consistent and rater.status == "submitted",
+        "weights": {codes[i]: round(calc["weights"][i], 6) for i in range(len(codes))} if calc else {},
+        "in_active_matrix": bool(rater.in_active_matrix),
+        "created_by_name": rater.creator.name if rater.creator else None,
+        "created_at": rater.created_at.isoformat() + "Z" if rater.created_at else None,
+        "updated_at": rater.updated_at.isoformat() + "Z" if rater.updated_at else None,
+    }, values, calc
+
+
+def _active_meta_dict():
+    meta = DSSAHPActiveMeta.query.order_by(DSSAHPActiveMeta.id.desc()).first()
+    if not meta:
+        return None
+    return {
+        "source": meta.source,
+        "rater_count": meta.rater_count,
+        "consistency_ratio": round(meta.consistency_ratio, 5) if meta.consistency_ratio is not None else None,
+        "applied_by_name": meta.applier.name if meta.applier else None,
+        "applied_at": meta.applied_at.isoformat() + "Z" if meta.applied_at else None,
+    }
+
+
+@dss_bp.get("/ahp/raters")
+@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER)
+def list_ahp_raters():
+    """Daftar penilai (sumber form/csv, status, CR, bobot per kriteria)."""
+    criteria, codes = _criteria_codes()
+    items = [
+        _rater_result(rater, criteria, codes)[0]
+        for rater in DSSAHPRater.query.order_by(DSSAHPRater.name.asc()).all()
+    ]
+    return jsonify({
+        "status": "success",
+        "raters": items,
+        "active_rater_count": sum(1 for i in items if i["in_active_matrix"]),
+        "active_weights": _active_meta_dict(),
+    })
+
+
+@dss_bp.get("/ahp/raters/<int:rater_id>/matrix")
+@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER)
+def get_ahp_rater_matrix(rater_id):
+    """Matriks 5x5 penuh milik satu penilai (hanya baca)."""
+    rater = db.session.get(DSSAHPRater, rater_id)
+    if not rater:
+        return jsonify({"message": "Penilai tidak ditemukan."}), 404
+    criteria, codes = _criteria_codes()
+    info, values, calc = _rater_result(rater, criteria, codes)
+    if not calc:
+        return jsonify({"message": "Gagal menghitung matriks penilai."}), 400
+    return jsonify({
+        "status": "success",
+        "id": rater.id,
+        "name": rater.name,
+        "role_label": rater.role_label,
+        "source": rater.source,
+        "rater_status": rater.status,
+        "in_active_matrix": bool(rater.in_active_matrix),
+        "criteria": [{"code": c.code, "name": c.name} for c in criteria],
+        "matrix": _matrix_grid(values, codes),
+        "weights": info["weights"],
+        "lambda_max": round(calc["lambda_max"], 4),
+        "ci": round(calc["ci"], 5),
+        "cr": round(calc["cr"], 5),
+        "is_consistent": info["is_consistent"],
+    })
+
+
+# ---------------------------------------------------------------------------
+# Penilaian AHP milik akun sendiri (form internal)
+# ---------------------------------------------------------------------------
+def _my_payload(rater, user, criteria, codes):
+    base = {
+        "status": "success",
+        "name": user.name,
+        "role_label": ROLE_LABELS.get(user.role, user.role),
+        "criteria": [{"code": c.code, "name": c.name} for c in criteria],
+    }
+    if not rater:
+        return {**base, "exists": False, "rater_status": None}
+    info, values, calc = _rater_result(rater, criteria, codes)
+    comparisons = {f"{a}_{b}": values[(a, b)] for i, a in enumerate(codes) for b in codes[i + 1:]}
+    return {
+        **base,
+        "exists": True,
+        "rater_status": rater.status,
+        "comparisons": comparisons,
+        "weights": info["weights"],
+        "lambda_max": round(calc["lambda_max"], 4),
+        "ci": round(calc["ci"], 5),
+        "cr": round(calc["cr"], 5),
+        "is_consistent": info["is_consistent"],
+        "updated_at": info["updated_at"],
+    }
+
+
+@dss_bp.get("/ahp/my")
+@roles_required(*AHP_FORM_ROLES)
+def get_my_ahp():
+    """Penilaian AHP milik akun yang sedang login (kosong bila belum mengisi)."""
+    user = current_user()
+    criteria, codes = _criteria_codes()
+    rater = DSSAHPRater.query.filter_by(staff_id=user.id).first()
+    return jsonify(_my_payload(rater, user, criteria, codes))
+
+
+@dss_bp.put("/ahp/my")
+@roles_required(*AHP_FORM_ROLES)
+def save_my_ahp():
+    """
+    Simpan 10 perbandingan milik akun sendiri sebagai draft atau submitted.
+    Hanya menulis data penilaian; bobot aktif tidak berubah.
+    """
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    status = data.get("status", "draft")
+    if status not in ("draft", "submitted"):
+        return jsonify({"message": "Status harus draft atau submitted."}), 400
+    comps = data.get("comparisons")
+    if not isinstance(comps, dict):
+        return jsonify({"message": "Data comparisons wajib berupa objek {C1_C2: nilai}."}), 400
+
+    criteria, codes = _criteria_codes()
+    crit_map = {c.code: c for c in criteria}
+    pairs = {}
+    missing = []
+    for i, a in enumerate(codes):
+        for b in codes[i + 1:]:
+            key = f"{a}_{b}"
+            if key not in comps:
+                missing.append(f"{a}-{b}")
+                continue
+            try:
+                pairs[(a, b)] = _parse_ahp_value(comps[key])
+            except ValueError as exc:
+                return jsonify({"message": f"{a}-{b}: {exc}."}), 400
+    if missing:
+        return jsonify({"message": f"Pasangan belum lengkap: {', '.join(missing)}."}), 400
+
+    values = {(c, c): 1.0 for c in codes}
+    for (a, b), val in pairs.items():
+        values[(a, b)] = val
+        values[(b, a)] = 1.0 / val
+    calc = compute_ahp_weights(values, codes)
+    if status == "submitted" and calc["cr"] > 0.10:
+        return jsonify({
+            "message": f"Penilaian tidak dapat dikirim: CR = {calc['cr']:.4f} (> 0.10). Perbaiki perbandingan hingga konsisten, atau simpan sebagai draft.",
+            "cr": round(calc["cr"], 5),
+            "weights": {codes[i]: round(calc["weights"][i], 6) for i in range(len(codes))},
+        }), 422
+
+    try:
+        rater = DSSAHPRater.query.filter_by(staff_id=user.id).first()
+        if rater:
+            DSSAHPRaterValue.query.filter_by(rater_id=rater.id).delete()
+        else:
+            rater = DSSAHPRater(staff_id=user.id, source="form", created_by=user.id)
+            db.session.add(rater)
+        rater.name = user.name
+        rater.role_label = ROLE_LABELS.get(user.role, user.role)
+        rater.status = status
+        rater.updated_at = datetime.utcnow()
+        db.session.flush()
+        for (a, b), val in pairs.items():
+            db.session.add(DSSAHPRaterValue(
+                rater_id=rater.id,
+                row_criterion_id=crit_map[a].id,
+                col_criterion_id=crit_map[b].id,
+                comparison_value=val,
+            ))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    payload = _my_payload(rater, user, criteria, codes)
+    payload["message"] = "Penilaian dikirim." if status == "submitted" else "Draft penilaian disimpan."
+    return jsonify(payload)
+
+
+# ---------------------------------------------------------------------------
+# Penggabungan penilai -> bobot aktif (satu-satunya jalur yang mengubah bobot)
+# ---------------------------------------------------------------------------
+@dss_bp.post("/ahp/aggregate")
+@roles_required(ROLE_SUPER_ADMIN, ROLE_MANAGER)
+def aggregate_ahp():
+    """
+    Gabungkan penilai (rata-rata geometrik per sel) dari SATU sumber ('form' atau 'csv').
+    Body: {source, include?: [rater_id], preview?: bool}. Default include = semua yang submitted & konsisten.
+    preview=true hanya menghitung. Penerapan menulis dss__ahp_matrices, dss__criteria.weight, dan metadata.
+    """
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    source = data.get("source")
+    if source not in ("form", "csv"):
+        return jsonify({"message": "Sumber harus 'form' atau 'csv'."}), 400
+    include = data.get("include")
+    preview = bool(data.get("preview"))
+    if include is not None and (not isinstance(include, list) or not all(isinstance(i, int) for i in include)):
+        return jsonify({"message": "Parameter include harus berupa daftar id penilai."}), 400
+
+    criteria, codes = _criteria_codes()
+    crit_map = {c.code: c for c in criteria}
+    pool = DSSAHPRater.query.filter_by(source=source, status="submitted").all()
+    results = {}
+    for rater in pool:
+        info, values, calc = _rater_result(rater, criteria, codes)
+        if info["is_consistent"]:
+            results[rater.id] = (rater, values)
+
+    if include is None:
+        chosen_ids = sorted(results.keys())
+    else:
+        invalid = [i for i in include if i not in results]
+        if invalid:
+            return jsonify({
+                "message": f"Penilai id {', '.join(map(str, invalid))} tidak memenuhi syarat (harus sumber {source}, berstatus submitted, dan CR ≤ 0.10).",
+            }), 422
+        chosen_ids = sorted(set(include))
+
+    if not chosen_ids:
+        if preview:
+            return jsonify({"status": "success", "preview": True, "source": source, "rater_count": 0, "combined": None, "can_apply": False})
+        return jsonify({"message": "Tidak ada penilai yang dapat digabung."}), 422
+
+    chosen = [results[i] for i in chosen_ids]
+    combined = _combine_geometric([v for _, v in chosen], codes)
+    ccalc = compute_ahp_weights(combined, codes)
+    metrics = _ahp_metrics(ccalc, codes)
+    can_apply = ccalc["cr"] <= 0.10
+
+    if preview:
+        return jsonify({
+            "status": "success",
+            "preview": True,
+            "source": source,
+            "rater_count": len(chosen),
+            "included": chosen_ids,
+            "combined": {"matrix": _matrix_grid(combined, codes), "metrics": metrics},
+            "can_apply": can_apply,
+        })
+    if not can_apply:
+        return jsonify({
+            "message": f"CR matriks gabungan {ccalc['cr']:.4f} > 0.10; tidak diterapkan.",
+            "combined": {"metrics": metrics},
+        }), 422
+
+    before = {
+        "weights": {c.code: round(float(c.weight or 0), 4) for c in criteria},
+        "meta": _active_meta_dict(),
+    }
+    try:
+        for a in codes:
+            for b in codes:
+                cell = DSSAHPMatrix.query.filter_by(
+                    row_criterion_id=crit_map[a].id, col_criterion_id=crit_map[b].id
+                ).first()
+                val = combined[(a, b)]
+                if cell:
+                    cell.comparison_value = val
+                    cell.updated_by = user.id if user else None
+                else:
+                    db.session.add(DSSAHPMatrix(
+                        row_criterion_id=crit_map[a].id, col_criterion_id=crit_map[b].id,
+                        comparison_value=val, updated_by=user.id if user else None,
+                    ))
+        for idx, code in enumerate(codes):
+            crit_map[code].weight = ccalc["weights"][idx]
+        DSSAHPRater.query.update({DSSAHPRater.in_active_matrix: False})
+        for rater, _ in chosen:
+            rater.in_active_matrix = True
+        db.session.add(DSSAHPActiveMeta(
+            source=source,
+            rater_count=len(chosen),
+            consistency_ratio=ccalc["cr"],
+            applied_by=user.id if user else None,
+        ))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    try:
+        from ..audit import log_action
+        log_action(
+            "APPLY_AHP_WEIGHTS", "dss_ahp",
+            before=before,
+            after={
+                "source": source,
+                "raters": [r.name for r, _ in chosen],
+                "rater_count": len(chosen),
+                "weights": metrics["weights"],
+                "cr": metrics["cr"],
+            },
+        )
+    except Exception:
+        pass
+
+    return jsonify({
+        "status": "success",
+        "message": f"Bobot AHP diterapkan dari {len(chosen)} penilai (sumber {source}, CR gabungan {ccalc['cr']:.4f}).",
+        "rater_count": len(chosen),
+        "ahp_metrics": metrics,
+        "active_weights": _active_meta_dict(),
     })

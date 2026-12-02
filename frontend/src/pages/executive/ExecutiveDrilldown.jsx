@@ -13,7 +13,6 @@ import {
   basisLabel, changeClass, formatAchievement, formatChange, formatKpiValue, formatPct, isGoodChange, periodLabel, statusMeta,
 } from "./eisFormat";
 import PeriodSelect from "./components/PeriodSelect";
-import SyntheticNotice from "./components/SyntheticNotice";
 
 const FILTER_KEYS = ["branch_key", "category", "brand"];
 const LEVEL_LABELS = { company: "Perusahaan", branch: "Cabang", category: "Kategori", brand: "Brand", product: "Produk" };
@@ -176,7 +175,6 @@ export default function ExecutiveDrilldown() {
                 );
               })()}
             </div>
-            {data.has_synthetic && <SyntheticNotice />}
           </div>
 
           {data.rows.length === 0 ? (

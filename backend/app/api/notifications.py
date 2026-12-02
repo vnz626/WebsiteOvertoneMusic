@@ -10,7 +10,7 @@ from sqlalchemy import and_, or_
 
 from ..extensions import db
 from ..models.models import OASNotification, OASNotificationOutbox, OASStaff
-from ..security import current_user
+from ..security import ROLE_SUPER_ADMIN, current_user, roles_required
 from ..notifications import (
     notify,
     notify_po_pending_approval,
@@ -152,13 +152,9 @@ def mark_all_read():
 # ============================================================================
 
 @notifications_bp.get("/outbox")
-@jwt_required()
+@roles_required(ROLE_SUPER_ADMIN)
 def list_outbox():
-    """Melihat antrean pengiriman email & WhatsApp outbox (khusus internal staff)."""
-    user = current_user()
-    if not user or getattr(user, "role", "user") == "user":
-        return jsonify({"message": "Akses ditolak"}), 403
-
+    """Melihat antrean pengiriman email & WhatsApp outbox (khusus super admin)."""
     status = request.args.get("status")
     channel = request.args.get("channel")
     query = OASNotificationOutbox.query
@@ -176,13 +172,9 @@ def list_outbox():
 
 
 @notifications_bp.post("/outbox/process")
-@jwt_required()
+@roles_required(ROLE_SUPER_ADMIN)
 def trigger_process_outbox():
     """Manual trigger untuk memproses antrean outbox (mis. oleh cron / admin)."""
-    user = current_user()
-    if not user or getattr(user, "role", "user") == "user":
-        return jsonify({"message": "Akses ditolak"}), 403
-
     limit = min(int(request.args.get("limit", 25)), 100)
     result = process_outbox(limit=limit)
     return jsonify({

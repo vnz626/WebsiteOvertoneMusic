@@ -1,5 +1,5 @@
 /**
- * MIS Product & Instrument Analytics – Halaman detail performa penjualan satu produk/instrumen.
+ * MIS Product Analytics – Halaman detail performa penjualan satu produk.
  *
  * Route: /admin/mis/products/:id dan /admin/mis/events/:id
  */
@@ -16,7 +16,6 @@ import {
   Users,
 } from "lucide-react";
 
-import api from "../../api";
 import { formatDate, formatRupiah } from "../../utils/format";
 import Button from "../../components/ui/Button";
 import Badge from "../../components/ui/Badge";
@@ -66,6 +65,7 @@ function CumulativeChart({ data = [], loading = false }) {
           interval="preserveStartEnd"
         />
         <YAxis tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} width={44} />
+        <YAxis yAxisId={1} orientation="right" hide />
         <Tooltip
           content={({ active, payload, label }) => {
             if (!active || !payload?.length) return null;
@@ -123,14 +123,11 @@ export default function MisProductAnalytics() {
   const fetch = useCallback(() => {
     setLoading(true);
     setError("");
-    Promise.all([
-      misEventPerformanceDetail(productId),
-      api.get(`/products/${productId}/variants`),
-    ])
-      .then(([r, tierRes]) => {
+    misEventPerformanceDetail(productId)
+      .then((r) => {
         setPerf(r.data.data);
         setSales(r.data.data.daily_sales || []);
-        setTierSales(tierRes.data.data || []);
+        setTierSales(r.data.data.variants || []);
       })
       .catch(() => {
         const msg = "Gagal memuat detail analitik produk";
@@ -150,10 +147,10 @@ export default function MisProductAnalytics() {
     {
       key: "variant_name",
       label: "Varian / SKU",
-      render: (t) => (
+      render: (v) => (
         <div>
-          <p className="font-bold text-ink">{t.variant_name || t.tier_name || "Standard SKU"}</p>
-          <p className="font-mono text-xs text-ink-muted">{t.sku_code || `VAR-${t.id}`}</p>
+          <p className="font-bold text-ink">{v.variant_name || "Standar"}</p>
+          <p className="font-mono text-xs text-ink-muted">{v.sku_code || `VAR-${v.id}`}</p>
         </div>
       ),
     },
@@ -161,41 +158,26 @@ export default function MisProductAnalytics() {
       key: "price",
       label: "Harga Satuan",
       align: "right",
-      render: (t) => <span className="font-semibold text-ink tabular-nums">{formatRupiah(t.price)}</span>,
+      render: (v) => <span className="font-semibold text-ink tabular-nums">{formatRupiah(v.price)}</span>,
     },
     {
-      key: "quota",
-      label: "Total Stok",
-      align: "right",
-      render: (t) => <span className="text-ink-secondary font-medium tabular-nums">{t.quota || t.stock || 0}</span>,
-    },
-    {
-      key: "tickets_sold",
+      key: "units_sold",
       label: "Unit Terjual",
       align: "right",
-      render: (t) => <span className="font-bold text-ink tabular-nums">{t.tickets_sold || 0}</span>,
+      render: (v) => <span className="font-bold text-ink tabular-nums">{v.units_sold}</span>,
     },
     {
-      key: "remaining_quota",
-      label: "Sisa Stok Fisik",
-      render: (t) => {
-        const rem = t.remaining_quota ?? t.stock ?? t.quota ?? 0;
-        return (
-          <Badge status={rem <= 0 ? "danger" : "completed"}>
-            {rem <= 0 ? "Habis (Sold Out)" : `${rem} unit`}
-          </Badge>
-        );
-      },
-    },
-    {
-      key: "est_revenue",
-      label: "Estimasi Omset Varian",
-      align: "right",
-      render: (t) => (
-        <span className="font-mono font-bold text-status-success tabular-nums">
-          {formatRupiah((t.tickets_sold || 0) * t.price)}
-        </span>
+      key: "stock",
+      label: "Sisa Stok",
+      render: (v) => (
+        <Badge status={v.stock <= 0 ? "danger" : "completed"}>{v.stock <= 0 ? "Habis" : `${v.stock} unit`}</Badge>
       ),
+    },
+    {
+      key: "revenue",
+      label: "Omset Varian",
+      align: "right",
+      render: (v) => <span className="font-mono font-bold text-ink tabular-nums">{formatRupiah(v.revenue)}</span>,
     },
   ];
 
@@ -237,13 +219,13 @@ export default function MisProductAnalytics() {
     <div className="space-y-6">
       <PageHeader
         title="Detail Analitik Performa Produk"
-        description="Analitik mendalam perputaran stok, varian SKU & omset instrumen ritel"
+        description="Perputaran stok, penjualan per varian, dan omset harian. Sepanjang waktu."
         onRefresh={fetch}
         loading={loading}
         actions={
           <Link to="/admin/mis">
             <Button variant="secondary" size="sm">
-              <ArrowLeft size={14} aria-hidden="true" /> Kembali ke MIS Dashboard
+              <ArrowLeft size={14} aria-hidden="true" /> Kembali ke Dashboard MIS
             </Button>
           </Link>
         }
@@ -271,7 +253,7 @@ export default function MisProductAnalytics() {
                 <span className="font-mono text-xs font-bold text-ink bg-surface-muted px-2.5 py-0.5 rounded-xs border border-line tabular-nums">
                   ID: #{perf.event_id || productId}
                 </span>
-                <span className="text-xs text-ink-secondary font-semibold">{perf.event_category || "Instrumen Ritel"}</span>
+                <span className="text-xs text-ink-secondary font-semibold">{perf.event_category || "Produk"}</span>
               </div>
               <h2 className="font-display text-xl font-bold text-ink mt-1.5">
                 {perf.event_name}
@@ -287,7 +269,7 @@ export default function MisProductAnalytics() {
                 </span>
                 <span className="flex items-center gap-1">
                   <Users size={14} className="text-accent" aria-hidden="true" />
-                  Brand / Distributor: {perf.event_organizer || "Official Partner"}
+                  Merek: {perf.event_organizer || "-"}
                 </span>
               </div>
             </div>
@@ -320,7 +302,7 @@ export default function MisProductAnalytics() {
           <div className="mt-4 tabular-nums">
             <div className="mb-1.5 flex justify-between text-xs text-ink-secondary font-medium">
               <span>{(perf.tickets_sold || 0).toLocaleString("id-ID")} unit terjual</span>
-              <span>{(perf.ticket_quota || 0).toLocaleString("id-ID")} total kuota stok</span>
+              <span>{(perf.current_stock || 0).toLocaleString("id-ID")} unit tersisa</span>
             </div>
             <div className="h-2 overflow-hidden rounded-xs bg-surface-muted border border-line">
               <div
@@ -342,14 +324,14 @@ export default function MisProductAnalytics() {
           icon={Package}
           label="Unit Terjual"
           value={(perf?.tickets_sold ?? 0).toLocaleString("id-ID")}
-          sub={`dari ${(perf?.ticket_quota ?? 0).toLocaleString("id-ID")} stok total`}
+          sub={`${(perf?.current_stock ?? 0).toLocaleString("id-ID")} unit tersisa`}
           loading={loading}
         />
         <MisKpiCard
           icon={Wallet}
           label="Gross Revenue"
           value={formatRupiah(perf?.gross_revenue)}
-          sub="Pendapatan kotor ritel"
+          sub="Pesanan lunas, tanpa ongkir"
           loading={loading}
         />
         <MisKpiCard
@@ -363,7 +345,7 @@ export default function MisProductAnalytics() {
           icon={Tag}
           label="Total Transaksi"
           value={(perf?.total_transactions ?? 0).toLocaleString("id-ID")}
-          sub="Invoice terselesaikan"
+          sub="Pesanan lunas"
           loading={loading}
         />
       </div>
@@ -374,7 +356,7 @@ export default function MisProductAnalytics() {
           <h3 className="mb-1 text-sm font-bold text-ink font-display">
             Penjualan Unit Harian
           </h3>
-          <p className="mb-4 text-xs text-ink-secondary">Jumlah instrumen terjual per hari</p>
+          <p className="mb-4 text-xs text-ink-secondary">Jumlah unit terjual per hari</p>
           <MisTicketChart
             data={sales.map((s) => ({
               date: s.date,
@@ -389,7 +371,7 @@ export default function MisProductAnalytics() {
           <h3 className="mb-1 text-sm font-bold text-ink font-display">
             Tren Akumulasi Penjualan
           </h3>
-          <p className="mb-4 text-xs text-ink-secondary">Akumulasi unit terjual &amp; omset sejak produk dirilis</p>
+          <p className="mb-4 text-xs text-ink-secondary">Akumulasi unit terjual dan omset</p>
           <CumulativeChart data={sales} loading={loading} />
         </div>
       </div>
@@ -398,16 +380,16 @@ export default function MisProductAnalytics() {
       {tierSales.length > 0 && (
         <div className="mb-6 rounded-md border border-line bg-surface p-6">
           <h3 className="mb-1 text-sm font-bold text-ink font-display">
-            Performa Penjualan per Varian SKU / Finishing
+            Penjualan per Varian
           </h3>
-          <p className="mb-4 text-xs text-ink-secondary">Analisis penjualan dan sisa stok fisik untuk tiap varian instrumen</p>
+          <p className="mb-4 text-xs text-ink-secondary">Unit terjual, omset, dan sisa stok tiap varian</p>
           <DataTable
             columns={variantColumns}
             rows={tierSales}
             loading={loading}
             pageSize={25}
             emptyTitle="Belum ada data varian"
-            emptyDescription="Belum ada varian SKU terdaftar untuk produk ini."
+            emptyDescription="Belum ada varian terdaftar untuk produk ini."
           />
         </div>
       )}

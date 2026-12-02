@@ -100,12 +100,14 @@ export default function StaffShiftRecap() {
   const columns = [
     {
       key: "staff_name",
-      label: "Staf",
+      label: "Penanggung jawab",
       render: (s) => (
         <div>
-          <p className="font-semibold text-ink">{s.staff_name || "Staf Toko"}</p>
+          <p className="font-semibold text-ink">{s.responsible_name || s.staff_name || "Staf Toko"}</p>
           <p className="font-mono text-xs text-ink-muted">
-            {s.staff_email || "-"} · {s.staff_role || "store_staff"}
+            {s.responsible_name && s.responsible_name !== s.staff_name
+              ? `Terminal: ${s.staff_email || "-"}`
+              : `${s.staff_email || "-"} · ${s.staff_role || "store_staff"}`}
           </p>
         </div>
       ),

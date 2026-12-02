@@ -336,6 +336,20 @@ def update_support_ticket(ticket_id):
 
 MAX_SHIFT_HOURS = 14
 
+# Pembatasan percobaan kode karyawan yang salah (per akun login): 5 kali gagal -> kunci 15 menit.
+_CODE_FAILS = {}
+CODE_MAX_FAILS = 5
+CODE_LOCK_MINUTES = 15
+
+
+def _code_locked(user_id, now):
+    rec = _CODE_FAILS.get(user_id)
+    if rec and rec["count"] >= CODE_MAX_FAILS:
+        if now < rec["until"]:
+            return int((rec["until"] - now).total_seconds() // 60) + 1
+        _CODE_FAILS.pop(user_id, None)
+    return 0
+
 
 def _auto_close_stale_shifts(staff_id, now_utc=None):
     """Tutup otomatis shift aktif yang melewati 14 jam (durasi dibatasi 14 jam)."""
@@ -360,9 +374,10 @@ def _auto_close_stale_shifts(staff_id, now_utc=None):
 @store_bp.get("/shift")
 @store_bp.get("/shift/current")
 def get_current_shift():
-    """Mengambil status shift aktif untuk staf yang sedang login."""
-    user = resolve_store_staff_user()
-    if not user:
+    """Mengambil status shift aktif untuk staf toko yang sedang login."""
+    verify_jwt_in_request(optional=True)
+    user = current_user()
+    if not isinstance(user, OASStaff) or user.role != ROLE_STORE_STAFF:
         return jsonify({"status": "success", "data": None})
 
     _auto_close_stale_shifts(user.id)
@@ -386,13 +401,32 @@ def get_current_shift():
 
 @store_bp.post("/shift/check-in")
 @store_bp.post("/shift/clock-in")
+@roles_required(ROLE_STORE_STAFF)
 def shift_clock_in():
-    """Staf melakukan check-in shift masuk di cabang showroom (selalu offline_store)."""
-    user = resolve_store_staff_user()
+    """Staf toko melakukan check-in shift masuk di cabang showroom (selalu offline_store)."""
+    user = current_user()
     data = request.get_json(silent=True) or {}
     shift_mode = "offline_store"
     branch_id = data.get("branch_id")
     notes = (data.get("notes") or "").strip()
+
+    # Kode karyawan wajib: menentukan siapa yang bertanggung jawab atas shift/kasir ini.
+    now_check = datetime.utcnow()
+    locked_minutes = _code_locked(user.id, now_check)
+    if locked_minutes:
+        return jsonify({"message": f"Terlalu banyak kode salah. Coba lagi dalam {locked_minutes} menit."}), 429
+    code = str(data.get("employee_code") or "").strip().upper()
+    responsible = (
+        OASStaff.query.filter_by(employee_code=code, role=ROLE_STORE_STAFF, is_active=True).first()
+        if code
+        else None
+    )
+    if not responsible:
+        rec = _CODE_FAILS.setdefault(user.id, {"count": 0, "until": now_check})
+        rec["count"] += 1
+        rec["until"] = now_check + timedelta(minutes=CODE_LOCK_MINUTES)
+        return jsonify({"message": "Kode karyawan tidak valid. Gunakan kode staf toko yang aktif."}), 403
+    _CODE_FAILS.pop(user.id, None)
 
     if not branch_id:
         default_branch = TPSStoreBranch.query.filter_by(branch_type="flagship").first()
@@ -415,6 +449,7 @@ def shift_clock_in():
         clock_in_at=now_utc,
         status="active",
         notes=notes or "Check-in Showroom",
+        responsible_staff_id=responsible.id,
     )
     db.session.add(new_shift)
     db.session.commit()
@@ -422,16 +457,17 @@ def shift_clock_in():
     branch_label = new_shift.branch.name if new_shift.branch else "Cabang"
     return jsonify({
         "status": "success",
-        "message": f"Berhasil check-in di {branch_label}",
+        "message": f"Berhasil check-in di {branch_label}. Penanggung jawab: {responsible.name}",
         "data": new_shift.to_dict(),
     }), 201
 
 
 @store_bp.post("/shift/check-out")
 @store_bp.post("/shift/clock-out")
+@roles_required(ROLE_STORE_STAFF)
 def shift_clock_out():
-    """Staf melakukan check-out / absen keluar dari shift kerja aktif."""
-    user = resolve_store_staff_user()
+    """Staf toko melakukan check-out / absen keluar dari shift kerja aktif."""
+    user = current_user()
     active_shifts = OASStaffShift.query.filter_by(staff_id=user.id, status="active").all()
 
     now = datetime.utcnow()
@@ -476,6 +512,7 @@ def pos_checkout():
     items = data.get("items") or []
 
     user = current_user()
+    responsible_id = user.id if user else None
     if getattr(user, "role", None) == ROLE_STORE_STAFF:
         active_shift = (
             OASStaffShift.query.filter_by(staff_id=user.id)
@@ -489,6 +526,7 @@ def pos_checkout():
             }), 403
         if active_shift.branch_id:
             branch_id = active_shift.branch_id
+        responsible_id = active_shift.responsible_staff_id or user.id
 
     if not branch_id or not items:
         return jsonify({"message": "Cabang showroom dan item belanja kasir wajib diisi"}), 400
@@ -543,7 +581,7 @@ def pos_checkout():
                     buyer_name=customer_name,
                     buyer_email=customer_email,
                     buyer_phone=customer_phone,
-                    handled_by_staff_id=user.id if user else None,
+                    handled_by_staff_id=responsible_id,
                     paid_at=now,
                 )
                 db.session.add(order)
@@ -589,7 +627,7 @@ def pos_checkout():
                     buyer_name=customer_name,
                     buyer_email=customer_email,
                     buyer_phone=customer_phone,
-                    handled_by_staff_id=user.id if user else None,
+                    handled_by_staff_id=responsible_id,
                     paid_at=now,
                 )
                 db.session.add(order)

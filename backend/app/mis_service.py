@@ -3,11 +3,11 @@ MIS Service – Business Logic & Synchronization Engine.
 
 Tanggung jawab:
   1. Sinkronisasi data dari tabel utama ke tabel MIS summary.
-  2. Kalkulasi KPI: revenue, event performance, ticket velocity.
+  2. Kalkulasi KPI omset, HPP, dan laba kotor.
   3. Menyediakan helper query untuk modul API MIS.
 
 Arsitektur:
-  - Semua operasi baca dari tabel existing (Event, Transaction, User).
+  - Semua operasi baca dari tabel TPS.
   - Semua operasi tulis ke tabel MIS (mis_*).
   - Tidak pernah memodifikasi tabel utama.
 """
@@ -26,9 +26,7 @@ from .serializers import iso_utc
 from .models.models import TPSOrder, TPSProduct, TPSProductVariant, TPSPurchaseOrder
 from .models.mis_models import (
     MisDashboardSummary,
-    MisEventPerformance,
     MisRevenueSummary,
-    MisTicketSalesSummary,
 )
 
 log = logging.getLogger(__name__)
@@ -120,79 +118,6 @@ def sync_dashboard_summary(target_date: date | None = None) -> MisDashboardSumma
     db.session.commit()
     log.info("MIS dashboard summary synced for %s", today.isoformat())
     return row
-
-
-# ===========================================================================
-# 2. Sinkronisasi Event Performance
-# ===========================================================================
-
-def _performance_status(occupancy: float) -> str:
-    if occupancy >= 80:
-        return "hot"
-    if occupancy >= 40:
-        return "normal"
-    return "slow"
-
-
-def sync_event_performance() -> list[MisEventPerformance]:
-    """Refresh seluruh baris MisEventPerformance dari semua event approved."""
-
-    approved_events = Event.query.filter_by(status="approved").all()
-    results = []
-
-    # Hitung dulu semua revenue untuk keperluan ranking
-    event_metrics: list[dict] = []
-    for event in approved_events:
-        paid_trx  = [t for t in event.transactions if t.status == "paid"]
-        sold      = sum(t.quantity for t in paid_trx)
-        revenue   = sum(t.total_price for t in paid_trx)
-        occ       = round((sold / event.quota * 100), 2) if event.quota > 0 else 0.0
-        avg_price = (revenue // sold) if sold > 0 else event.price
-
-        event_metrics.append({
-            "event":    event,
-            "sold":     sold,
-            "revenue":  revenue,
-            "occ":      occ,
-            "avg":      avg_price,
-            "trx_count": len(paid_trx),
-        })
-
-    # Sort untuk ranking
-    by_revenue = sorted(event_metrics, key=lambda x: x["revenue"], reverse=True)
-    by_sales   = sorted(event_metrics, key=lambda x: x["sold"],    reverse=True)
-    revenue_rank = {m["event"].id: i + 1 for i, m in enumerate(by_revenue)}
-    sales_rank   = {m["event"].id: i + 1 for i, m in enumerate(by_sales)}
-
-    for m in event_metrics:
-        event = m["event"]
-        row = MisEventPerformance.query.filter_by(event_id=event.id).first()
-        if not row:
-            row = MisEventPerformance(event_id=event.id)
-            db.session.add(row)
-
-        row.event_name      = event.name
-        row.event_category  = event.category
-        row.event_organizer = event.organizer
-        row.event_date      = event.event_date
-        row.event_status    = event.status
-
-        row.tickets_sold       = m["sold"]
-        row.total_transactions = m["trx_count"]
-        row.gross_revenue      = m["revenue"]
-        row.avg_ticket_price   = m["avg"]
-
-        row.ticket_quota       = event.quota
-        row.occupancy_rate     = m["occ"]
-        row.revenue_rank       = revenue_rank[event.id]
-        row.sales_rank         = sales_rank[event.id]
-        row.performance_status = _performance_status(m["occ"])
-        row.updated_at         = datetime.utcnow()
-        results.append(row)
-
-    db.session.commit()
-    log.info("MIS event performance synced: %d events", len(results))
-    return results
 
 
 # ===========================================================================
@@ -320,20 +245,6 @@ def get_dashboard_summary(period_type: str = "daily") -> MisDashboardSummary | N
     )
 
 
-def get_event_rankings(
-    sort_by: str = "revenue",
-    limit: int = 20,
-    status_filter: str | None = None,
-) -> list[MisEventPerformance]:
-    """Ambil daftar event diurutkan berdasarkan metrik tertentu."""
-    q = MisEventPerformance.query
-    if sort_by == "sales":
-        q = q.order_by(MisEventPerformance.units_sold.desc())
-    else:
-        q = q.order_by(MisEventPerformance.gross_revenue.desc())
-    return q.limit(limit).all()
-
-
 def get_revenue_trend(
     period_type: str = "monthly",
     limit: int = 12,
@@ -346,20 +257,3 @@ def get_revenue_trend(
         .limit(limit)
         .all()
     )
-
-
-def get_ticket_sales_trend(
-    event_id: int | None = None,
-    days: int = 30,
-) -> list[MisTicketSalesSummary]:
-    """Ambil trend penjualan tiket, opsional filter per event."""
-    since = date.today() - timedelta(days=days)
-    q = MisTicketSalesSummary.query.filter(MisTicketSalesSummary.sale_date >= since)
-    if event_id:
-        q = q.filter_by(event_id=event_id)
-    return q.order_by(MisTicketSalesSummary.sale_date.asc()).all()
-
-
-def get_event_performance_detail(event_id: int) -> MisEventPerformance | None:
-    """Ambil detail performa satu event."""
-    return MisEventPerformance.query.filter_by(event_id=event_id).first()

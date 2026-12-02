@@ -138,7 +138,7 @@ def create_order():
         shipping_address=shipping_address,
         shipping_courier=shipping_courier,
         shipping_cost=shipping_cost,
-        payment_method=data.get("payment_method") or "Focalpoint Pay (Simulasi)",
+        payment_method=data.get("payment_method") or "Transfer Bank (Virtual Account)",
         payment_status=payment_status,
         order_status=order_status,
         buyer_name=buyer_name,
