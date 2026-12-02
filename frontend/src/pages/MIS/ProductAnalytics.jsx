@@ -16,10 +16,12 @@ import {
   Users,
 } from "lucide-react";
 
-import DashboardLayout from "../../components/layout/DashboardLayout";
+import api from "../../api";
 import { formatDate, formatRupiah } from "../../utils/format";
 import Button from "../../components/ui/Button";
 import Badge from "../../components/ui/Badge";
+import DataTable from "../../components/ui/DataTable";
+import PageHeader from "../../components/ui/PageHeader";
 
 import MisKpiCard from "./components/MisKpiCard";
 import MisTicketChart from "./components/MisTicketChart";
@@ -50,20 +52,20 @@ function CumulativeChart({ data = [], loading = false }) {
       <AreaChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="gradCum" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#E8622C" stopOpacity={0.25} />
-            <stop offset="95%" stopColor="#E8622C" stopOpacity={0} />
+            <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.25} />
+            <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#DDE4EE" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
         <XAxis
           dataKey="date"
           tickFormatter={(v) =>
             new Date(v).toLocaleDateString("id-ID", { day: "numeric", month: "short" })
           }
-          tick={{ fontSize: 11, fill: "#64748B" }}
+          tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
           interval="preserveStartEnd"
         />
-        <YAxis tick={{ fontSize: 11, fill: "#64748B" }} width={44} />
+        <YAxis tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} width={44} />
         <Tooltip
           content={({ active, payload, label }) => {
             if (!active || !payload?.length) return null;
@@ -86,7 +88,7 @@ function CumulativeChart({ data = [], loading = false }) {
           type="monotone"
           dataKey="cumulative_tickets_sold"
           name="Unit Kumulatif"
-          stroke="#E8622C"
+          stroke="var(--color-accent)"
           strokeWidth={2}
           fill="url(#gradCum)"
           dot={false}
@@ -96,7 +98,7 @@ function CumulativeChart({ data = [], loading = false }) {
           type="monotone"
           dataKey="cumulative_revenue"
           name="Revenue Kumulatif"
-          stroke="#1F6E43"
+          stroke="var(--color-status-success)"
           strokeWidth={1.5}
           fill="none"
           dot={false}
@@ -116,18 +118,25 @@ export default function MisProductAnalytics() {
   const [tierSales, setTierSales] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const [error, setError] = useState("");
+
   const fetch = useCallback(() => {
     setLoading(true);
+    setError("");
     Promise.all([
       misEventPerformanceDetail(productId),
-      import("../../api").then((m) => m.default.get(`/products/${productId}/variants`))
+      api.get(`/products/${productId}/variants`),
     ])
       .then(([r, tierRes]) => {
         setPerf(r.data.data);
         setSales(r.data.data.daily_sales || []);
         setTierSales(tierRes.data.data || []);
       })
-      .catch(() => toast.error("Gagal memuat detail analitik produk"))
+      .catch(() => {
+        const msg = "Gagal memuat detail analitik produk";
+        setError(msg);
+        toast.error(msg);
+      })
       .finally(() => setLoading(false));
   }, [productId]);
 
@@ -137,18 +146,120 @@ export default function MisProductAnalytics() {
 
   const occupancy = perf?.occupancy_rate ?? 0;
 
+  const variantColumns = [
+    {
+      key: "variant_name",
+      label: "Varian / SKU",
+      render: (t) => (
+        <div>
+          <p className="font-bold text-ink">{t.variant_name || t.tier_name || "Standard SKU"}</p>
+          <p className="font-mono text-xs text-ink-muted">{t.sku_code || `VAR-${t.id}`}</p>
+        </div>
+      ),
+    },
+    {
+      key: "price",
+      label: "Harga Satuan",
+      align: "right",
+      render: (t) => <span className="font-semibold text-ink tabular-nums">{formatRupiah(t.price)}</span>,
+    },
+    {
+      key: "quota",
+      label: "Total Stok",
+      align: "right",
+      render: (t) => <span className="text-ink-secondary font-medium tabular-nums">{t.quota || t.stock || 0}</span>,
+    },
+    {
+      key: "tickets_sold",
+      label: "Unit Terjual",
+      align: "right",
+      render: (t) => <span className="font-bold text-ink tabular-nums">{t.tickets_sold || 0}</span>,
+    },
+    {
+      key: "remaining_quota",
+      label: "Sisa Stok Fisik",
+      render: (t) => {
+        const rem = t.remaining_quota ?? t.stock ?? t.quota ?? 0;
+        return (
+          <Badge status={rem <= 0 ? "danger" : "completed"}>
+            {rem <= 0 ? "Habis (Sold Out)" : `${rem} unit`}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: "est_revenue",
+      label: "Estimasi Omset Varian",
+      align: "right",
+      render: (t) => (
+        <span className="font-mono font-bold text-status-success tabular-nums">
+          {formatRupiah((t.tickets_sold || 0) * t.price)}
+        </span>
+      ),
+    },
+  ];
+
+  const dailySalesColumns = [
+    {
+      key: "date",
+      label: "Tanggal",
+      render: (s) => <span className="font-medium text-ink-secondary">{formatDate(s.date)}</span>,
+    },
+    {
+      key: "tickets_sold",
+      label: "Unit Terjual",
+      align: "right",
+      render: (s) => <span className="font-bold text-ink tabular-nums">{s.tickets_sold.toLocaleString("id-ID")} unit</span>,
+    },
+    {
+      key: "daily_revenue",
+      label: "Revenue Harian",
+      align: "right",
+      render: (s) => <span className="font-mono font-semibold text-ink tabular-nums">{formatRupiah(s.daily_revenue)}</span>,
+    },
+    {
+      key: "cumulative_tickets_sold",
+      label: "Kumulatif Unit",
+      align: "right",
+      render: (s) => <span className="text-ink-secondary font-medium tabular-nums">{s.cumulative_tickets_sold.toLocaleString("id-ID")}</span>,
+    },
+    {
+      key: "cumulative_revenue",
+      label: "Kumulatif Revenue",
+      align: "right",
+      render: (s) => <span className="font-mono text-ink-secondary tabular-nums">{formatRupiah(s.cumulative_revenue)}</span>,
+    },
+  ];
+
+  const reversedSales = [...sales].reverse().map((s) => ({ ...s, id: s.date }));
+
   return (
-    <DashboardLayout
-      title="Detail Analitik Performa Produk"
-      subtitle="Analitik mendalam perputaran stok, varian SKU & omset instrumen ritel"
-      actions={
-        <Link to="/admin/mis">
-          <Button variant="secondary" size="sm">
-            <ArrowLeft size={15} aria-hidden="true" /> Kembali ke MIS Dashboard
+    <div className="space-y-6">
+      <PageHeader
+        title="Detail Analitik Performa Produk"
+        description="Analitik mendalam perputaran stok, varian SKU & omset instrumen ritel"
+        onRefresh={fetch}
+        loading={loading}
+        actions={
+          <Link to="/admin/mis">
+            <Button variant="secondary" size="sm">
+              <ArrowLeft size={14} aria-hidden="true" /> Kembali ke MIS Dashboard
+            </Button>
+          </Link>
+        }
+      />
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-danger/30 bg-status-danger/10 px-4 py-3 text-xs text-status-danger"
+        >
+          <span>{error}</span>
+          <Button type="button" size="sm" variant="secondary" onClick={fetch}>
+            Coba lagi
           </Button>
-        </Link>
-      }
-    >
+        </div>
+      )}
       {/* ─── Product Info ───────────────────────────────────────────────── */}
       {loading ? (
         <div className="mb-6 h-24 skeleton rounded-md border border-line" />
@@ -290,96 +401,31 @@ export default function MisProductAnalytics() {
             Performa Penjualan per Varian SKU / Finishing
           </h3>
           <p className="mb-4 text-xs text-ink-secondary">Analisis penjualan dan sisa stok fisik untuk tiap varian instrumen</p>
-          <div className="overflow-x-auto tabular-nums">
-            <table className="min-w-full text-xs">
-              <thead>
-                <tr>
-                  {["Varian / SKU", "Harga Satuan", "Total Stok", "Unit Terjual", "Sisa Stok Fisik", "Estimasi Omset Varian"].map((h) => (
-                    <th key={h} className="px-4 py-3 text-left">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {tierSales.map((t) => {
-                  const rem = t.remaining_quota ?? t.stock ?? t.quota;
-                  return (
-                    <tr key={t.id}>
-                      <td className="px-4 py-3 font-bold text-ink">
-                        {t.variant_name || t.tier_name || "Standard SKU"}
-                        <div className="font-mono text-[10px] text-ink-muted">{t.sku_code || `VAR-${t.id}`}</div>
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-ink">{formatRupiah(t.price)}</td>
-                      <td className="px-4 py-3 text-ink-secondary font-medium">{t.quota || t.stock || 0}</td>
-                      <td className="px-4 py-3 font-bold text-ink">{t.tickets_sold || 0}</td>
-                      <td className="px-4 py-3">
-                        <Badge status={rem <= 0 ? "danger" : "completed"}>
-                          {rem <= 0 ? "Habis (Sold Out)" : `${rem} unit`}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 font-mono font-bold text-status-success">
-                        {formatRupiah((t.tickets_sold || 0) * t.price)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            columns={variantColumns}
+            rows={tierSales}
+            loading={loading}
+            pageSize={25}
+            emptyTitle="Belum ada data varian"
+            emptyDescription="Belum ada varian SKU terdaftar untuk produk ini."
+          />
         </div>
       )}
 
-      {/* ─── Sales Table ──────────────────────────────────────────────── */}
+      {/* Riwayat Penjualan Harian */}
       <div className="rounded-md border border-line bg-surface p-6">
         <h3 className="mb-4 text-sm font-bold text-ink font-display">
           Riwayat Penjualan Harian
         </h3>
-        {loading ? (
-          <div className="space-y-2">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-10 skeleton rounded-sm" />
-            ))}
-          </div>
-        ) : sales.length === 0 ? (
-          <p className="text-xs text-ink-muted py-4 text-center">Belum ada data transaksi harian</p>
-        ) : (
-          <div className="overflow-x-auto tabular-nums">
-            <table className="min-w-full text-xs">
-              <thead>
-                <tr>
-                  {["Tanggal", "Unit Terjual", "Revenue Harian", "Kumulatif Unit", "Kumulatif Revenue"].map((h) => (
-                    <th key={h} className="px-4 py-3 text-left">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {[...sales].reverse().map((s) => (
-                  <tr key={s.date}>
-                    <td className="px-4 py-3 font-medium text-ink-secondary">
-                      {formatDate(s.date)}
-                    </td>
-                    <td className="px-4 py-3 font-bold text-ink">
-                      {s.tickets_sold.toLocaleString("id-ID")} unit
-                    </td>
-                    <td className="px-4 py-3 font-mono font-semibold text-ink">
-                      {formatRupiah(s.daily_revenue)}
-                    </td>
-                    <td className="px-4 py-3 text-ink-secondary font-medium">
-                      {s.cumulative_tickets_sold.toLocaleString("id-ID")}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-ink-secondary">
-                      {formatRupiah(s.cumulative_revenue)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <DataTable
+          columns={dailySalesColumns}
+          rows={reversedSales}
+          loading={loading}
+          pageSize={25}
+          emptyTitle="Belum ada data transaksi harian"
+          emptyDescription="Transaksi penjualan harian produk ini akan muncul di sini."
+        />
       </div>
-    </DashboardLayout>
+    </div>
   );
 }

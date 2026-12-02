@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { ArrowUpRight, Cpu, RotateCw } from "lucide-react";
 import api from "../../api";
 import { formatRupiah } from "../../utils/format";
+import ActionCardsStrip from "../../components/ui/ActionCardsStrip";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import DataTable from "../../components/ui/DataTable";
@@ -21,24 +22,30 @@ export default function MisDashboard() {
   const [syncing, setSyncing] = useState(false);
 
   const [summary, setSummary] = useState(null);
+  const [managerSummary, setManagerSummary] = useState({});
   const [revenueTrend, setRevenueTrend] = useState([]);
   const [esAnalytics, setEsAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const [sumRes, trendRes, esRes] = await Promise.all([
+      const [sumRes, trendRes, esRes, mgrRes] = await Promise.all([
         misDashboardSummary(periodType),
         misRevenueTrend(periodType, periodType === "daily" ? 14 : 12),
         api.get("/es/analytics").catch(() => null),
+        api.get("/manager/summary").catch(() => ({ data: { data: {} } })),
       ]);
       setSummary(sumRes.data.data);
       setRevenueTrend(trendRes.data.data || []);
+      setManagerSummary(mgrRes?.data?.data || {});
       if (esRes?.data?.success) {
         setEsAnalytics(esRes.data);
       }
     } catch {
+      setError("Gagal memuat data MIS.");
       toast.error("Gagal memuat data MIS");
     } finally {
       setLoading(false);
@@ -174,6 +181,31 @@ export default function MisDashboard() {
           </Button>
         }
       />
+
+      <ActionCardsStrip
+        loading={loading}
+        items={[
+          {
+            label: "PO menunggu persetujuan",
+            count: managerSummary.pending_po_approvals ?? 0,
+            to: "/manager/po",
+          },
+          {
+            label: "SKU prioritas restock (DSS)",
+            count: managerSummary.priority_restock_skus ?? 0,
+            to: "/manager/dss",
+          },
+        ]}
+      />
+
+      {error && !loading && (
+        <div className="rounded-md border border-status-danger/30 bg-status-danger-bg p-4 flex items-center justify-between gap-3">
+          <p className="text-xs font-semibold text-status-danger-text">{error}</p>
+          <Button variant="secondary" size="sm" onClick={fetchData}>
+            Coba lagi
+          </Button>
+        </div>
+      )}
 
       {/* Maksimal 4 Kartu KPI */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">

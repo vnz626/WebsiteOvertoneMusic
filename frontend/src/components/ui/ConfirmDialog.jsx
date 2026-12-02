@@ -69,7 +69,7 @@ export function ConfirmProvider({ children }) {
       {children}
       {dialogState.isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F1B2D]/70 font-sans"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 font-sans"
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="confirm-dialog-title"

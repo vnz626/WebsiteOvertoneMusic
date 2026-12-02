@@ -89,7 +89,7 @@ function TargetCell({ unit, target, actual, locked, label, onSave, onDelete }) {
         />
         {locked && <Lock size={11} aria-hidden="true" className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted" />}
       </div>
-      <div className="mt-1 flex min-h-[16px] items-center justify-between gap-1 text-[10px]">
+      <div className="mt-1 flex min-h-[16px] items-center justify-between gap-1 text-xs">
         {meta && actual ? (
           <span className={`inline-flex items-center gap-1 ${meta.text}`} title={`Aktual ${formatKpiValue(actual.actual, unit)}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${meta.bar}`} aria-hidden="true" />
@@ -259,7 +259,7 @@ export default function ExecutiveTargets() {
                   <tr key={row.id}>
                     <th scope="row" className="sticky left-0 z-10 bg-surface px-4 py-2 text-left align-top">
                       <span className="block text-xs font-semibold text-ink">{row.name}</span>
-                      <span className="block text-[10px] font-normal text-ink-muted">{row.hint}</span>
+                      <span className="block text-xs font-normal text-ink-muted">{row.hint}</span>
                     </th>
                     {grid.periods.map((p) => (
                       <td key={p} className="px-2 py-2 align-top">

@@ -102,7 +102,7 @@ export default function MisEventTable({
                 <p className="font-bold text-ink">
                   {formatRupiah(row.gross_revenue || row.revenue)}
                 </p>
-                <p className="text-[10px] text-ink-muted">
+                <p className="text-xs text-ink-muted">
                   Est. Margin: 30-35%
                 </p>
               </td>

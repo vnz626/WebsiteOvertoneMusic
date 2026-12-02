@@ -1,40 +1,40 @@
-import { useEffect, useState } from "react";
-import {
-  CheckCircle2,
-  MapPin,
-  RefreshCw,
-  Truck,
-  User,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Eye, Package, RefreshCw, Truck } from "lucide-react";
+import toast from "react-hot-toast";
 import api from "../../api";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import Modal from "../../components/ui/Modal";
+import DataTable from "../../components/ui/DataTable";
+import Drawer from "../../components/ui/Drawer";
+import EmptyState from "../../components/ui/EmptyState";
+import PageHeader from "../../components/ui/PageHeader";
+import RowActions from "../../components/ui/RowActions";
+import { useConfirm } from "../../components/ui/ConfirmDialog";
+import { errorMessage, formatDateTime } from "../../utils/format";
 import { getOrderStatusMeta } from "../../utils/orderStatus";
-import toast from "react-hot-toast";
 
 export default function WarehouseDeliveryOrders() {
+  const confirm = useConfirm();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [filterStatus, setFilterStatus] = useState("all");
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [drawerOrder, setDrawerOrder] = useState(null);
   const [trackingNumber, setTrackingNumber] = useState("");
   const [courier, setCourier] = useState("JNE Trucking");
   const [submitting, setSubmitting] = useState(false);
-  const [msg, setMsg] = useState("");
 
   function loadOrders() {
     setLoading(true);
+    setError(null);
     api
       .get("/warehouse/orders")
       .then((res) => {
-        const d = res?.data?.data;
-        setOrders(Array.isArray(d) ? d : []);
+        setOrders(Array.isArray(res.data?.data) ? res.data.data : []);
       })
-      .catch((err) => {
-        console.error(err);
+      .catch(() => {
+        setError("Gagal memuat daftar pesanan pengiriman.");
         setOrders([]);
       })
       .finally(() => setLoading(false));
@@ -44,82 +44,159 @@ export default function WarehouseDeliveryOrders() {
     loadOrders();
   }, []);
 
-  const safeOrders = Array.isArray(orders) ? orders : [];
-  const filtered = safeOrders.filter((o) => {
-    if (!o) return false;
-    if (filterStatus === "all") return true;
-    return o.order_status === filterStatus;
-  });
-
-  function handlePack(orderId) {
-    api.post(`/warehouse/orders/${orderId}/pack`).then(() => {
-      loadOrders();
+  const filtered = useMemo(() => {
+    return orders.filter((o) => {
+      if (!o) return false;
+      if (filterStatus === "all") return true;
+      return o.order_status === filterStatus;
     });
+  }, [orders, filterStatus]);
+
+  function openDrawer(ord) {
+    setDrawerOrder(ord);
+    setTrackingNumber(ord.tracking_number || "");
+    setCourier(ord.shipping_courier || "JNE Trucking");
   }
 
-  function handleOpenShip(order) {
-    setSelectedOrder(order);
-    setTrackingNumber(order.tracking_number || "");
-    setCourier(order.shipping_courier || "JNE Trucking");
-    setMsg("");
-    setModalOpen(true);
+  async function handlePack(order) {
+    const ok = await confirm({
+      title: "Tandai Selesai Pack?",
+      message: `Pesanan ${order.invoice_code} akan diubah ke status siap kirim (packed).`,
+      confirmText: "Selesai Pack",
+    });
+    if (!ok) return;
+
+    try {
+      await api.post(`/warehouse/orders/${order.id}/pack`);
+      toast.success(`Pesanan ${order.invoice_code} selesai dipacking.`);
+      loadOrders();
+    } catch (err) {
+      toast.error(errorMessage(err, "Gagal memperbarui status packing"));
+    }
   }
 
-  function handleSubmitShip(e) {
+  async function handleSubmitShip(e) {
     e.preventDefault();
-    if (!selectedOrder) return;
+    if (!drawerOrder) return;
+    if (!trackingNumber.trim()) {
+      toast.error("Nomor resi wajib diisi.");
+      return;
+    }
+
     setSubmitting(true);
-    api
-      .post(`/warehouse/orders/${selectedOrder.id}/ship`, {
-        tracking_number: trackingNumber,
+    try {
+      await api.post(`/warehouse/orders/${drawerOrder.id}/ship`, {
+        tracking_number: trackingNumber.trim(),
         shipping_courier: courier,
-      })
-      .then(() => {
-        setMsg(
-          "Pesanan berhasil dikirim dan nomor resi telah diinfokan ke pelanggan!"
-        );
-        setTimeout(() => {
-          setModalOpen(false);
-          loadOrders();
-        }, 1000);
-      })
-      .catch((err) => {
-        toast.error(
-          err.response?.data?.message || "Gagal mengupdate nomor resi"
-        );
-      })
-      .finally(() => setSubmitting(false));
+      });
+      toast.success("Nomor resi disimpan & pesanan dikirim.");
+      setDrawerOrder(null);
+      loadOrders();
+    } catch (err) {
+      toast.error(errorMessage(err, "Gagal menyimpan nomor resi"));
+    } finally {
+      setSubmitting(false);
+    }
   }
+
+  const columns = [
+    {
+      key: "invoice_code",
+      header: "Invoice & Waktu (WIB)",
+      render: (ord) => (
+        <div>
+          <p className="font-mono font-bold text-ink">{ord.invoice_code}</p>
+          <p className="text-xs text-ink-secondary tabular-nums">
+            {formatDateTime(ord.created_at)}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "buyer_name",
+      header: "Pembeli",
+      render: (ord) => (
+        <div>
+          <p className="font-semibold text-ink">{ord.buyer_name}</p>
+          <p className="text-xs text-ink-secondary">{ord.buyer_phone || "-"}</p>
+        </div>
+      ),
+    },
+    {
+      key: "product",
+      header: "Produk & Varian",
+      render: (ord) => (
+        <div>
+          <p className="font-semibold text-ink">{ord.product_name || ord.event?.name || "-"}</p>
+          <p className="text-xs text-ink-secondary">
+            {ord.variant_name || ord.ticket_tier?.tier_name || "Standar"} ({ord.quantity} unit)
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "shipping",
+      header: "Ekspedisi & Resi",
+      render: (ord) => (
+        <div>
+          <p className="font-semibold text-ink">{ord.shipping_courier || "JNE Trucking"}</p>
+          <p className="font-mono text-xs text-ink-secondary">
+            {ord.tracking_number || "Belum ada resi"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      align: "center",
+      render: (ord) => (
+        <Badge tone={getOrderStatusMeta(ord).tone}>{getOrderStatusMeta(ord).label}</Badge>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (ord) => (
+        <RowActions
+          items={[
+            { label: "Detail & Input Resi", icon: Eye, onClick: () => openDrawer(ord) },
+            {
+              label: "Selesai Pack",
+              icon: Package,
+              hidden: ord.order_status !== "processing",
+              onClick: () => handlePack(ord),
+            },
+            {
+              label: ord.tracking_number ? "Ubah Resi" : "Input Resi & Kirim",
+              icon: Truck,
+              onClick: () => openDrawer(ord),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6 pb-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Pesanan Ekspedisi (Packing &amp; Input Resi)
-          </h1>
-          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Pemenuhan pesanan kirim ke alamat filmmaker / pelanggan: verifikasi nomor seri sensor, packing
-            hardcase &amp; kayu aman, dan input tracking number resi ekspedisi.
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={loadOrders}>
-          <RefreshCw
-            size={14}
-            className={loading ? "animate-spin" : ""}
-            aria-hidden="true"
-          />
-          Refresh
-        </Button>
-      </div>
+      <PageHeader
+        title="Pengiriman & Nomor Resi"
+        description="Proses packing pesanan ekspedisi dan input nomor resi pengiriman pelanggan."
+        action={
+          <Button variant="secondary" size="sm" onClick={loadOrders} disabled={loading}>
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            Muat Ulang
+          </Button>
+        }
+      />
 
-      {/* Filter Pills */}
       <div className="flex flex-wrap items-center gap-1.5">
         {[
-          { id: "all", label: "Semua Pesanan" },
-          { id: "processing", label: "Perlu Dipacking / Diproses" },
-          { id: "shipped", label: "Sudah Dikirim (Ada Resi)" },
+          { id: "all", label: `Semua (${orders.length})` },
+          { id: "processing", label: "Perlu Dipacking" },
+          { id: "shipped", label: "Sudah Dikirim" },
           { id: "delivered", label: "Terkirim" },
         ].map((f) => (
           <button
@@ -129,7 +206,7 @@ export default function WarehouseDeliveryOrders() {
             className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               filterStatus === f.id
                 ? "bg-ink text-canvas"
-                : "border border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
+                : "border border-line bg-surface text-ink-secondary hover:text-ink"
             }`}
           >
             {f.label}
@@ -137,180 +214,67 @@ export default function WarehouseDeliveryOrders() {
         ))}
       </div>
 
-      {/* Orders Table */}
-      <div className="overflow-hidden rounded-md border border-line bg-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-line bg-surface-muted text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              <tr>
-                <th className="px-4 py-3.5">Invoice &amp; Tanggal</th>
-                <th className="px-4 py-3.5">Pembeli &amp; Kontak</th>
-                <th className="px-4 py-3.5">Cinema Gear &amp; Varian</th>
-                <th className="px-4 py-3.5">Alamat Kirim &amp; Ekspedisi</th>
-                <th className="px-4 py-3.5 text-center">Status Pemenuhan</th>
-                <th className="px-4 py-3.5 text-right">Aksi Gudang</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line font-medium tabular-nums">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-ink-muted">
-                    Memuat pesanan ekspedisi...
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-ink-muted">
-                    Tidak ada pesanan ekspedisi dengan filter ini.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-surface-muted/50">
-                    <td className="px-4 py-3.5">
-                      <p className="font-mono font-bold text-ink">
-                        {ord.invoice_code}
-                      </p>
-                      <span className="text-[11px] text-ink-secondary">
-                        {ord.created_at
-                          ? new Date(ord.created_at).toLocaleDateString("id-ID", {
-                              day: "numeric",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
-                          : "-"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="flex items-center gap-1 font-bold text-ink">
-                        <User
-                          size={13}
-                          className="text-ink-muted"
-                          aria-hidden="true"
-                        />{" "}
-                        {ord.buyer_name}
-                      </p>
-                      <span className="text-[11px] text-ink-secondary">
-                        {ord.buyer_phone}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-bold text-ink">
-                        {ord.event?.name || "Cinema Gear"}
-                      </p>
-                      {ord.ticket_tier && (
-                        <span className="text-[11px] font-bold text-status-success">
-                          {ord.ticket_tier.tier_name} ({ord.quantity} unit)
-                        </span>
-                      )}
-                    </td>
-                    <td className="max-w-xs px-4 py-3.5">
-                      <p className="flex items-center gap-1 truncate font-bold text-ink">
-                        <Truck
-                          size={13}
-                          className="text-accent"
-                          aria-hidden="true"
-                        />{" "}
-                        {ord.shipping_courier || "JNE Trucking"}
-                      </p>
-                      <p className="flex items-center gap-1 truncate text-[11px] text-ink-secondary">
-                        <MapPin
-                          size={11}
-                          className="shrink-0"
-                          aria-hidden="true"
-                        />{" "}
-                        {ord.shipping_address || "Alamat pembeli"}
-                      </p>
-                      {ord.tracking_number && (
-                        <span className="mt-0.5 inline-block font-mono text-[11px] font-bold text-accent">
-                          Resi: {ord.tracking_number}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <Badge tone={getOrderStatusMeta(ord).tone}>
-                        {getOrderStatusMeta(ord).label}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {ord.order_status === "processing" && (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="xs"
-                            onClick={() => handlePack(ord.id)}
-                          >
-                            Selesai Pack
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="xs"
-                          onClick={() => handleOpenShip(ord)}
-                        >
-                          {ord.tracking_number
-                            ? "Ubah Resi"
-                            : "Input Resi & Kirim"}
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {error && !loading ? (
+        <div className="rounded-md border border-status-danger/30 bg-status-danger-bg p-6 text-center space-y-3">
+          <p className="text-xs font-semibold text-status-danger-text">{error}</p>
+          <Button variant="secondary" size="sm" onClick={loadOrders}>
+            Coba lagi
+          </Button>
         </div>
-      </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={filtered}
+          loading={loading}
+          pageSize={25}
+          onRowClick={openDrawer}
+          emptyState={
+            <EmptyState
+              icon={CheckCircle2}
+              title="Tidak ada pesanan pengiriman"
+              description="Belum ada pesanan ekspedisi pada status ini."
+            />
+          }
+        />
+      )}
 
-      {/* Modal Input Resi Pengiriman */}
-      <Modal
-        open={modalOpen && Boolean(selectedOrder)}
-        onClose={() => setModalOpen(false)}
-        title="Input Nomor Resi Ekspedisi"
-        size="md"
+      <Drawer
+        isOpen={Boolean(drawerOrder)}
+        onClose={() => setDrawerOrder(null)}
+        title={`Pengiriman ${drawerOrder?.invoice_code || ""}`}
+        subtitle={drawerOrder?.buyer_name}
       >
-        {selectedOrder && (
+        {drawerOrder && (
           <form onSubmit={handleSubmitShip} className="space-y-4 text-xs">
-            <p className="text-xs text-ink-secondary">
-              Invoice:{" "}
-              <span className="font-mono font-bold text-ink">
-                {selectedOrder.invoice_code}
-              </span>{" "}
-              • Pembeli: {selectedOrder.buyer_name}
-            </p>
-
-            {msg && (
-              <div className="flex items-center gap-2 rounded-sm border border-status-success/30 bg-status-success/10 p-3 text-xs font-bold text-status-success">
-                <CheckCircle2 size={16} aria-hidden="true" /> {msg}
-              </div>
-            )}
+            <div className="rounded-sm border border-line bg-surface-muted p-4 space-y-1.5">
+              <p className="font-bold text-ink">Alamat Tujuan</p>
+              <p className="text-ink-secondary leading-relaxed">
+                {drawerOrder.shipping_address || "Alamat terdaftar"}
+              </p>
+            </div>
 
             <div>
-              <label className="mb-1 block font-bold text-ink">
+              <label htmlFor="ship-courier" className="mb-1 block font-bold text-ink">
                 Kurir / Ekspedisi
               </label>
               <select
+                id="ship-courier"
                 value={courier}
                 onChange={(e) => setCourier(e.target.value)}
                 className="ot-input text-xs"
               >
-                <option value="JNE Trucking">JNE Trucking (JTR)</option>
+                <option value="JNE Trucking">JNE Trucking</option>
                 <option value="SiCepat Cargo">SiCepat Cargo</option>
-                <option value="Focalpoint Logistics">
-                  Focalpoint Express Dedicated
-                </option>
-                <option value="Wahana Express">Wahana Express</option>
+                <option value="Focalpoint Express">Focalpoint Express</option>
               </select>
             </div>
 
             <div>
-              <label className="mb-1 block font-bold text-ink">
-                Nomor Resi Pelacakan (Tracking Number)
+              <label htmlFor="ship-resi" className="mb-1 block font-bold text-ink">
+                Nomor Resi Pelacakan
               </label>
               <input
+                id="ship-resi"
                 type="text"
                 required
                 value={trackingNumber}
@@ -318,35 +282,20 @@ export default function WarehouseDeliveryOrders() {
                 className="ot-input font-mono text-sm"
                 placeholder="Contoh: JNE0928371928"
               />
-              <span className="mt-1 block text-[10px] text-ink-muted">
-                Nomor resi ini akan otomatis tampil di dashboard pelanggan dan
-                dikirimkan via notifikasi.
-              </span>
             </div>
 
-            <div className="rounded-sm border border-line bg-surface-muted p-3 text-xs text-ink-secondary">
-              <p className="font-bold text-ink">Alamat Pengiriman:</p>
-              <p className="mt-0.5">
-                {selectedOrder.shipping_address || "Alamat terdaftar"}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setModalOpen(false)}
-              >
-                Batal
+            <div className="flex justify-end gap-2 border-t border-line pt-3">
+              <Button type="button" variant="secondary" size="sm" onClick={() => setDrawerOrder(null)}>
+                Tutup
               </Button>
               <Button type="submit" variant="primary" size="sm" loading={submitting}>
+                <Truck size={14} aria-hidden="true" />
                 Simpan &amp; Kirim Paket
               </Button>
             </div>
           </form>
         )}
-      </Modal>
+      </Drawer>
     </div>
   );
 }

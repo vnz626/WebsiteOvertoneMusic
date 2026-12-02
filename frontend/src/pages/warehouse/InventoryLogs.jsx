@@ -1,89 +1,163 @@
 import { useEffect, useState } from "react";
-import { PackageCheck, RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import api from "../../api";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
+import DataTable from "../../components/ui/DataTable";
+import EmptyState from "../../components/ui/EmptyState";
+import PageHeader from "../../components/ui/PageHeader";
+import { formatDateTime } from "../../utils/format";
+
+function changeTypeBadge(type) {
+  switch (type) {
+    case "po_received":
+    case "po_receive":
+      return <Badge tone="success">Masuk PO</Badge>;
+    case "sale_delivery":
+    case "sale_online":
+      return <Badge tone="info">Penjualan Online</Badge>;
+    case "sale_pickup":
+    case "sale_pos":
+      return <Badge tone="accent">Penjualan Toko</Badge>;
+    case "stock_adjustment":
+    case "adjustment":
+      return <Badge tone="warning">Opname / Koreksi</Badge>;
+    case "return_refund":
+    case "return_restock":
+      return <Badge tone="danger">Retur / Restock</Badge>;
+    default:
+      return <Badge tone="neutral">{type}</Badge>;
+  }
+}
 
 export default function WarehouseInventoryLogs() {
   const [logs, setLogs] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [error, setError] = useState(null);
 
-  function loadLogs() {
+  const [searchInput, setSearchInput] = useState("");
+  const [querySearch, setQuerySearch] = useState("");
+  const [changeType, setChangeType] = useState("all");
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      setQuerySearch(searchInput.trim());
+    }, 260);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  function loadLogs(targetPage = page) {
     setLoading(true);
+    setError(null);
     api
-      .get("/warehouse/logs")
-      .then((res) => {
-        const d = res?.data?.data;
-        setLogs(Array.isArray(d) ? d : []);
+      .get("/warehouse/logs", {
+        params: {
+          page: targetPage,
+          limit: 25,
+          q: querySearch || undefined,
+          change_type: changeType !== "all" ? changeType : undefined,
+        },
       })
-      .catch((err) => {
-        console.error(err);
+      .then((res) => {
+        setLogs(Array.isArray(res.data?.data) ? res.data.data : []);
+        setTotal(Number(res.data?.total ?? 0));
+      })
+      .catch(() => {
+        setError("Gagal memuat log mutasi inventaris.");
         setLogs([]);
       })
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
-    loadLogs();
-  }, []);
+    loadLogs(page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, querySearch, changeType]);
 
-  const safeLogs = Array.isArray(logs) ? logs : [];
-  const filtered = safeLogs.filter((l) => {
-    if (!l) return false;
-    return (
-      !search ||
-      l.product_name?.toLowerCase().includes(search.toLowerCase()) ||
-      (l.serial_number &&
-        l.serial_number.toLowerCase().includes(search.toLowerCase())) ||
-      (l.reference_id &&
-        l.reference_id.toLowerCase().includes(search.toLowerCase()))
-    );
-  });
-
-  function changeTypeBadge(type) {
-    switch (type) {
-      case "po_received":
-        return <Badge variant="success">Restock Masuk (PO)</Badge>;
-      case "sale_delivery":
-        return <Badge variant="info">Penjualan Ekspedisi</Badge>;
-      case "sale_pickup":
-        return <Badge variant="accent">Penjualan Offline Store</Badge>;
-      case "stock_adjustment":
-        return <Badge variant="warning">Koreksi Opname</Badge>;
-      case "return_refund":
-        return <Badge variant="danger">Retur / Refund</Badge>;
-      default:
-        return <Badge variant="neutral">{type}</Badge>;
-    }
-  }
+  const columns = [
+    {
+      key: "reference_id",
+      header: "Referensi & Waktu (WIB)",
+      render: (log) => (
+        <div>
+          <p className="font-mono font-bold text-ink">{log.reference_id || "-"}</p>
+          <p className="text-xs text-ink-secondary tabular-nums">
+            {formatDateTime(log.created_at)}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "product_name",
+      header: "Produk & Varian",
+      render: (log) => (
+        <div>
+          <p className="font-semibold text-ink">{log.product_name}</p>
+          {log.variant_name && (
+            <p className="text-xs text-ink-secondary">{log.variant_name}</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "serial_number",
+      header: "Serial Number",
+      render: (log) => (
+        <span className="font-mono font-semibold text-accent-strong">
+          {log.serial_number || "-"}
+        </span>
+      ),
+    },
+    {
+      key: "change_type",
+      header: "Jenis Mutasi",
+      align: "center",
+      render: (log) => changeTypeBadge(log.change_type),
+    },
+    {
+      key: "quantity_change",
+      header: "Selisih",
+      align: "right",
+      render: (log) => (
+        <span
+          className={`font-bold ${
+            log.quantity_change > 0 ? "text-status-success" : "text-status-danger"
+          }`}
+        >
+          {log.quantity_change > 0 ? `+${log.quantity_change}` : log.quantity_change} unit
+        </span>
+      ),
+    },
+    {
+      key: "operator_name",
+      header: "Operator & Catatan",
+      render: (log) => (
+        <div>
+          <p className="font-semibold text-ink">{log.operator_name || "Sistem"}</p>
+          <p className="max-w-xs truncate text-xs text-ink-secondary">{log.notes || "-"}</p>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6 pb-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Kartu Mutasi Stok &amp; Serial Number
-          </h1>
-          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Audit trail lengkap mutasi barang masuk, keluar, nomor seri fisik
-            cinema gear, dan operator penanggung jawab.
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={loadLogs}>
-          <RefreshCw
-            size={14}
-            className={loading ? "animate-spin" : ""}
-            aria-hidden="true"
-          />
-          Refresh
-        </Button>
-      </div>
+      <PageHeader
+        title="Log Mutasi Stok & Serial Number"
+        description="Riwayat keluar-masuk stok gudang dengan paginasi server dan timestamp WIB."
+        action={
+          <Button variant="secondary" size="sm" onClick={() => loadLogs(page)} disabled={loading}>
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            Muat Ulang
+          </Button>
+        }
+      />
 
-      {/* Search */}
-      <div className="max-w-md">
-        <div className="relative">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full max-w-md">
           <Search
             size={15}
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
@@ -91,98 +165,62 @@ export default function WarehouseInventoryLogs() {
           />
           <input
             type="text"
-            placeholder="Cari serial number, no PO / invoice, atau produk..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Cari serial number, nomor PO, invoice, atau produk"
+            placeholder="Cari nomor referensi, serial number, atau catatan..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            aria-label="Cari log mutasi stok"
             className="w-full rounded-sm border border-line bg-surface py-2 pl-9 pr-4 text-xs text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
           />
         </div>
-      </div>
 
-      {/* Table */}
-      <div className="overflow-hidden rounded-md border border-line bg-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-line bg-surface-muted text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              <tr>
-                <th className="px-4 py-3.5">Waktu &amp; Referensi</th>
-                <th className="px-4 py-3.5">Cinema Gear &amp; Varian</th>
-                <th className="px-4 py-3.5">Nomor Seri Fisik (SN)</th>
-                <th className="px-4 py-3.5 text-center">Tipe Mutasi</th>
-                <th className="px-4 py-3.5 text-center">Kuantitas</th>
-                <th className="px-4 py-3.5">Operator / Catatan</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line font-medium tabular-nums">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-ink-muted">
-                    Memuat data mutasi...
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-ink-muted">
-                    Belum ada catatan mutasi inventaris.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((log) => (
-                  <tr key={log.id} className="hover:bg-surface-muted/50">
-                    <td className="px-4 py-3.5">
-                      <p className="font-mono font-bold text-ink">
-                        {log.reference_id || "-"}
-                      </p>
-                      <span className="text-[11px] text-ink-secondary">
-                        {log.created_at
-                          ? new Date(log.created_at).toLocaleString("id-ID")
-                          : "-"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-bold text-ink">{log.product_name}</p>
-                      {log.variant_name && (
-                        <span className="text-[11px] font-bold text-status-success">
-                          {log.variant_name}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 font-mono font-bold text-accent">
-                      {log.serial_number || "-"}
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      {changeTypeBadge(log.change_type)}
-                    </td>
-                    <td className="px-4 py-3.5 text-center text-sm font-bold">
-                      <span
-                        className={
-                          log.quantity_change > 0
-                            ? "font-bold text-status-success"
-                            : "font-bold text-status-danger"
-                        }
-                      >
-                        {log.quantity_change > 0
-                          ? `+${log.quantity_change}`
-                          : log.quantity_change}{" "}
-                        unit
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-bold text-ink">
-                        {log.operator_name || "Sistem"}
-                      </p>
-                      <p className="max-w-xs truncate text-[11px] text-ink-secondary">
-                        {log.notes || "-"}
-                      </p>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="flex items-center gap-2">
+          <label htmlFor="log-type-filter" className="text-xs font-semibold text-ink-secondary">
+            Jenis:
+          </label>
+          <select
+            id="log-type-filter"
+            value={changeType}
+            onChange={(e) => {
+              setPage(1);
+              setChangeType(e.target.value);
+            }}
+            className="rounded-sm border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink focus:border-ink focus:outline-none"
+          >
+            <option value="all">Semua Mutasi</option>
+            <option value="sale_online">Penjualan Online</option>
+            <option value="sale_pos">Penjualan POS</option>
+            <option value="po_receive">Penerimaan PO</option>
+            <option value="adjustment">Opname / Koreksi</option>
+            <option value="return_restock">Retur / Restock</option>
+            <option value="transfer_out">Transfer Keluar</option>
+          </select>
         </div>
       </div>
+
+      {error && !loading ? (
+        <div className="rounded-md border border-status-danger/30 bg-status-danger-bg p-6 text-center space-y-3">
+          <p className="text-xs font-semibold text-status-danger-text">{error}</p>
+          <Button variant="secondary" size="sm" onClick={() => loadLogs(page)}>
+            Coba lagi
+          </Button>
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={logs}
+          loading={loading}
+          page={page}
+          pageSize={25}
+          total={total}
+          onPageChange={(next) => setPage(next)}
+          emptyState={
+            <EmptyState
+              title="Belum ada mutasi stok tercatat"
+              description="Catatan pergerakan barang akan muncul secara otomatis di sini."
+            />
+          }
+        />
+      )}
     </div>
   );
 }

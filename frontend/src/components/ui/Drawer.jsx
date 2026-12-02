@@ -50,7 +50,7 @@ export default function Drawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0F1B2D]/60"
+      className="fixed inset-0 z-50 flex justify-end bg-ink/60"
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? "drawer-title" : undefined}

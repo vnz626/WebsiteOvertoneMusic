@@ -1,30 +1,41 @@
 import { useState, useEffect, useMemo } from "react";
 import {
-  BookOpen,
-  Search,
-  ShieldCheck,
-  AlertTriangle,
-  Clock,
-  Printer,
-  X,
-  ArrowRight,
+  FileText,
   CheckCircle2,
-  RefreshCw,
+  AlertTriangle,
+  Search,
+  Printer,
+  ShieldAlert,
+  BookOpen,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
-import { useAuth } from "../../auth/AuthContext";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import Modal from "../../components/ui/Modal";
-import { formatDate, errorMessage } from "../../utils/format";
+import DataTable from "../../components/ui/DataTable";
+import Drawer from "../../components/ui/Drawer";
+import PageHeader from "../../components/ui/PageHeader";
+import RowActions from "../../components/ui/RowActions";
+import { formatDateTime, errorMessage } from "../../utils/format";
+
+function getDivisionLabel(targetRole) {
+  if (targetRole === "warehouse_staff" || targetRole === "warehouse") return "SOP Warehouse";
+  if (targetRole === "store_staff" || targetRole === "staff") return "SOP Offline Store";
+  if (targetRole === "finance") return "SOP Finance";
+  if (targetRole === "manager") return "SOP Manager";
+  return "SOP Umum Internal";
+}
+
+function renderPriorityBadge(priority) {
+  if (priority === "critical") return <Badge status="danger">Critical</Badge>;
+  if (priority === "mandatory") return <Badge status="warning">Mandatory</Badge>;
+  return <Badge status="neutral">Standard</Badge>;
+}
 
 export default function InternalSopPortal() {
-  const { user } = useAuth();
-  const userRole = user?.role || "staff";
-
   const [sops, setSops] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState("all"); // 'all' | 'division' | 'general' | 'critical'
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSop, setSelectedSop] = useState(null);
@@ -32,12 +43,17 @@ export default function InternalSopPortal() {
 
   function loadSops() {
     setLoading(true);
+    setError("");
     api
       .get("/kms/internal-sops")
       .then((res) => {
         setSops(res?.data?.data || []);
       })
-      .catch((err) => console.error("Error loading SOPs:", err))
+      .catch((err) => {
+        const msg = errorMessage(err, "Gagal memuat dokumen SOP internal");
+        setError(msg);
+        toast.error(msg);
+      })
       .finally(() => setLoading(false));
   }
 
@@ -51,10 +67,11 @@ export default function InternalSopPortal() {
     try {
       const res = await api.post(`/kms/internal-sops/${sop.id}/acknowledge`);
       toast.success(res.data?.message || "SOP berhasil dikonfirmasi ke database audit!");
+      const nowIso = new Date().toISOString();
       setSops((prev) =>
         prev.map((item) =>
           item.id === sop.id
-            ? { ...item, acknowledged: true, acknowledged_at: new Date().toISOString(), needs_reack: false }
+            ? { ...item, acknowledged: true, acknowledged_at: nowIso, needs_reack: false }
             : item
         )
       );
@@ -62,7 +79,7 @@ export default function InternalSopPortal() {
         setSelectedSop((prev) => ({
           ...prev,
           acknowledged: true,
-          acknowledged_at: new Date().toISOString(),
+          acknowledged_at: nowIso,
           needs_reack: false,
         }));
       }
@@ -98,205 +115,217 @@ export default function InternalSopPortal() {
     return list;
   }, [sops, activeTab, searchQuery]);
 
-  function getRoleLabel(role) {
-    if (role === "warehouse_staff" || role === "warehouse") return "Divisi Warehouse & Logistik";
-    if (role === "store_staff" || role === "staff") return "Divisi Offline Store";
-    if (role === "finance") return "Divisi Keuangan & Akuntansi";
-    if (role === "manager") return "Divisi Retail General Manager";
-    if (role === "super_admin" || role === "admin") return "Super Admin (Seluruh Divisi)";
-    return "Staf Internal OAS";
-  }
+  const unackedCount = useMemo(
+    () => (Array.isArray(sops) ? sops.filter((s) => !s.acknowledged || s.needs_reack).length : 0),
+    [sops]
+  );
 
-  function getDivisionLabel(targetRole) {
-    if (targetRole === "warehouse_staff" || targetRole === "warehouse") return "SOP Warehouse";
-    if (targetRole === "store_staff" || targetRole === "staff") return "SOP Offline Store";
-    if (targetRole === "finance") return "SOP Finance";
-    if (targetRole === "manager") return "SOP Manager";
-    return "SOP Umum Internal";
-  }
+  const columns = [
+    {
+      key: "sop_code",
+      label: "Kode & Versi",
+      render: (sop) => (
+        <div>
+          <span className="font-mono font-bold text-ink">{sop.sop_code || "SOP"}</span>
+          <div className="text-xs font-mono text-ink-muted mt-0.5">v{sop.version || 1}</div>
+        </div>
+      ),
+    },
+    {
+      key: "title",
+      label: "Judul Dokumen SOP",
+      render: (sop) => (
+        <div className="min-w-[220px] max-w-md">
+          <p className="font-bold text-ink leading-snug">{sop.title}</p>
+          <p className="text-xs text-ink-secondary line-clamp-1 mt-0.5">
+            {sop.excerpt || "Klik untuk membaca instruksi kerja lengkap dokumen SOP ini."}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "target_role",
+      label: "Divisi",
+      render: (sop) => <Badge status="info">{getDivisionLabel(sop.target_role)}</Badge>,
+    },
+    {
+      key: "priority_level",
+      label: "Prioritas",
+      render: (sop) => renderPriorityBadge(sop.priority_level),
+    },
+    {
+      key: "updated_at",
+      label: "Diperbarui",
+      render: (sop) => (
+        <span className="text-xs text-ink-muted whitespace-nowrap tabular-nums">
+          {formatDateTime(sop.updated_at || sop.created_at)}
+        </span>
+      ),
+    },
+    {
+      key: "acknowledged",
+      label: "Kepatuhan Baca",
+      render: (sop) =>
+        sop.needs_reack ? (
+          <Badge status="warning">Perlu Baca Ulang</Badge>
+        ) : sop.acknowledged ? (
+          <div>
+            <Badge status="completed">Sudah Dipahami</Badge>
+            {sop.acknowledged_at && (
+              <div className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                {formatDateTime(sop.acknowledged_at)}
+              </div>
+            )}
+          </div>
+        ) : (
+          <Badge status="neutral">Belum Dikonfirmasi</Badge>
+        ),
+    },
+    {
+      key: "actions",
+      label: "",
+      align: "right",
+      render: (sop) => (
+        <RowActions
+          primary={{
+            label: "Baca SOP",
+            onClick: () => setSelectedSop(sop),
+          }}
+          items={
+            !sop.acknowledged
+              ? [
+                  {
+                    label: "Konfirmasi Dibaca",
+                    onClick: () => handleAcknowledge(sop),
+                  },
+                ]
+              : []
+          }
+        />
+      ),
+    },
+  ];
 
-  function renderPriorityBadge(priority) {
-    if (priority === "critical") {
-      return <Badge status="danger">Critical</Badge>;
-    }
-    if (priority === "mandatory") {
-      return <Badge status="warning">Mandatory</Badge>;
-    }
-    return <Badge status="neutral">Standard</Badge>;
-  }
+  const tabs = [
+    { key: "all", label: `Semua SOP (${sops.length})` },
+    { key: "division", label: "SOP Divisi Anda" },
+    { key: "general", label: "SOP Umum Internal" },
+    { key: "critical", label: "Wajib & Kritis", icon: ShieldAlert },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-line pb-5">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-          </div>
-          <h1 className="font-display text-2xl md:text-3xl font-bold text-ink tracking-tight">
-            SOP &amp; Panduan Kerja Operasional
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-ink-secondary max-w-3xl">
-            Portal dokumen Standard Operating Procedure (SOP) internal Focalpoint.pro. Menampilkan prosedur kerja baku yang wajib dipahami dan ditandatangani oleh seluruh personel sesuai divisi.
-          </p>
-        </div>
+      <PageHeader
+        title="SOP & Panduan Kerja Operasional"
+        description={
+          unackedCount > 0
+            ? `${unackedCount} dokumen SOP belum dikonfirmasi atau memiliki pembaruan versi.`
+            : "Seluruh dokumen SOP internal Focalpoint.pro telah Anda konfirmasi."
+        }
+        onRefresh={loadSops}
+        loading={loading}
+      />
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={loadSops}
-        >
-          <RefreshCw size={13} className={loading ? "animate-spin" : ""} aria-hidden="true" /> Muat Ulang SOP
-        </Button>
-      </div>
-
-      {/* Filter Tabs & Search Bar */}
+      {/* Filter Tabs & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" role="tablist" aria-label="Filter kategori SOP">
-          {[
-            { id: "all", label: `Semua SOP Saya (${sops.length})` },
-            { id: "division", label: "Khusus Divisi Saya" },
-            { id: "general", label: "SOP Umum Perusahaan" },
-            { id: "critical", label: "Wajib & Kritis" },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === t.id}
-              onClick={() => setActiveTab(t.id)}
-              className={`rounded-sm px-3.5 py-2 text-xs font-semibold transition-colors shrink-0 tabular-nums ${
-                activeTab === t.id
-                  ? "bg-ink text-canvas"
-                  : "bg-surface border border-line text-ink-secondary hover:border-line-strong hover:text-ink"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0"
+          role="tablist"
+          aria-label="Filter kategori SOP"
+        >
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(t.key)}
+                className={`px-3 py-1.5 rounded-sm text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  active
+                    ? "bg-ink text-white"
+                    : "bg-surface text-ink-secondary border border-line hover:text-ink"
+                }`}
+              >
+                {Icon && <Icon size={12} aria-hidden="true" />}
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Search Input */}
-        <div className="relative w-full sm:w-72">
-          <label htmlFor="sop-search-input" className="sr-only">Cari kode SOP atau kata kunci</label>
-          <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+        <div className="relative w-full sm:w-80">
+          <label htmlFor="sop-search-input" className="sr-only">
+            Cari kode SOP atau kata kunci
+          </label>
+          <Search
+            size={14}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+            aria-hidden="true"
+          />
           <input
             id="sop-search-input"
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari kode SOP atau kata kunci..."
-            className="ot-input pl-9 pr-8"
+            placeholder="Cari kode SOP, judul, atau kata kunci..."
+            className="ot-input pl-9 text-xs"
           />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Hapus pencarian"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-1"
-            >
-              <X size={13} aria-hidden="true" />
-            </button>
-          )}
         </div>
       </div>
 
-      {/* SOP Cards Grid */}
-      {loading ? (
-        <div className="py-20 text-center text-xs text-ink-secondary" role="status" aria-busy="true">
-          <RefreshCw size={22} className="animate-spin mx-auto mb-2 text-ink-muted" aria-hidden="true" />
-          Memuat dokumen SOP divisi...
-        </div>
-      ) : filteredSops.length === 0 ? (
-        <div className="rounded-md border border-dashed border-line-strong bg-surface p-12 text-center text-xs text-ink-secondary">
-          <BookOpen size={28} className="mx-auto mb-2 text-ink-muted" aria-hidden="true" />
-          Tidak ada dokumen SOP yang sesuai dengan filter atau kata kunci.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredSops.map((sop) => (
-            <button
-              key={sop.id}
-              type="button"
-              onClick={() => setSelectedSop(sop)}
-              className="group text-left flex flex-col justify-between rounded-md border border-line bg-surface p-5 hover:border-line-strong transition-colors"
-            >
-              <div>
-                {/* Badges Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-1.5 tabular-nums">
-                    <span className="font-mono text-xs font-bold text-ink bg-surface-muted px-2 py-0.5 rounded-xs border border-line">
-                      {sop.sop_code || "SOP"}
-                    </span>
-                    <span className="text-[10px] font-bold text-ink-muted bg-surface-muted px-1.5 py-0.5 rounded-xs border border-line">
-                      v{sop.version || 1}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="rounded-xs bg-surface-muted border border-line px-2 py-0.5 text-[10px] font-semibold text-ink-secondary uppercase tracking-wider">
-                      {getDivisionLabel(sop.target_role)}
-                    </span>
-                    {renderPriorityBadge(sop.priority_level)}
-                  </div>
-                </div>
-
-                {/* Title & Excerpt */}
-                <h2 className="font-display text-base font-bold text-ink group-hover:text-accent transition-colors line-clamp-2">
-                  {sop.title}
-                </h2>
-                <p className="mt-2 text-xs text-ink-secondary leading-relaxed line-clamp-3">
-                  {sop.excerpt || "Klik untuk membaca instruksi kerja lengkap dokumen SOP ini."}
-                </p>
-              </div>
-
-              {/* Card Footer */}
-              <div className="mt-5 w-full border-t border-line pt-3 flex items-center justify-between text-[11px]">
-                <div className="flex items-center gap-1.5">
-                  {sop.needs_reack ? (
-                    <Badge status="warning">Perlu Baca Ulang</Badge>
-                  ) : sop.acknowledged ? (
-                    <Badge status="completed">Sudah Dipahami</Badge>
-                  ) : (
-                    <span className="flex items-center gap-1 text-ink-muted font-medium">
-                      <Clock size={12} aria-hidden="true" /> Belum Ditandai
-                    </span>
-                  )}
-                </div>
-
-                <span className="inline-flex items-center gap-1 font-bold text-ink group-hover:text-accent transition-colors">
-                  Baca Dokumen <ArrowRight size={13} aria-hidden="true" />
-                </span>
-              </div>
-            </button>
-          ))}
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-danger/30 bg-status-danger/10 px-4 py-3 text-xs text-status-danger"
+        >
+          <span>{error}</span>
+          <Button type="button" size="sm" variant="secondary" onClick={loadSops}>
+            Coba lagi
+          </Button>
         </div>
       )}
 
-      {/* CLEAN DOCUMENT READER MODAL */}
-      <Modal
+      <DataTable
+        columns={columns}
+        rows={filteredSops}
+        loading={loading}
+        pageSize={25}
+        onRowClick={(sop) => setSelectedSop(sop)}
+        emptyTitle="Tidak ada dokumen SOP"
+        emptyDescription="Tidak ada dokumen SOP yang sesuai dengan filter atau kata kunci pencarian."
+      />
+
+      {/* Drawer Pembaca Dokumen SOP */}
+      <Drawer
         open={Boolean(selectedSop)}
         onClose={() => setSelectedSop(null)}
         title={selectedSop?.title || "Dokumen SOP"}
-        description={
+        subtitle={
           selectedSop
-            ? `${selectedSop.sop_code || "SOP"} • Versi ${selectedSop.version || 1} • ${getDivisionLabel(selectedSop.target_role)}`
+            ? `${selectedSop.sop_code || "SOP"} · Versi ${selectedSop.version || 1} · ${getDivisionLabel(selectedSop.target_role)}`
             : ""
         }
-        size="xl"
+        size="lg"
         footer={
           selectedSop && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
               <div className="text-xs text-ink-secondary">
                 {selectedSop.acknowledged ? (
                   <span className="flex items-center gap-1.5 font-semibold text-status-success">
-                    <CheckCircle2 size={15} aria-hidden="true" /> Anda telah menandatangani SOP ini (v{selectedSop.version}) pada {formatDate(selectedSop.acknowledged_at)}
+                    <CheckCircle2 size={15} aria-hidden="true" /> Anda telah menandatangani SOP ini (v
+                    {selectedSop.version}) pada {formatDateTime(selectedSop.acknowledged_at)}
                   </span>
                 ) : selectedSop.needs_reack ? (
                   <span className="flex items-center gap-1.5 font-semibold text-status-warning">
                     <AlertTriangle size={15} aria-hidden="true" /> Versi baru belum ditandatangani ulang.
                   </span>
                 ) : (
-                  <span>Harap pahami seluruh isi prosedur kerja sebelum menjalankan operasional.</span>
+                  <span className="flex items-center gap-1.5">
+                    <BookOpen size={14} aria-hidden="true" /> Harap pahami seluruh isi prosedur sebelum bertugas.
+                  </span>
                 )}
               </div>
 
@@ -326,12 +355,14 @@ export default function InternalSopPortal() {
       >
         {selectedSop && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted border-b border-line pb-3 tabular-nums">
-              <span>
-                Diterbitkan oleh: <strong className="text-ink">{selectedSop.author_name || "Manajemen Focalpoint"}</strong>
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-ink-muted border-b border-line pb-3 tabular-nums">
+              <span className="inline-flex items-center gap-1">
+                <FileText size={13} aria-hidden="true" />
+                Diterbitkan oleh:{" "}
+                <strong className="text-ink">{selectedSop.author_name || "Manajemen Focalpoint"}</strong>
               </span>
               <span aria-hidden="true">&bull;</span>
-              <span>Diperbarui: {formatDate(selectedSop.updated_at || selectedSop.created_at)}</span>
+              <span>Diperbarui: {formatDateTime(selectedSop.updated_at || selectedSop.created_at)}</span>
               <span aria-hidden="true">&bull;</span>
               <span>Kategori: {selectedSop.category_name || "SOP Internal"}</span>
               <span aria-hidden="true">&bull;</span>
@@ -339,9 +370,15 @@ export default function InternalSopPortal() {
             </div>
 
             {selectedSop.needs_reack && (
-              <div role="alert" className="rounded-sm bg-status-warning-bg border border-status-warning/30 p-3.5 text-xs text-status-warning font-semibold flex items-center gap-2">
+              <div
+                role="alert"
+                className="rounded-sm bg-status-warning-bg border border-status-warning/30 p-3.5 text-xs text-status-warning font-semibold flex items-center gap-2"
+              >
                 <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
-                <span>Perhatian: Manajemen telah memperbarui materi SOP ini ke Versi {selectedSop.version}. Mohon baca kembali perubahan materi dan konfirmasi pemahaman Anda.</span>
+                <span>
+                  Perhatian: Manajemen telah memperbarui materi SOP ini ke Versi {selectedSop.version}. Mohon
+                  baca kembali perubahan materi dan konfirmasi pemahaman Anda.
+                </span>
               </div>
             )}
 
@@ -356,7 +393,7 @@ export default function InternalSopPortal() {
             </div>
           </div>
         )}
-      </Modal>
+      </Drawer>
     </div>
   );
 }

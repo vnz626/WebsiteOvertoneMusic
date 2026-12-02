@@ -98,7 +98,7 @@ def create_staff():
     phone = (data.get("phone") or "").strip() or None
     branch_id = data.get("branch_id")
 
-    internal_roles = ("super_admin", "manager", "finance", "warehouse_staff", "store_staff")
+    internal_roles = ("super_admin", "manager", "finance", "warehouse_staff", "store_staff", "executive")
     if role not in internal_roles:
         return jsonify({"message": f"Role staf tidak valid. Pilih dari: {', '.join(internal_roles)}"}), 400
 
@@ -146,7 +146,7 @@ def update_staff_role(staff_id):
 
     data = request.get_json(silent=True) or {}
     new_role = data.get("role")
-    internal_roles = ("super_admin", "manager", "finance", "warehouse_staff", "store_staff")
+    internal_roles = ("super_admin", "manager", "finance", "warehouse_staff", "store_staff", "executive")
     if new_role not in internal_roles:
         return jsonify({"message": f"Role tidak valid. Pilih dari: {', '.join(internal_roles)}"}), 400
 

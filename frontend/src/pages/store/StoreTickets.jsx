@@ -23,6 +23,7 @@ const STATUS_LABELS = {
 export default function StoreTickets() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   // Default filter menampilkan tiket terbuka yang perlu ditindak
   const [statusFilter, setStatusFilter] = useState("open");
   const [search, setSearch] = useState("");
@@ -34,12 +35,15 @@ export default function StoreTickets() {
 
   function loadTickets() {
     setLoading(true);
+    setError("");
     const params = statusFilter !== "all" ? { status: statusFilter } : {};
     api
       .get("/store/tickets", { params })
       .then((res) => setTickets(res.data?.data || []))
       .catch((err) => {
-        toast.error(errorMessage(err, "Gagal memuat tiket bantuan"));
+        const msg = errorMessage(err, "Gagal memuat tiket bantuan");
+        setError(msg);
+        toast.error(msg);
         setTickets([]);
       })
       .finally(() => setLoading(false));
@@ -202,6 +206,18 @@ export default function StoreTickets() {
           />
         </div>
       </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-danger/30 bg-status-danger/10 px-4 py-3 text-xs text-status-danger"
+        >
+          <span>{error}</span>
+          <Button type="button" size="sm" variant="secondary" onClick={loadTickets}>
+            Coba lagi
+          </Button>
+        </div>
+      )}
 
       <DataTable
         columns={columns}

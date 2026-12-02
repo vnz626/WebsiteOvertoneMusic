@@ -84,6 +84,8 @@ export default function Hero({ productCount = 91 }) {
         {/* Layer z-0: Exterior Film Set (Kamera dolly, boom mic, gimbal, LED softbox, video village) */}
         <img
           src="/hero/exterior-set.webp"
+          srcSet="/hero/exterior-set-960.webp 960w, /hero/exterior-set.webp 1920w"
+          sizes="100vw"
           alt="Set syuting film profesional di lapangan terbuka dengan kamera sinema di atas dolly, operator boom mic, gimbal stabilizer, lampu LED softbox, dan tenda video village"
           className="hero__exterior"
           width={1920}

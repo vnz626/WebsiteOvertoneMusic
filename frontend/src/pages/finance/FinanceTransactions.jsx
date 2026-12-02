@@ -1,138 +1,206 @@
 import { useEffect, useState } from "react";
-import {
-  CreditCard,
-  RefreshCw,
-  Search,
-  Store,
-  Truck,
-} from "lucide-react";
+import { Eye, FileDown, RefreshCw, Search, Store, Truck } from "lucide-react";
 import api from "../../api";
-import Badge from "../../components/ui/Badge";
-import Button from "../../components/ui/Button";
-import { formatRupiah } from "../../utils/format";
+import {
+  fileUrl,
+  formatDateTime,
+  formatRupiah,
+} from "../../utils/format";
 import {
   getFulfillmentLabel,
   getOrderStatusMeta,
   normalizeFulfillmentMethod,
 } from "../../utils/orderStatus";
+import Badge from "../../components/ui/Badge";
+import Button from "../../components/ui/Button";
+import DataTable from "../../components/ui/DataTable";
+import Drawer from "../../components/ui/Drawer";
+import EmptyState from "../../components/ui/EmptyState";
+import PageHeader from "../../components/ui/PageHeader";
+import RowActions from "../../components/ui/RowActions";
 
 export default function FinanceTransactions() {
   const [transactions, setTransactions] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [filterFulfillment, setFilterFulfillment] = useState("all");
+  const [error, setError] = useState(null);
 
-  function loadTransactions() {
+  const [searchInput, setSearchInput] = useState("");
+  const [querySearch, setQuerySearch] = useState("");
+  const [filterMethod, setFilterMethod] = useState("all");
+  const [stats, setStats] = useState({});
+  const [drawerOrder, setDrawerOrder] = useState(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      setQuerySearch(searchInput.trim());
+    }, 260);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  function loadData(targetPage = page) {
     setLoading(true);
-    api
-      .get("/finance/transactions")
-      .then((res) => {
-        setTransactions(res.data?.data || []);
+    setError(null);
+    Promise.all([
+      api.get("/finance/transactions", {
+        params: {
+          page: targetPage,
+          limit: 25,
+          q: querySearch || undefined,
+          method: filterMethod !== "all" ? filterMethod : undefined,
+        },
+      }),
+      api.get("/finance/stats").catch(() => ({ data: { data: {} } })),
+    ])
+      .then(([trxRes, statsRes]) => {
+        setTransactions(trxRes.data?.data || []);
+        setTotal(Number(trxRes.data?.total ?? 0));
+        setStats(statsRes.data?.data || {});
       })
-      .catch((err) => {
-        console.error(err);
+      .catch(() => {
+        setError("Gagal memuat daftar transaksi.");
         setTransactions([]);
       })
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
-    loadTransactions();
-  }, []);
+    loadData(page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, querySearch, filterMethod]);
 
-  const filtered = transactions.filter((t) => {
-    const normMethod = normalizeFulfillmentMethod(t.fulfillment_method);
-    const matchFulfillment =
-      filterFulfillment === "all" || normMethod === filterFulfillment;
-    const matchSearch =
-      !search ||
-      t.invoice_code?.toLowerCase().includes(search.toLowerCase()) ||
-      t.buyer_name?.toLowerCase().includes(search.toLowerCase()) ||
-      t.event?.name?.toLowerCase().includes(search.toLowerCase());
-    return matchFulfillment && matchSearch;
-  });
-
-  const totalRevenue = transactions
-    .filter((t) => (t.payment_status === "paid" || t.status === "paid") && t.order_status !== "cancelled")
-    .reduce((acc, c) => acc + (c.total_price || 0), 0);
-
-  const clickAndCollectCount = transactions.filter(
-    (t) => normalizeFulfillmentMethod(t.fulfillment_method) === "pickup"
-  ).length;
-
-  const deliveryCount = transactions.filter(
-    (t) => normalizeFulfillmentMethod(t.fulfillment_method) === "delivery"
-  ).length;
+  const columns = [
+    {
+      key: "invoice_code",
+      header: "Invoice",
+      render: (t) => <span className="font-mono font-bold text-ink">{t.invoice_code}</span>,
+    },
+    {
+      key: "created_at",
+      header: "Waktu (WIB)",
+      render: (t) => (
+        <span className="text-ink-secondary tabular-nums">{formatDateTime(t.created_at)}</span>
+      ),
+    },
+    {
+      key: "buyer",
+      header: "Pelanggan",
+      render: (t) => (
+        <div>
+          <p className="font-semibold text-ink">{t.buyer_name}</p>
+          <p className="font-mono text-xs text-ink-secondary">{t.buyer_phone || "-"}</p>
+        </div>
+      ),
+    },
+    {
+      key: "product",
+      header: "Produk & Varian",
+      render: (t) => (
+        <div>
+          <p className="font-semibold text-ink">{t.product_name || t.event?.name || "-"}</p>
+          <p className="text-xs text-ink-secondary">
+            {t.variant_name || t.ticket_tier?.color_finish || t.ticket_tier?.tier_name || "Standar"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "method",
+      header: "Kanal",
+      render: (t) =>
+        normalizeFulfillmentMethod(t.fulfillment_method) === "pickup" ? (
+          <Badge tone="accent">
+            <Store size={11} aria-hidden="true" /> Click &amp; Collect
+          </Badge>
+        ) : (
+          <Badge tone="neutral">
+            <Truck size={11} aria-hidden="true" /> {getFulfillmentLabel(t.fulfillment_method)}
+          </Badge>
+        ),
+    },
+    {
+      key: "total_price",
+      header: "Total",
+      align: "right",
+      render: (t) => <span className="font-bold text-ink">{formatRupiah(t.total_price)}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      align: "center",
+      render: (t) => (
+        <Badge tone={getOrderStatusMeta(t).tone}>{getOrderStatusMeta(t).label}</Badge>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (t) => (
+        <RowActions
+          items={[
+            {
+              label: "Lihat Detail",
+              icon: Eye,
+              onClick: () => setDrawerOrder(t),
+            },
+            {
+              label: "Unduh Invoice PDF",
+              icon: FileDown,
+              onClick: () =>
+                window.open(fileUrl(`/api/orders/${t.invoice_code}/invoice`), "_blank"),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6 pb-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-line pb-5 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Audit Transaksi &amp; Penjualan Retail
-          </h1>
-          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-            Audit trail lengkap seluruh transaksi penjualan kamera cinema &amp; broadcast gear, metode
-            pemenuhan Offline Store vs kurir, dan verifikasi kasir.
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={loadTransactions}>
-          <RefreshCw
-            size={13}
-            className={loading ? "animate-spin" : ""}
-            aria-hidden="true"
-          />
-          Refresh Data
-        </Button>
-      </div>
+      <PageHeader
+        title="Buku Besar Transaksi Retail"
+        description="Catatan invoice transaksi penjualan dengan paginasi server dan rincian kanal pemenuhan."
+        action={
+          <Button variant="secondary" size="sm" onClick={() => loadData(page)} disabled={loading}>
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            Muat Ulang
+          </Button>
+        }
+      />
 
-      {/* Metrics */}
+      {/* Ringkasan */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 tabular-nums">
-        <div className="rounded-md border border-line bg-surface p-5">
+        <div className="rounded-md border border-line bg-surface p-4">
           <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-            Total Nilai Transaksi Lunas
+            Total Pendapatan Lunas
           </span>
-          <p className="mt-2 font-display text-2xl font-bold text-ink">
-            {formatRupiah(totalRevenue)}
+          <p className="mt-1.5 font-display text-xl font-bold text-ink">
+            {formatRupiah(stats.total_revenue || 0)}
           </p>
-          <span className="text-[11px] font-medium text-ink-secondary">
-            {transactions.length} total invoice terbit
-          </span>
         </div>
-
-        <div className="rounded-md border border-line bg-surface p-5">
-          <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-accent">
-            <Store size={14} aria-hidden="true" /> Click &amp; Collect (Offline Store)
+        <div className="rounded-md border border-line bg-surface p-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+            Total Unit Terjual
           </span>
-          <p className="mt-2 font-display text-2xl font-bold text-ink">
-            {clickAndCollectCount}{" "}
-            <span className="text-xs font-normal text-ink-secondary">
-              transaksi
-            </span>
+          <p className="mt-1.5 font-display text-xl font-bold text-ink">
+            {Number(stats.items_sold || 0)}{" "}
+            <span className="text-xs font-normal text-ink-secondary">unit</span>
           </p>
-          <span className="text-[11px] font-medium text-ink-secondary">
-            Ambil di Cabang Offline Store
-          </span>
         </div>
-
-        <div className="rounded-md border border-line bg-surface p-5">
-          <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-            <Truck size={14} aria-hidden="true" /> Delivery (Ekspedisi)
+        <div className="rounded-md border border-line bg-surface p-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+            Total Transaksi
           </span>
-          <p className="mt-2 font-display text-2xl font-bold text-ink">
-            {deliveryCount}{" "}
-            <span className="text-xs font-normal text-ink-secondary">
-              transaksi
-            </span>
+          <p className="mt-1.5 font-display text-xl font-bold text-ink">
+            {total} <span className="text-xs font-normal text-ink-secondary">invoice</span>
           </p>
-          <span className="text-[11px] font-medium text-ink-secondary">
-            Kirim langsung ke pelanggan
-          </span>
         </div>
       </div>
 
-      {/* Search & Filter */}
+      {/* Filter & Cari */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full max-w-sm">
           <Search
@@ -142,117 +210,116 @@ export default function FinanceTransactions() {
           />
           <input
             type="text"
-            placeholder="Cari kode invoice, nama pelanggan, atau produk..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Cari kode invoice, nama pelanggan, atau produk"
+            placeholder="Cari kode invoice, nama, atau email..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            aria-label="Cari transaksi"
             className="w-full rounded-sm border border-line bg-surface py-2 pl-9 pr-4 text-xs text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setFilterFulfillment("all")}
-            className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${filterFulfillment === "all"
-                ? "bg-ink text-canvas"
-                : "border border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
+          {[
+            { id: "all", label: "Semua Kanal" },
+            { id: "pickup", label: "Click & Collect" },
+            { id: "delivery", label: "Ekspedisi" },
+            { id: "in_store_pos", label: "Kasir POS" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setPage(1);
+                setFilterMethod(tab.id);
+              }}
+              className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                filterMethod === tab.id
+                  ? "bg-ink text-canvas"
+                  : "border border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
               }`}
-          >
-            Semua ({transactions.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterFulfillment("pickup")}
-            className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${filterFulfillment === "pickup"
-                ? "bg-accent text-white"
-                : "border border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
-              }`}
-          >
-            Click &amp; Collect
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterFulfillment("delivery")}
-            className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${filterFulfillment === "delivery"
-                ? "bg-ink text-canvas"
-                : "border border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
-              }`}
-          >
-            Ekspedisi
-          </button>
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Table */}
-      <div className="overflow-hidden rounded-md border border-line bg-surface">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-line bg-surface-muted text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              <tr>
-                <th className="px-4 py-3.5">Invoice Code</th>
-                <th className="px-4 py-3.5">Nama Pelanggan</th>
-                <th className="px-4 py-3.5">Instrumen &amp; Varian</th>
-                <th className="px-4 py-3.5">Metode Pemenuhan</th>
-                <th className="px-4 py-3.5 text-right">Total Transaksi</th>
-                <th className="px-4 py-3.5 text-center">Status Pembayaran</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line font-medium tabular-nums">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-ink-muted">
-                    {loading
-                      ? "Memuat data transaksi..."
-                      : "Belum ada transaksi yang sesuai."}
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((t) => (
-                  <tr key={t.id} className="hover:bg-surface-muted/50">
-                    <td className="px-4 py-3.5 font-mono font-bold text-ink">
-                      {t.invoice_code}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-bold text-ink">{t.buyer_name}</p>
-                      <span className="font-mono text-[11px] text-ink-secondary">
-                        {t.buyer_phone || "-"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-bold text-ink">{t.event?.name}</p>
-                      {t.ticket_tier && (
-                        <span className="text-[11px] font-medium text-ink-secondary">
-                          {t.ticket_tier.color_finish || t.ticket_tier.tier_name}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {normalizeFulfillmentMethod(t.fulfillment_method) === "pickup" ? (
-                        <Badge tone="accent">
-                          <Store size={11} aria-hidden="true" /> Click &amp; Collect
-                        </Badge>
-                      ) : (
-                        <Badge tone="neutral">
-                          <Truck size={11} aria-hidden="true" /> {getFulfillmentLabel(t.fulfillment_method)}
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-right text-sm font-bold text-ink">
-                      {formatRupiah(t.total_price)}
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <Badge tone={getOrderStatusMeta(t).tone}>
-                        {getOrderStatusMeta(t).label}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {error && !loading ? (
+        <div className="rounded-md border border-status-danger/30 bg-status-danger-bg p-6 text-center space-y-3">
+          <p className="text-xs font-semibold text-status-danger-text">{error}</p>
+          <Button variant="secondary" size="sm" onClick={() => loadData(page)}>
+            Coba lagi
+          </Button>
         </div>
-      </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={transactions}
+          loading={loading}
+          page={page}
+          pageSize={25}
+          total={total}
+          onPageChange={(next) => setPage(next)}
+          onRowClick={setDrawerOrder}
+          emptyState={
+            <EmptyState
+              title="Belum ada transaksi yang sesuai"
+              description="Sesuaikan kata kunci pencarian atau filter kanal."
+            />
+          }
+        />
+      )}
+
+      {/* Drawer Rincian Transaksi */}
+      <Drawer
+        isOpen={Boolean(drawerOrder)}
+        onClose={() => setDrawerOrder(null)}
+        title={`Invoice ${drawerOrder?.invoice_code || ""}`}
+        subtitle={drawerOrder ? formatDateTime(drawerOrder.created_at) : ""}
+        footer={
+          drawerOrder && (
+            <div className="flex justify-end gap-2">
+              <a
+                href={fileUrl(`/api/orders/${drawerOrder.invoice_code}/invoice`)}
+                download={`invoice-${drawerOrder.invoice_code}.pdf`}
+                className="inline-flex items-center gap-1.5 rounded-sm bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-ink/90"
+              >
+                <FileDown size={14} aria-hidden="true" />
+                Unduh Invoice PDF
+              </a>
+            </div>
+          )
+        }
+      >
+        {drawerOrder && (
+          <div className="space-y-4 text-xs tabular-nums">
+            <div className="rounded-sm border border-line bg-surface-muted p-4 space-y-2">
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Pembeli</span>
+                <span className="font-semibold text-ink">{drawerOrder.buyer_name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Kontak</span>
+                <span className="text-ink">{drawerOrder.buyer_email || drawerOrder.buyer_phone}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Metode Bayar</span>
+                <span className="text-ink">{drawerOrder.payment_method || "-"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Ongkos Kirim</span>
+                <span className="text-ink">{formatRupiah(drawerOrder.shipping_cost || 0)}</span>
+              </div>
+              <div className="flex justify-between border-t border-line pt-2">
+                <span className="font-bold text-ink">Total Transaksi</span>
+                <span className="font-display text-base font-bold text-ink">
+                  {formatRupiah(drawerOrder.total_price)}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }

@@ -1,411 +1,319 @@
-import React, { useState, useEffect } from "react";
-import {
-  Truck,
-  CheckCircle,
-  Clock,
-  MapPin,
-  ShieldCheck,
-  AlertCircle,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Eye, RefreshCw, Truck } from "lucide-react";
+import toast from "react-hot-toast";
+import api from "../../api";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import Modal from "../../components/ui/Modal";
+import DataTable from "../../components/ui/DataTable";
+import Drawer from "../../components/ui/Drawer";
+import EmptyState from "../../components/ui/EmptyState";
+import PageHeader from "../../components/ui/PageHeader";
+import RowActions from "../../components/ui/RowActions";
+import { useConfirm } from "../../components/ui/ConfirmDialog";
+import { errorMessage, formatDateTime } from "../../utils/format";
 
 export default function WarehouseTransfers() {
+  const confirm = useConfirm();
   const [transfers, setTransfers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeModal, setActiveModal] = useState(null);
+  const [error, setError] = useState(null);
+  const [tab, setTab] = useState("pending");
+
+  const [drawerTransfer, setDrawerTransfer] = useState(null);
   const [serialNumbers, setSerialNumbers] = useState("");
   const [dispatching, setDispatching] = useState(false);
-  const [feedback, setFeedback] = useState({ text: "", type: "" });
 
-  const fetchTransfers = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/warehouse/transfers", {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-      });
-      const data = await res.json();
-      if (data.status === "success") {
-        setTransfers(data.data || []);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  function fetchTransfers() {
+    setLoading(true);
+    setError(null);
+    api
+      .get("/warehouse/transfers")
+      .then((res) => {
+        setTransfers(res.data?.data || []);
+      })
+      .catch(() => {
+        setError("Gagal memuat daftar transfer stok cabang.");
+        setTransfers([]);
+      })
+      .finally(() => setLoading(false));
+  }
 
   useEffect(() => {
     fetchTransfers();
   }, []);
 
-  const handleDispatch = async (e) => {
+  const pendingList = useMemo(
+    () => transfers.filter((t) => t.status === "pending_warehouse"),
+    [transfers]
+  );
+  const completedList = useMemo(
+    () => transfers.filter((t) => t.status === "completed" || t.status === "shipped_to_branch"),
+    [transfers]
+  );
+  const visibleRows = tab === "pending" ? pendingList : completedList;
+
+  function openDrawer(t) {
+    setDrawerTransfer(t);
+    setSerialNumbers(t.serial_numbers || "");
+  }
+
+  async function handleDispatch(e) {
     e.preventDefault();
-    if (!activeModal) return;
+    if (!drawerTransfer) return;
+    if (!serialNumbers.trim()) {
+      toast.error("Masukkan minimal satu nomor seri unit.");
+      return;
+    }
 
+    const ok = await confirm({
+      title: "Kirim Stok ke Cabang?",
+      message: `Kirim ${drawerTransfer.qty} unit ${drawerTransfer.product_name} (${drawerTransfer.transfer_code}) ke ${drawerTransfer.branch_name}. Stok pusat akan dipotong otomatis.`,
+      confirmText: "Kirim Stok",
+    });
+    if (!ok) return;
+
+    setDispatching(true);
     try {
-      setDispatching(true);
-      setFeedback({ text: "", type: "" });
-
-      const res = await fetch(
-        `/api/warehouse/transfers/${activeModal.id}/dispatch`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-          body: JSON.stringify({ serial_numbers: serialNumbers }),
-        }
-      );
-      const data = await res.json();
-
-      if (data.status === "success") {
-        setFeedback({
-          text: `Stok berhasil ditransfer ke ${activeModal.branch_name}!`,
-          type: "success",
-        });
-        setTimeout(() => {
-          setActiveModal(null);
-          setSerialNumbers("");
-          setFeedback({ text: "", type: "" });
-          fetchTransfers();
-        }, 1200);
-      } else {
-        setFeedback({
-          text: data.message || "Gagal memproses transfer stok",
-          type: "error",
-        });
-      }
-    } catch (err) {
-      setFeedback({
-        text: "Kesalahan jaringan: " + err.message,
-        type: "error",
+      const res = await api.post(`/warehouse/transfers/${drawerTransfer.id}/dispatch`, {
+        serial_numbers: serialNumbers.trim(),
       });
+      toast.success(res.data?.message || `Stok berhasil ditransfer ke ${drawerTransfer.branch_name}.`);
+      setDrawerTransfer(null);
+      setSerialNumbers("");
+      fetchTransfers();
+    } catch (err) {
+      toast.error(errorMessage(err, "Gagal mengirim transfer stok"));
     } finally {
       setDispatching(false);
     }
-  };
+  }
 
-  const pendingList = transfers.filter((t) => t.status === "pending_warehouse");
-  const completedList = transfers.filter(
-    (t) => t.status === "completed" || t.status === "shipped_to_branch"
-  );
+  const columns = [
+    {
+      key: "transfer_code",
+      header: "No. Transfer",
+      render: (t) => (
+        <div>
+          <p className="font-mono font-bold text-ink">{t.transfer_code}</p>
+          <p className="text-xs text-ink-secondary">{formatDateTime(t.created_at)}</p>
+        </div>
+      ),
+    },
+    {
+      key: "product_name",
+      header: "Produk & Varian",
+      render: (t) => (
+        <div>
+          <p className="font-semibold text-ink">{t.product_name}</p>
+          <p className="font-mono text-xs text-ink-secondary">
+            {t.variant_name} ({t.sku})
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "branch_name",
+      header: "Cabang Tujuan",
+      render: (t) => <span className="font-semibold text-ink">{t.branch_name}</span>,
+    },
+    {
+      key: "qty",
+      header: "Qty",
+      align: "right",
+      render: (t) => <span className="font-bold text-ink">{t.qty} unit</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      align: "center",
+      render: (t) =>
+        t.status === "pending_warehouse" ? (
+          <Badge tone="warning">Menunggu Gudang</Badge>
+        ) : (
+          <Badge tone="success">Selesai Dikirim</Badge>
+        ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (t) => (
+        <RowActions
+          items={[
+            { label: "Detail Transfer", icon: Eye, onClick: () => openDrawer(t) },
+            {
+              label: "Kirim Stok",
+              icon: Truck,
+              hidden: t.status !== "pending_warehouse",
+              onClick: () => openDrawer(t),
+            },
+          ]}
+        />
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6 pb-6">
-      {/* Header */}
-      <div className="border-b border-line pb-5">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Eksekusi Transfer Stok Antar Gudang &amp; Offline Store
-        </h1>
-        <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
-          Fasilitas pemindahan unit fisik dari{" "}
-          <strong className="font-semibold text-ink">
-            Gudang Pusat Cikarang
-          </strong>{" "}
-          ke 5 Cabang Offline Store resmi Focalpoint.pro.
-        </p>
-      </div>
+      <PageHeader
+        title="Transfer Stok Antar Cabang"
+        description="Eksekusi pemindahan unit fisik dari Gudang Pusat ke 5 cabang showroom Focalpoint.pro."
+        action={
+          <Button variant="secondary" size="sm" onClick={fetchTransfers} disabled={loading}>
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            Muat Ulang
+          </Button>
+        }
+      />
 
-      {/* Metrics */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 tabular-nums">
-        <div className="rounded-md border border-line bg-surface p-5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-status-warning">
-            <span>Permintaan Menunggu Pengiriman</span>
-            <Clock size={15} aria-hidden="true" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-ink">
-            {pendingList.length} Order
-          </div>
-          <span className="mt-1 block text-xs text-ink-secondary">
-            Perlu verifikasi &amp; packing unit
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 tabular-nums">
+        <div className="rounded-md border border-line bg-surface p-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-status-warning">
+            Menunggu Pengiriman
           </span>
+          <p className="mt-1.5 font-display text-xl font-bold text-ink">
+            {pendingList.length} dokumen
+          </p>
         </div>
-
-        <div className="rounded-md border border-line bg-surface p-5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-status-success">
-            <span>Transfer Berhasil / Selesai</span>
-            <CheckCircle size={15} aria-hidden="true" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-status-success">
-            {completedList.length} Pengiriman
-          </div>
-          <span className="mt-1 block text-xs text-ink-secondary">
-            Stok fisik telah tiba di Offline Store
+        <div className="rounded-md border border-line bg-surface p-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-status-success">
+            Transfer Selesai
           </span>
+          <p className="mt-1.5 font-display text-xl font-bold text-status-success">
+            {completedList.length} pengiriman
+          </p>
         </div>
-
-        <div className="rounded-md border border-line bg-surface p-5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-ink-muted">
-            <span>Audit Mutasi Logistik</span>
-            <ShieldCheck size={15} aria-hidden="true" />
-          </div>
-          <div className="mt-2 font-display text-2xl font-bold text-ink">
-            100% Tercatat
-          </div>
-          <span className="mt-1 block text-xs text-ink-secondary">
-            Terkoneksi ke buku besar mutasi inventaris
+        <div className="rounded-md border border-line bg-surface p-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+            Total Riwayat
           </span>
+          <p className="mt-1.5 font-display text-xl font-bold text-ink">
+            {transfers.length} transfer
+          </p>
         </div>
       </div>
 
-      {/* Pending Transfers Section */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-ink">
-            <span className="h-2 w-2 rounded-full bg-status-warning" />
-            Antrean Permintaan Cabang Offline Store (Pending Gudang)
-          </h2>
-          <span className="text-xs text-ink-secondary tabular-nums">
-            {pendingList.length} Permintaan Butuh Eksekusi
-          </span>
-        </div>
-
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
-          {loading ? (
-            <div className="py-16 text-center text-xs text-ink-muted">
-              Memuat data transfer stok...
-            </div>
-          ) : pendingList.length === 0 ? (
-            <div className="py-12 text-center text-xs text-ink-muted">
-              Tidak ada permintaan stok yang tertunda. Semua Offline Store
-              tercukupi.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-line bg-surface-muted text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                    <th className="px-4 py-3">No. Dokumen Transfer</th>
-                    <th className="px-4 py-3">Cinema Gear &amp; SKU</th>
-                    <th className="px-4 py-3">Cabang Tujuan</th>
-                    <th className="px-4 py-3 text-center">Jumlah Unit</th>
-                    <th className="px-4 py-3">Stok Gudang Pusat</th>
-                    <th className="px-4 py-3">Catatan Permintaan</th>
-                    <th className="px-4 py-3 text-right">Aksi Gudang</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line tabular-nums">
-                  {pendingList.map((t) => (
-                    <tr key={t.id} className="hover:bg-surface-muted/50">
-                      <td className="px-4 py-3 font-mono font-bold text-ink">
-                        {t.transfer_code}
-                      </td>
-
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-ink">
-                          {t.product_name}
-                        </div>
-                        <div className="font-mono text-[11px] text-ink-muted">
-                          Varian: {t.variant_name} ({t.sku})
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1 font-semibold text-ink">
-                          <MapPin
-                            size={14}
-                            className="text-accent"
-                            aria-hidden="true"
-                          />
-                          {t.branch_name}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3 text-center">
-                        <Badge variant="warning">{t.qty} Unit</Badge>
-                      </td>
-
-                      <td className="px-4 py-3 font-mono font-semibold text-ink">
-                        Tersedia: {t.warehouse_stock ?? "-"} Unit
-                      </td>
-
-                      <td className="max-w-xs truncate px-4 py-3 italic text-ink-secondary">
-                        {t.notes || "Pengajuan restock Offline Store"}
-                      </td>
-
-                      <td className="px-4 py-3 text-right">
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="xs"
-                          onClick={() => {
-                            setActiveModal(t);
-                            setSerialNumbers("");
-                            setFeedback({ text: "", type: "" });
-                          }}
-                        >
-                          <Truck size={13} aria-hidden="true" /> Kirim Stok
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setTab("pending")}
+          className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            tab === "pending"
+              ? "bg-ink text-canvas"
+              : "border border-line bg-surface text-ink-secondary hover:text-ink"
+          }`}
+        >
+          Antrean Gudang ({pendingList.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("completed")}
+          className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            tab === "completed"
+              ? "bg-ink text-canvas"
+              : "border border-line bg-surface text-ink-secondary hover:text-ink"
+          }`}
+        >
+          Riwayat Selesai ({completedList.length})
+        </button>
       </div>
 
-      {/* Completed Transfers History */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-ink">
-            <CheckCircle
-              size={15}
-              className="text-status-success"
-              aria-hidden="true"
+      {error && !loading ? (
+        <div className="rounded-md border border-status-danger/30 bg-status-danger-bg p-6 text-center space-y-3">
+          <p className="text-xs font-semibold text-status-danger-text">{error}</p>
+          <Button variant="secondary" size="sm" onClick={fetchTransfers}>
+            Coba lagi
+          </Button>
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={visibleRows}
+          loading={loading}
+          pageSize={25}
+          onRowClick={openDrawer}
+          emptyState={
+            <EmptyState
+              title="Tidak ada permintaan transfer stok"
+              description="Pengajuan stok dari staf showroom akan tampil pada tab ini."
             />
-            Riwayat Transfer Selesai &amp; Diterima Offline Store
-          </h2>
-        </div>
+          }
+        />
+      )}
 
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
-          {completedList.length === 0 ? (
-            <div className="py-10 text-center text-xs text-ink-muted">
-              Belum ada riwayat transfer.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-line bg-surface-muted text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                    <th className="px-4 py-3">No. Dokumen</th>
-                    <th className="px-4 py-3">Cinema Gear</th>
-                    <th className="px-4 py-3">Tujuan</th>
-                    <th className="px-4 py-3 text-center">Unit</th>
-                    <th className="px-4 py-3">Nomor Seri Terkirim</th>
-                    <th className="px-4 py-3">Status Logistik</th>
-                    <th className="px-4 py-3">Waktu Eksekusi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line tabular-nums">
-                  {completedList.map((t) => (
-                    <tr key={t.id} className="hover:bg-surface-muted/50">
-                      <td className="px-4 py-3 font-mono font-medium text-ink">
-                        {t.transfer_code}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-ink">
-                        {t.product_name} - {t.variant_name}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-ink-secondary">
-                        {t.branch_name}
-                      </td>
-                      <td className="px-4 py-3 text-center font-mono font-bold text-ink">
-                        {t.qty} Unit
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-ink-secondary">
-                        {t.serial_numbers || "-"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="success">Berhasil Dipindahkan</Badge>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-ink-muted">
-                        {t.created_at
-                          ? new Date(t.created_at).toLocaleDateString("id-ID")
-                          : "-"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Dispatch Modal */}
-      <Modal
-        open={Boolean(activeModal)}
-        onClose={() => setActiveModal(null)}
-        title="Eksekusi Pengiriman Stok"
-        size="md"
+      <Drawer
+        isOpen={Boolean(drawerTransfer)}
+        onClose={() => setDrawerTransfer(null)}
+        title={`Transfer ${drawerTransfer?.transfer_code || ""}`}
+        subtitle={drawerTransfer?.branch_name}
       >
-        {activeModal && (
-          <form onSubmit={handleDispatch} className="space-y-4 text-xs">
-            {feedback.text && (
-              <div
-                className={`flex items-center gap-2 rounded-sm border p-3 text-xs font-bold ${
-                  feedback.type === "success"
-                    ? "border-status-success/30 bg-status-success/10 text-status-success"
-                    : "border-status-danger/30 bg-status-danger/10 text-status-danger"
-                }`}
-              >
-                {feedback.type === "success" ? (
-                  <CheckCircle size={15} aria-hidden="true" />
-                ) : (
-                  <AlertCircle size={15} aria-hidden="true" />
-                )}
-                {feedback.text}
+        {drawerTransfer && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-sm border border-line bg-surface-muted p-4 space-y-2 tabular-nums">
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Produk</span>
+                <span className="font-bold text-ink">{drawerTransfer.product_name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Varian &amp; SKU</span>
+                <span className="font-mono text-ink">
+                  {drawerTransfer.variant_name} ({drawerTransfer.sku})
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Tujuan</span>
+                <span className="font-semibold text-accent-strong">{drawerTransfer.branch_name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Jumlah Unit</span>
+                <span className="font-bold text-ink">{drawerTransfer.qty} unit</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Waktu Pengajuan</span>
+                <span className="text-ink">{formatDateTime(drawerTransfer.created_at)}</span>
+              </div>
+            </div>
+
+            {drawerTransfer.status === "pending_warehouse" ? (
+              <form onSubmit={handleDispatch} className="space-y-4 border-t border-line pt-4">
+                <div>
+                  <label
+                    htmlFor="transfer-sn"
+                    className="mb-1.5 block font-bold uppercase tracking-wider text-ink"
+                  >
+                    Nomor Seri Unit Dikirim *
+                  </label>
+                  <textarea
+                    id="transfer-sn"
+                    rows={3}
+                    required
+                    value={serialNumbers}
+                    onChange={(e) => setSerialNumbers(e.target.value)}
+                    placeholder="Contoh: SN-FX3-001, SN-FX3-002"
+                    className="ot-input font-mono text-xs"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setDrawerTransfer(null)}>
+                    Tutup
+                  </Button>
+                  <Button type="submit" variant="primary" size="sm" loading={dispatching}>
+                    <Truck size={14} aria-hidden="true" />
+                    Kirim Stok
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="rounded-sm border border-line p-4 space-y-1">
+                <p className="font-bold text-ink">Nomor Seri Terkirim</p>
+                <p className="font-mono text-ink-secondary">
+                  {drawerTransfer.serial_numbers || "-"}
+                </p>
               </div>
             )}
-
-            <div className="space-y-2 rounded-sm border border-line bg-surface-muted p-4 text-xs tabular-nums">
-              <div className="flex justify-between">
-                <span className="text-ink-secondary">Kode Dokumen:</span>
-                <span className="font-mono font-bold text-ink">
-                  {activeModal.transfer_code}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-ink-secondary">Produk &amp; Varian:</span>
-                <span className="font-semibold text-ink">
-                  {activeModal.product_name} ({activeModal.variant_name})
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-ink-secondary">
-                  Cabang Offline Store Tujuan:
-                </span>
-                <span className="font-semibold text-accent">
-                  {activeModal.branch_name}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-line pt-2 text-sm font-bold">
-                <span className="text-ink">Jumlah Unit Dikirim:</span>
-                <span className="font-mono text-ink">
-                  {activeModal.qty} Unit
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ink">
-                Nomor Seri Unit Fisik (Serial Number) *
-              </label>
-              <textarea
-                required
-                rows={2}
-                placeholder="Contoh: SN-FND-88291, SN-FND-88292"
-                value={serialNumbers}
-                onChange={(e) => setSerialNumbers(e.target.value)}
-                className="ot-input font-mono text-xs"
-              />
-              <span className="mt-1 block text-[10px] text-ink-muted">
-                Scan barcode serial number fisik unit sebelum keluar dari gudang
-                pusat.
-              </span>
-            </div>
-
-            <div className="flex justify-end gap-2 border-t border-line pt-3">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setActiveModal(null)}
-              >
-                Batal
-              </Button>
-              <Button type="submit" variant="primary" size="sm" loading={dispatching}>
-                <Truck size={14} aria-hidden="true" />
-                Kirim Stok ke Offline Store
-              </Button>
-            </div>
-          </form>
+          </div>
         )}
-      </Modal>
+      </Drawer>
     </div>
   );
 }

@@ -254,7 +254,7 @@ export default function ExecutiveDrilldown() {
                             ) : (
                               <span className="font-semibold text-ink">{row.label}</span>
                             )}
-                            {row.sku && <span className="block font-mono text-[10px] text-ink-muted">{row.sku}</span>}
+                            {row.sku && <span className="block font-mono text-xs text-ink-muted">{row.sku}</span>}
                           </td>
                           <td className="px-4 py-3 text-right font-bold text-ink">{formatKpiValue(row.value, unit)}</td>
                           {additive && <td className="px-4 py-3 text-right">{formatPct(row.share_pct)}</td>}
@@ -264,7 +264,7 @@ export default function ExecutiveDrilldown() {
                           <td className="px-4 py-3 text-right">
                             {formatKpiValue(row.target, unit)}
                             {row.achievement_pct !== null && (
-                              <span className="block text-[10px] text-ink-muted">capaian {formatPct(row.achievement_pct)}</span>
+                              <span className="block text-xs text-ink-muted">capaian {formatPct(row.achievement_pct)}</span>
                             )}
                           </td>
                           <td className="px-4 py-3">

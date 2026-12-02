@@ -19,6 +19,7 @@ from ..models.models import (
     OASStaffShift,
     OASStaff,
     TPSBranchStock,
+    TPSPurchaseOrder,
 )
 from ..security import (
     ROLE_MANAGER,
@@ -646,4 +647,22 @@ def get_staff_shifts():
         "total": len(res),
         "kpi": kpi_payload,
         "summary": kpi_payload,
+    })
+
+
+@manager_bp.get("/summary")
+@roles_required(ROLE_MANAGER, ROLE_SUPER_ADMIN)
+def manager_summary():
+    """Ringkasan antrean keputusan untuk beranda kerja General Manager."""
+    pending_po_approvals = TPSPurchaseOrder.query.filter_by(status="submitted").count()
+    priority_restock_skus = TPSProductVariant.query.filter(
+        TPSProductVariant.is_active == True,
+        TPSProductVariant.stock <= 3,
+    ).count()
+
+    return jsonify({
+        "data": {
+            "pending_po_approvals": pending_po_approvals,
+            "priority_restock_skus": priority_restock_skus,
+        }
     })

@@ -127,7 +127,7 @@ export default function EsRuleManager() {
                             {cond.all.map((c) => esLabels[c] || c).join(" + ")}
                           </p>
                         )}
-                        <p className="font-mono text-[10px] text-ink-muted mt-1 break-words">
+                        <p className="font-mono text-xs text-ink-muted mt-1 break-words">
                           {[...(cond.any || []), ...(cond.all || [])].join(", ")}
                         </p>
                       </td>
@@ -135,7 +135,7 @@ export default function EsRuleManager() {
                         <p className={`font-semibold ${isHyp ? "text-ink-secondary" : "text-ink"}`}>
                           {esLabels[rule.conclusion_verdict] || rule.conclusion_verdict}
                         </p>
-                        <p className="font-mono text-[10px] text-ink-muted mt-0.5">
+                        <p className="font-mono text-xs text-ink-muted mt-0.5">
                           {rule.conclusion_verdict} · {isHyp ? "hipotesis" : rule.action_type?.replace(/_/g, " ")}
                         </p>
                       </td>
@@ -318,7 +318,7 @@ function EsRuleFormModal({ rules, labels, onClose, onSaved }) {
                         className="mt-0.5 accent-[var(--color-accent)]"
                       />
                       <span>
-                        {o.label} <span className="font-mono text-[10px] text-ink-muted">{o.code}</span>
+                        {o.label} <span className="font-mono text-xs text-ink-muted">{o.code}</span>
                       </span>
                     </label>
                   ))}

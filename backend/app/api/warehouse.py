@@ -5,7 +5,9 @@ API Warehouse & Fulfillment untuk `warehouse_staff` dan `super_admin`:
 3. Pemantauan stok menipis (low stock alerts) untuk kebutuhan restock PO.
 """
 from datetime import datetime
+import math
 from flask import Blueprint, jsonify, request
+from sqlalchemy import func
 
 from ..extensions import db
 from ..models.models import (
@@ -16,6 +18,8 @@ from ..models.models import (
     TPSStoreBranch,
     TPSStockTransfer,
     TPSBranchStock,
+    TPSPurchaseOrder,
+    TPSReturnRequest,
 )
 from ..security import (
     ROLE_MANAGER,
@@ -34,17 +38,59 @@ warehouse_bp = Blueprint("warehouse", __name__)
 
 
 def _inventory_handler():
-    products = TPSProduct.query.filter_by(status="published").order_by(TPSProduct.name.asc()).all()
-    inventory_items = []
-    low_stock_count = 0
+    q = (request.args.get("q") or "").strip()
+    category = (request.args.get("category") or "").strip()
+    raw_page = request.args.get("page")
+    raw_limit = request.args.get("limit")
 
+    query = TPSProduct.query.filter_by(status="published")
+    if category and category != "all":
+        query = query.filter(TPSProduct.category == category)
+    if q:
+        like = f"%{q}%"
+        var_pids = (
+            db.session.query(TPSProductVariant.product_id)
+            .filter(
+                TPSProductVariant.is_active == True,
+                (TPSProductVariant.sku_code.ilike(like))
+                | (TPSProductVariant.variant_name.ilike(like)),
+            )
+            .distinct()
+        )
+        query = query.filter(
+            (TPSProduct.name.ilike(like))
+            | (TPSProduct.sku_prefix.ilike(like))
+            | (TPSProduct.id.in_(var_pids))
+        )
+
+    total = query.count()
+    ordered = query.order_by(TPSProduct.name.asc())
+
+    limit = None
+    page = 1
+    pages = 1
+    if raw_page is not None or raw_limit is not None:
+        try:
+            limit = max(1, min(100, int(raw_limit or 25)))
+        except (TypeError, ValueError):
+            limit = 25
+        try:
+            page = max(1, int(raw_page or 1))
+        except (TypeError, ValueError):
+            page = 1
+        pages = max(1, math.ceil(total / limit))
+        if page > pages:
+            page = pages
+        products = ordered.offset((page - 1) * limit).limit(limit).all()
+    else:
+        products = ordered.all()
+
+    inventory_items = []
     for p in products:
         variants = p.variants.filter_by(is_active=True).all()
         variants_list = []
         for v in variants:
             is_low = v.stock <= 3
-            if is_low:
-                low_stock_count += 1
             variants_list.append({
                 "id": v.id,
                 "variant_name": v.variant_name,
@@ -61,9 +107,6 @@ def _inventory_handler():
             })
 
         is_product_low = p.remaining_quota <= 5
-        if not variants_list and is_product_low:
-            low_stock_count += 1
-
         inventory_items.append({
             "id": p.id,
             "name": p.name,
@@ -80,9 +123,17 @@ def _inventory_handler():
             "variants": variants_list,
         })
 
+    low_stock_count = TPSProductVariant.query.filter(
+        TPSProductVariant.stock <= 3, TPSProductVariant.is_active == True
+    ).count()
+
     return jsonify({
         "data": inventory_items,
-        "total_products": len(products),
+        "total": total,
+        "page": page,
+        "pages": pages,
+        "limit": limit or total,
+        "total_products": TPSProduct.query.filter_by(status="published").count(),
         "low_stock_count": low_stock_count,
     })
 
@@ -96,18 +147,26 @@ warehouse_bp.get("/stock")(_inventory_handler)
 def warehouse_summary():
     """Metrik ringkas kartu gudang."""
     total_skus = TPSProductVariant.query.filter_by(is_active=True).count()
-    low_stock_skus = TPSProductVariant.query.filter(TPSProductVariant.stock <= 3, TPSProductVariant.is_active == True).count()
+    low_stock_skus = TPSProductVariant.query.filter(
+        TPSProductVariant.stock <= 3, TPSProductVariant.is_active == True
+    ).count()
     pending_dispatch = TPSOrder.query.filter(
         TPSOrder.fulfillment_method == "delivery",
         TPSOrder.payment_status == "paid",
-        TPSOrder.order_status.in_(["processing", "packed"])
+        TPSOrder.order_status.in_(["processing", "packed"]),
     ).count()
+    pending_returns = TPSReturnRequest.query.filter_by(status="approved").count()
+    pending_receive_pos = TPSPurchaseOrder.query.filter_by(status="paid").count()
 
     return jsonify({
         "data": {
             "total_skus": total_skus,
             "low_stock_skus": low_stock_skus,
+            "low_stock_count": low_stock_skus,
             "pending_dispatch": pending_dispatch,
+            "pending_pack_orders": pending_dispatch,
+            "pending_returns": pending_returns,
+            "pending_receive_pos": pending_receive_pos,
         }
     })
 
@@ -115,21 +174,55 @@ def warehouse_summary():
 @warehouse_bp.get("/logs")
 @roles_required(ROLE_WAREHOUSE_STAFF, ROLE_MANAGER, ROLE_SUPER_ADMIN)
 def get_inventory_logs():
-    """Audit trail mutasi stok & serial number."""
-    limit = int(request.args.get("limit") or 100)
-    change_type = request.args.get("change_type")
-    serial = request.args.get("serial")
+    """Audit trail mutasi stok & serial number dengan paginasi server opsional."""
+    raw_page = request.args.get("page")
+    raw_limit = request.args.get("limit")
+    change_type = (request.args.get("change_type") or "").strip()
+    serial = (request.args.get("serial") or "").strip()
+    q = (request.args.get("q") or "").strip()
 
     query = TPSInventoryLog.query
-    if change_type:
+    if change_type and change_type != "all":
         query = query.filter_by(change_type=change_type)
     if serial:
         query = query.filter(TPSInventoryLog.serial_number.ilike(f"%{serial}%"))
+    if q:
+        like = f"%{q}%"
+        query = query.filter(
+            (TPSInventoryLog.reference_id.ilike(like))
+            | (TPSInventoryLog.serial_number.ilike(like))
+            | (TPSInventoryLog.notes.ilike(like))
+        )
 
-    logs = query.order_by(TPSInventoryLog.created_at.desc()).limit(limit).all()
+    total = query.count()
+    ordered = query.order_by(TPSInventoryLog.created_at.desc(), TPSInventoryLog.id.desc())
+
+    if raw_page is not None:
+        try:
+            limit = max(1, min(100, int(raw_limit or 25)))
+        except (TypeError, ValueError):
+            limit = 25
+        try:
+            page = max(1, int(raw_page or 1))
+        except (TypeError, ValueError):
+            page = 1
+        pages = max(1, math.ceil(total / limit))
+        if page > pages:
+            page = pages
+        logs = ordered.offset((page - 1) * limit).limit(limit).all()
+        return jsonify({
+            "data": [inventory_log_to_dict(l) for l in logs],
+            "total": total,
+            "page": page,
+            "pages": pages,
+            "limit": limit,
+        })
+
+    limit = int(raw_limit or 100)
+    logs = ordered.limit(limit).all()
     return jsonify({
         "data": [inventory_log_to_dict(l) for l in logs],
-        "total": len(logs),
+        "total": total,
     })
 
 

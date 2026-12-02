@@ -25,8 +25,8 @@ export function CfScaleButtons({ value, onChange, size = "md", tone = "light", n
         const base =
           tone === "light"
             ? active
-              ? "bg-[#0F1B2D] text-white border-[#0F1B2D]"
-              : "bg-white text-[#0F1B2D] border-[#0F1B2D]/15 hover:border-[#E8622C]"
+              ? "bg-ink text-white border-ink"
+              : "bg-white text-ink border-ink/15 hover:border-accent"
             : active
             ? "bg-ink text-surface border-ink"
             : "bg-surface text-ink border-line hover:border-accent";
@@ -53,14 +53,14 @@ export function CfBar({ cf, tone = "light" }) {
   return (
     <div className="flex items-center gap-2">
       <div
-        className={`h-1.5 flex-1 rounded-full overflow-hidden ${tone === "light" ? "bg-[#0F1B2D]/10" : "bg-surface-subtle"}`}
+        className={`h-1.5 flex-1 rounded-full overflow-hidden ${tone === "light" ? "bg-ink/10" : "bg-surface-subtle"}`}
         role="meter"
         aria-valuemin={0}
         aria-valuemax={1}
         aria-valuenow={Number(cf) || 0}
         aria-label="Certainty factor"
       >
-        <div className="h-full rounded-full bg-[#E8622C]" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
       </div>
       <span className="tabular-nums text-xs font-bold w-10 text-right">{formatCf(cf)}</span>
     </div>
@@ -75,10 +75,10 @@ export function CfBar({ cf, tone = "light" }) {
 export function ReasoningTrace({ trace, tone = "light", defaultOpen = false, title = "Bagaimana sistem menyimpulkan ini?" }) {
   const [open, setOpen] = useState(defaultOpen);
   if (!trace || trace.length === 0) return null;
-  const muted = tone === "light" ? "text-[#3A4A63]" : "text-ink-secondary";
-  const strong = tone === "light" ? "text-[#0F1B2D]" : "text-ink";
-  const border = tone === "light" ? "border-[#0F1B2D]/10" : "border-line";
-  const chip = tone === "light" ? "bg-[#0F1B2D]/[0.05]" : "bg-surface-muted";
+  const muted = tone === "light" ? "text-ink-secondary" : "text-ink-secondary";
+  const strong = tone === "light" ? "text-ink" : "text-ink";
+  const border = tone === "light" ? "border-ink/10" : "border-line";
+  const chip = tone === "light" ? "bg-ink/[0.05]" : "bg-surface-muted";
 
   return (
     <div className={`rounded-xl border ${border}`}>
@@ -105,7 +105,7 @@ export function ReasoningTrace({ trace, tone = "light", defaultOpen = false, tit
                   </span>
                 ))}
                 <ArrowRight size={13} className={muted} aria-hidden="true" />
-                <span className="font-mono text-[11px] font-bold text-[#E8622C]">{t.rule_code}</span>
+                <span className="font-mono text-[11px] font-bold text-accent-strong">{t.rule_code}</span>
                 <ArrowRight size={13} className={muted} aria-hidden="true" />
                 <span className={`rounded-md px-2 py-0.5 font-semibold ${chip} ${strong}`} title={t.concludes}>
                   {t.concludes_label} <span className="tabular-nums font-bold">({formatCf(t.cf_after)})</span>

@@ -19,6 +19,7 @@ export default function DataTable({
   onPageChange,
   onRowClick,
   rowClassName,
+  stickyFirstCol = true,
 }) {
   const isServerPaginated = typeof onPageChange === "function" && typeof total === "number";
   const [localPage, setLocalPage] = useState(1);
@@ -76,18 +77,22 @@ export default function DataTable({
         <table className="w-full border-collapse text-left text-xs text-ink">
           <thead className="sticky top-0 z-10 border-b border-line bg-surface-muted text-ink-secondary">
             <tr>
-              {columns.map((col) => {
+              {columns.map((col, colIdx) => {
                 const alignClass =
                   col.align === "right"
                     ? "text-right"
                     : col.align === "center"
                       ? "text-center"
                       : "text-left";
+                const stickyClass =
+                  stickyFirstCol && colIdx === 0
+                    ? "max-md:sticky max-md:left-0 max-md:z-[6] max-md:bg-surface-muted max-md:shadow-[2px_0_6px_-2px_rgba(15,27,45,0.12)]"
+                    : "";
                 return (
                   <th
                     key={col.key}
                     scope="col"
-                    className={`px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap ${alignClass} ${col.headerClassName || ""}`}
+                    className={`px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider whitespace-nowrap ${alignClass} ${stickyClass} ${col.headerClassName || ""}`}
                   >
                     {col.header ?? col.label}
                   </th>
@@ -107,17 +112,21 @@ export default function DataTable({
                     onRowClick ? "cursor-pointer hover:bg-accent-subtle/35" : ""
                   } ${extraClass}`}
                 >
-                  {columns.map((col) => {
+                  {columns.map((col, colIdx) => {
                     const alignClass =
                       col.align === "right"
                         ? "text-right tabular-nums"
                         : col.align === "center"
                           ? "text-center"
                           : "text-left";
+                    const stickyClass =
+                      stickyFirstCol && colIdx === 0
+                        ? "max-md:sticky max-md:left-0 max-md:z-[5] max-md:bg-surface max-md:shadow-[2px_0_6px_-2px_rgba(15,27,45,0.1)]"
+                        : "";
                     return (
                       <td
                         key={col.key}
-                        className={`px-3.5 py-2.5 text-xs align-middle ${alignClass} ${col.className || ""}`}
+                        className={`px-3.5 py-2.5 text-xs align-middle ${alignClass} ${stickyClass} ${col.className || ""}`}
                       >
                         {col.render ? col.render(row, idx) : row[col.key] ?? "-"}
                       </td>

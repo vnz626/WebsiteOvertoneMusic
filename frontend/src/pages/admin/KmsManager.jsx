@@ -802,7 +802,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
                 value="internal"
                 checked={audienceType === "internal"}
                 onChange={() => setAudienceType("internal")}
-                className="mt-0.5 h-4 w-4 accent-[#E8622C]"
+                className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
               />
               <div>
                 <div className="font-bold text-xs text-ink flex items-center gap-1">
@@ -827,7 +827,7 @@ function ArticleFormModal({ categories, initial, onClose, onSaved }) {
                 value="customer"
                 checked={audienceType === "customer"}
                 onChange={() => setAudienceType("customer")}
-                className="mt-0.5 h-4 w-4 accent-[#E8622C]"
+                className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
               />
               <div>
                 <div className="font-bold text-xs text-ink flex items-center gap-1">

@@ -23,6 +23,7 @@ from ..models.models import (
     TPSBundle,
     TPSBundleItem,
     OASStaff,
+    TPSReturnRequest,
 )
 from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity, get_jwt
 
@@ -764,4 +765,28 @@ def get_store_bundles():
     return jsonify({
         "data": [b.to_dict(include_items=True) for b in bundles],
         "total": len(bundles),
+    })
+
+
+@store_bp.get("/summary")
+@roles_required(ROLE_STORE_STAFF, ROLE_MANAGER, ROLE_SUPER_ADMIN)
+def store_summary():
+    """Ringkasan antrean tindakan cepat untuk beranda kerja Staf Toko."""
+    pending_pickups = TPSOrder.query.filter(
+        TPSOrder.fulfillment_method.in_(["pickup", "click_and_collect"]),
+        TPSOrder.payment_status == "paid",
+        TPSOrder.pickup_status != "collected",
+        TPSOrder.order_status.notin_(["completed", "cancelled", "refunded"]),
+    ).count()
+    pending_returns = TPSReturnRequest.query.filter_by(status="requested").count()
+    open_tickets = OASSupportTicket.query.filter(
+        OASSupportTicket.status.in_(["open", "waiting_agent", "in_progress", "live_chat", "bot_active"])
+    ).count()
+
+    return jsonify({
+        "data": {
+            "pending_pickups": pending_pickups,
+            "pending_returns": pending_returns,
+            "open_tickets": open_tickets,
+        }
     })

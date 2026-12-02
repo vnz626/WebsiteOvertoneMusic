@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Eye, Printer, RefreshCw, Search, Wallet } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
-import { formatDate, formatRupiah } from "../../utils/format";
+import { formatDateTime, formatRupiah } from "../../utils/format";
 import { getPoStatusMeta } from "../../utils/poStatus";
 import { printPurchaseOrder } from "../../utils/printPurchaseOrder";
 import Badge from "../../components/ui/Badge";
@@ -107,8 +107,8 @@ export default function FinancePoPayments() {
     },
     {
       key: "created_at",
-      label: "Tanggal",
-      render: (po) => <span className="text-ink-secondary">{formatDate(po.created_at)}</span>,
+      label: "Waktu (WIB)",
+      render: (po) => <span className="text-ink-secondary">{formatDateTime(po.created_at)}</span>,
     },
     {
       key: "quantity",

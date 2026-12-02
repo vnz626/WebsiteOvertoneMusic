@@ -7,7 +7,13 @@ export function formatRupiah(value) {
   }).format(number);
 }
 
-function parseUtcDate(value) {
+export function formatPercent(value, digits = 1) {
+  const num = Number(value ?? 0);
+  if (Number.isNaN(num)) return "0,0%";
+  return `${num.toFixed(digits).replace(".", ",")}%`;
+}
+
+export function parseUtcDate(value) {
   if (!value) return null;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   const raw = String(value).trim();
@@ -20,18 +26,22 @@ function parseUtcDate(value) {
 }
 
 export function formatDate(value) {
-  if (!value) return "-";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  const d = parseUtcDate(value) || (value ? new Date(value) : null);
+  if (!d || Number.isNaN(d.getTime())) return value || "-";
+  return d.toLocaleDateString("id-ID", {
+    timeZone: "Asia/Jakarta",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 }
 
-export function formatWibDateTime(value) {
+export function formatDateTime(value) {
   const d = parseUtcDate(value);
   if (!d) return "-";
   const datePart = d.toLocaleDateString("id-ID", {
     timeZone: "Asia/Jakarta",
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
   });
@@ -41,7 +51,25 @@ export function formatWibDateTime(value) {
     minute: "2-digit",
     hour12: false,
   });
-  return `${datePart}, ${timePart.replace(".", ":")} WIB`;
+  return `${datePart}, ${timePart.replace(":", ".")} WIB`;
+}
+
+export function formatRelative(value) {
+  const d = parseUtcDate(value);
+  if (!d) return "-";
+  const diffSec = Math.round((Date.now() - d.getTime()) / 1000);
+  if (diffSec < 60) return "Baru saja";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} menit lalu`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} jam lalu`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay <= 7) return `${diffDay} hari lalu`;
+  return formatDateTime(value);
+}
+
+export function formatWibDateTime(value) {
+  return formatDateTime(value);
 }
 
 export function formatWibTime(value) {
@@ -53,7 +81,7 @@ export function formatWibTime(value) {
     minute: "2-digit",
     hour12: false,
   });
-  return `${timePart.replace(".", ":")} WIB`;
+  return `${timePart.replace(":", ".")} WIB`;
 }
 
 export function errorMessage(err, fallback = "Terjadi kesalahan") {

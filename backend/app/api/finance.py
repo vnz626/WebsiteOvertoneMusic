@@ -5,6 +5,7 @@ API Finance:
 3. Laporan keuangan: Omset Penjualan, HPP (Cost of Goods Sold), Laba Kotor (Gross Margin), Margin %.
 """
 from datetime import datetime
+import math
 from flask import Blueprint, jsonify, request
 from sqlalchemy import func
 
@@ -323,12 +324,14 @@ def finance_stats():
     pending_pos = TPSPurchaseOrder.query.filter_by(status="approved").count()
     paid_pos = TPSPurchaseOrder.query.filter(TPSPurchaseOrder.status.in_(["paid", "received"])).count()
     refunded_count = TPSReturnRequest.query.filter_by(status="refunded").count()
+    pending_refunds = TPSReturnRequest.query.filter_by(status="received").count()
 
     return jsonify({
         "data": {
             "total_revenue": total_revenue,
             "pending_po_payments": pending_pos,
             "completed_pos": paid_pos,
+            "pending_refunds": pending_refunds,
             "refunded_orders": refunded_count,
             "items_sold": sum(int(o.quantity or 0) for o in paid_orders),
         }
@@ -338,9 +341,55 @@ def finance_stats():
 @finance_bp.get("/transactions")
 @roles_required(ROLE_FINANCE, ROLE_SUPER_ADMIN)
 def list_transactions():
-    """Audit transaksi penjualan retail."""
-    items = TPSOrder.query.order_by(TPSOrder.created_at.desc()).limit(100).all()
+    """Audit transaksi penjualan retail dengan dukungan paginasi server."""
+    raw_page = request.args.get("page")
+    raw_limit = request.args.get("limit")
+    q = (request.args.get("q") or "").strip()
+    payment_status = (request.args.get("payment_status") or "").strip()
+    method = (request.args.get("method") or "").strip()
+
+    query = TPSOrder.query
+    if q:
+        like = f"%{q}%"
+        query = query.filter(
+            (TPSOrder.invoice_code.ilike(like))
+            | (TPSOrder.buyer_name.ilike(like))
+            | (TPSOrder.buyer_email.ilike(like))
+        )
+    if payment_status and payment_status != "all":
+        query = query.filter(TPSOrder.payment_status == payment_status)
+    if method and method != "all":
+        if method == "pickup":
+            query = query.filter(TPSOrder.fulfillment_method.in_(["pickup", "click_and_collect"]))
+        else:
+            query = query.filter(TPSOrder.fulfillment_method == method)
+
+    total = query.count()
+    ordered = query.order_by(TPSOrder.created_at.desc(), TPSOrder.id.desc())
+
+    if raw_page is not None:
+        try:
+            limit = max(1, min(100, int(raw_limit or 25)))
+        except (TypeError, ValueError):
+            limit = 25
+        try:
+            page = max(1, int(raw_page or 1))
+        except (TypeError, ValueError):
+            page = 1
+        pages = max(1, math.ceil(total / limit))
+        if page > pages:
+            page = pages
+        items = ordered.offset((page - 1) * limit).limit(limit).all()
+        return jsonify({
+            "data": [order_to_dict(o) for o in items],
+            "total": total,
+            "page": page,
+            "pages": pages,
+            "limit": limit,
+        })
+
+    items = ordered.limit(100).all()
     return jsonify({
         "data": [order_to_dict(o) for o in items],
-        "total": len(items),
+        "total": total,
     })

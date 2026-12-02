@@ -88,7 +88,7 @@ export default function MisTicketChart({ data = [], loading = false }) {
               key={i}
               fill={
                 entry.tickets_sold === max
-                  ? "#E8622C"
+                  ? "var(--color-accent)"
                   : `rgba(24, 22, 20, ${Math.max(0.35, entry.tickets_sold / max)})`
               }
             />
